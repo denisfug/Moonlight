@@ -163,6 +163,14 @@ a memória; nenhuma versão testou os três fatores corretos juntos até agora. 
 | AudioPlayer MP3 | sim | pendente |
 | Prova de vídeo com sceAvPlayer (MP4 local), tela Vídeos, player em tela cheia | sim (UI; sem motor no PC) | **01.04 aguardando teste** |
 | VideoEngine Desktop (libmpv SW renderer) | **compilado** (01.42+; `make desktop` linkado com libmpv 2.2.0 / mpv 0.37.0; sem teste de reprodução real — requer display físico) | não |
+| **Desktop — Fase 1 (01.42+)** | | |
+| MusicDirs Linux (XDG_MUSIC_DIR env, user-dirs.dirs, $HOME/Music, $HOME/Música) | **sim** — implementado em `win_platform.cpp`; 11 testes automatizados no `make test` | — |
+| MusicDirs Windows (SHGetFolderPathW/CSIDL_MYMUSIC → %USERPROFILE%\Music) | **compilado** (MinGW-compatível, sem `FOLDERID_Music`); requer teste em Windows real | pendente |
+| WinVideoEngine end-to-end (libmpv SW) | **12/12 testes PASS** (open, pause, resume, seek, finish, destructor) em Linux com libmpv 2.2.0 | — |
+| Redimensionamento de janela SDL2 | **sim** — `WinDisplay::resize()` + `WinPlatform::pollEvents()` com `SDL_PeepEvents`; sem regressão (218 testes) | pendente display físico |
+| Compilação Desktop Linux (`make desktop`) | **sim** — `moonlight_win` 3.5MB, `moonlight_tests` 4.3MB; linkado com SDL2 2.30.0 + libmpv 2.2.0 | — |
+| Pipeline DSP completo no AudioPlayer | **sim** — DspChain (EQ, crossfeed, limiter, fade) → EffectsChain (delay, reverb, flanger, phaser, widener); 218 testes | — |
+| Compilação Windows nativa (cross MinGW) | pendente — ambiente MinGW não disponível nesta sessão | pendente |
 
 **Investigação tela preta PS4 (01.37–01.41) — diagnóstico concluído:**
 
