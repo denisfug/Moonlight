@@ -65,6 +65,14 @@ button:active{background:var(--acc)}
   <textarea id="src" placeholder="https://.../manifest.json"></textarea>
   <button class="send" onclick="addSource()">Adicionar fonte</button>
  </div>
+ <div class="card">
+  <div class="lbl">Sincronizar biblioteca (favoritos e histórico)</div>
+  <div class="row">
+   <button onclick="syncExport()">📥 Exportar da TV</button>
+   <button onclick="syncImport()">📤 Enviar para TV</button>
+  </div>
+  <div id="syncmsg" class="msg"></div>
+ </div>
  <div id="msg" class="msg"></div>
 </div>
 <script>
@@ -78,6 +86,9 @@ async function login(){PIN=$('pin').value.trim();try{await call('/api/state');$(
 async function k(b){try{await call('/api/key',b)}catch(e){}}
 async function sendText(t){try{await call('/api/text',t);say('Texto enviado para a TV.');$('askv').value=''}catch(e){}}
 async function addSource(){const u=$('src').value.trim();if(!u)return;try{await call('/api/source',u);say('Pedido enviado. Veja o resultado na TV.');$('src').value=''}catch(e){}}
+const smsg=t=>$('syncmsg').textContent=t;
+async function syncExport(){smsg('Buscando...');try{const d=await call('/api/sync/export');if(!d){smsg('Nada a exportar.');return;}localStorage.setItem('ml_sync',d);smsg('Biblioteca salva no celular ('+JSON.parse(d).favorites.length+' fav, '+JSON.parse(d).history.length+' hist).');}catch(e){smsg('Erro ao exportar.');}}
+async function syncImport(){const d=localStorage.getItem('ml_sync');if(!d){smsg('Nenhuma biblioteca salva no celular. Exporte da TV primeiro.');return;}smsg('Enviando...');try{await call('/api/sync/import',d);smsg('Biblioteca enviada para a TV.');}catch(e){smsg('Erro ao enviar.');}}
 async function poll(){
  try{const s=JSON.parse(await call('/api/state'));$('dot').className='on';$('scr').textContent='Tela: '+(s.screen||'-');
   if(s.prompt){$('ask').className='card prompt';$('askt').textContent=s.title||'A TV está pedindo um texto';
