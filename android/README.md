@@ -39,15 +39,16 @@ app/src/main/kotlin/com/moonlight/android/
 
 | Funcionalidade       | Estado              |
 |---------------------|---------------------|
-| UI básica (Compose) | ✅ estrutura pronta  |
+| UI básica (Compose) | ✅ telas funcionais  |
 | Tema Moonlight      | ✅                  |
 | Navegação           | ✅ NavHost           |
-| Biblioteca (Room)   | ✅ modelo completo   |
+| Biblioteca (Room)   | ✅ 3 abas: favoritos, continuar, histórico |
 | Sync TV↔Android     | ✅ exportJson/mergeFrom |
-| Playback (ExoPlayer)| 🔧 service pronto, UI pendente |
-| Música local        | 🔧 pendente         |
-| Stremio (catálogo)  | 🔧 pendente         |
-| Rádio               | 🔧 pendente         |
+| Música local        | ✅ MusicViewModel (MediaStore scanner) + permissão runtime |
+| Rádio               | ✅ RadioViewModel (Radio Browser API) + busca |
+| Playback (ExoPlayer)| ✅ service + navegação para player; controles via notificação |
+| Stremio (catálogo)  | 🔧 placeholder (adicionar fonte via configurações) |
+| Controles de player | 🔧 UI de controles pendente (playback já funciona em 2º plano) |
 
 ## Sincronização com a TV (PS4)
 

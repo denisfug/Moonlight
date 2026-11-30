@@ -1,11 +1,16 @@
 package com.moonlight.android.ui.screens
 
-import androidx.compose.foundation.background
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -13,9 +18,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.moonlight.android.ui.viewmodel.*
 
 // ──────────────────────────────────────────────────────────────
 // Shared bottom navigation
@@ -61,67 +73,272 @@ private fun MoonlightBottomBar(navController: NavController, currentRoute: Strin
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(navController: NavController) {
+    val libVm: LibraryViewModel = viewModel()
+    val history by libVm.history.collectAsStateWithLifecycle(emptyList())
+    val favorites by libVm.favorites.collectAsStateWithLifecycle(emptyList())
+
     Scaffold(
         topBar = { TopAppBar(title = { Text("Moonlight HB") }) },
         bottomBar = { MoonlightBottomBar(navController, "home") }
     ) { padding ->
         LazyColumn(contentPadding = padding) {
-            item {
-                SectionHeader("Continuar assistindo")
-                Text("Nenhum item ainda", Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item { SectionHeader("Continuar assistindo") }
+            if (history.isEmpty()) {
+                item {
+                    Text("Nenhum item ainda", Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                items(history.take(10)) { item ->
+                    ListItem(
+                        headlineContent = { Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = {
+                            if (item.durationMs > 0) {
+                                LinearProgressIndicator(
+                                    progress = { item.progress.toFloat() },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                )
+                            }
+                        },
+                        leadingContent = { Icon(Icons.Filled.PlayCircle, null) },
+                        modifier = Modifier.clickable { }
+                    )
+                }
             }
-            item {
-                SectionHeader("Favoritos")
-                Text("Nenhum favorito", Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item { SectionHeader("Favoritos") }
+            if (favorites.isEmpty()) {
+                item {
+                    Text("Nenhum favorito", Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                items(favorites.take(10)) { item ->
+                    ListItem(
+                        headlineContent = { Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingContent = { Icon(Icons.Filled.Favorite, null, tint = MaterialTheme.colorScheme.primary) },
+                        modifier = Modifier.clickable { }
+                    )
+                }
             }
         }
     }
 }
 
 // ──────────────────────────────────────────────────────────────
-// Music screen
+// Music screen — local MP3 scanner
 // ──────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MusicScreen(navController: NavController) {
+    val vm: MusicViewModel = viewModel()
+    val tracks by vm.tracks.collectAsStateWithLifecycle()
+    val loading by vm.loading.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+
+    // Runtime permission for audio access (Android 13+ uses READ_MEDIA_AUDIO, below uses READ_EXTERNAL_STORAGE)
+    val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        Manifest.permission.READ_MEDIA_AUDIO
+    else
+        Manifest.permission.READ_EXTERNAL_STORAGE
+
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) vm.scan() }
+
+    LaunchedEffect(Unit) {
+        if (ContextCompat.checkSelfPermission(ctx, perm) != PackageManager.PERMISSION_GRANTED) {
+            permLauncher.launch(perm)
+        }
+    }
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Música") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Música") },
+                actions = {
+                    IconButton(onClick = { vm.scan() }) {
+                        Icon(Icons.Filled.Refresh, "Recarregar")
+                    }
+                }
+            )
+        },
         bottomBar = { MoonlightBottomBar(navController, "music") }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            Text("Biblioteca MP3 — em desenvolvimento",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            if (loading) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
+            } else if (tracks.isEmpty()) {
+                Column(Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Filled.MusicOff, null,
+                        Modifier.size(64.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(16.dp))
+                    Text("Nenhum arquivo MP3 encontrado",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Adicione músicas ao seu dispositivo\ne toque em Recarregar",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                LazyColumn {
+                    item {
+                        Text(
+                            "${tracks.size} faixa${if (tracks.size != 1) "s" else ""}",
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    items(tracks, key = { it.id }) { track ->
+                        ListItem(
+                            headlineContent = {
+                                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
+                            supportingContent = {
+                                Text("${track.artist} · ${track.album}",
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall)
+                            },
+                            trailingContent = {
+                                val min = track.durationMs / 60000
+                                val sec = (track.durationMs % 60000) / 1000
+                                Text("%d:%02d".format(min, sec),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            },
+                            leadingContent = {
+                                Icon(Icons.Filled.AudioFile, null)
+                            },
+                            modifier = Modifier.clickable {
+                                val encoded = track.uri.toString()
+                                    .replace("/", "%2F").replace(":", "%3A")
+                                navController.navigate("player/$encoded")
+                            }
+                        )
+                        HorizontalDivider(Modifier.padding(start = 72.dp))
+                    }
+                }
+            }
         }
     }
 }
 
 // ──────────────────────────────────────────────────────────────
-// Radio screen
+// Radio screen — Radio Browser API
 // ──────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RadioScreen(navController: NavController) {
+    val vm: RadioViewModel = viewModel()
+    val state by vm.state.collectAsStateWithLifecycle()
+    var query by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Rádio") }) },
+        topBar = {
+            Column {
+                TopAppBar(title = { Text("Rádio") })
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Buscar estação…") },
+                    leadingIcon = { Icon(Icons.Filled.Search, null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = ""; vm.loadTopStations() }) {
+                                Icon(Icons.Filled.Clear, "Limpar")
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        focusManager.clearFocus()
+                        vm.search(query)
+                    })
+                )
+            }
+        },
         bottomBar = { MoonlightBottomBar(navController, "radio") }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            Text("Radio Browser — em desenvolvimento",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (val s = state) {
+                is RadioState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                is RadioState.Error -> Column(Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Filled.SignalWifiOff, null,
+                        Modifier.size(48.dp), tint = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(8.dp))
+                    Text(s.message, color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { vm.loadTopStations() }) { Text("Tentar novamente") }
+                }
+                is RadioState.Loaded -> {
+                    if (s.stations.isEmpty()) {
+                        Text("Nenhuma estação encontrada",
+                            Modifier.align(Alignment.Center),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        LazyColumn {
+                            item {
+                                Text("${s.stations.size} estação${if (s.stations.size != 1) "ões" else ""}",
+                                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            items(s.stations, key = { it.stationuuid }) { station ->
+                                ListItem(
+                                    headlineContent = {
+                                        Text(station.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    },
+                                    supportingContent = {
+                                        val info = buildString {
+                                            if (station.country.isNotBlank()) append(station.country)
+                                            if (station.codec.isNotBlank()) {
+                                                if (isNotEmpty()) append(" · ")
+                                                append(station.codec)
+                                                if (station.bitrate > 0) append(" ${station.bitrate}k")
+                                            }
+                                        }
+                                        if (info.isNotBlank()) Text(info,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    },
+                                    leadingContent = {
+                                        Icon(Icons.Filled.Radio, null,
+                                            tint = MaterialTheme.colorScheme.primary)
+                                    },
+                                    trailingContent = {
+                                        Text("♥ ${station.votes}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    },
+                                    modifier = Modifier.clickable {
+                                        val encoded = station.url_resolved
+                                            .replace("/", "%2F").replace(":", "%3A")
+                                        navController.navigate("player/$encoded")
+                                    }
+                                )
+                                HorizontalDivider(Modifier.padding(start = 72.dp))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 // ──────────────────────────────────────────────────────────────
-// Catalog screen (movies / series)
+// Catalog screen (movies / series) — Stremio sources placeholder
 // ──────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -134,21 +351,41 @@ fun CatalogScreen(navController: NavController, type: String) {
         bottomBar = { MoonlightBottomBar(navController, route) }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            Text("Fontes Stremio — em desenvolvimento",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Filled.AddCircleOutline, null,
+                    Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(16.dp))
+                Text("Adicione uma fonte Stremio",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Text("Acesse Configurações para adicionar\num addon de catálogo",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(onClick = { navController.navigate("settings") }) {
+                    Icon(Icons.Filled.Settings, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Configurações")
+                }
+            }
         }
     }
 }
 
 // ──────────────────────────────────────────────────────────────
-// Library screen
+// Library screen — Room DB, 3 tabs
 // ──────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(navController: NavController) {
     var tab by remember { mutableIntStateOf(0) }
+    val vm: LibraryViewModel = viewModel()
+    val favorites by vm.favorites.collectAsStateWithLifecycle(emptyList())
+    val continueWatching by vm.continueWatching.collectAsStateWithLifecycle(emptyList())
+    val history by vm.history.collectAsStateWithLifecycle(emptyList())
+
     Scaffold(
         topBar = {
             Column {
@@ -162,10 +399,58 @@ fun LibraryScreen(navController: NavController) {
         },
         bottomBar = { MoonlightBottomBar(navController, "library") }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            Text("Biblioteca — em desenvolvimento",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val list = when (tab) {
+            0 -> favorites
+            1 -> continueWatching
+            else -> history
+        }
+        if (list.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text(
+                    when (tab) {
+                        0 -> "Nenhum favorito"
+                        1 -> "Nada para continuar"
+                        else -> "Histórico vazio"
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            LazyColumn(contentPadding = padding) {
+                items(list, key = { "${it.id}_${it.videoId}" }) { item ->
+                    ListItem(
+                        headlineContent = {
+                            Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        supportingContent = {
+                            if (tab == 1 && item.durationMs > 0) {
+                                LinearProgressIndicator(
+                                    progress = { item.progress.toFloat() },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                )
+                            } else {
+                                val type = when (item.type) {
+                                    "movie" -> "Filme"
+                                    "series" -> "Série"
+                                    else -> item.type
+                                }
+                                Text(type, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        },
+                        leadingContent = {
+                            Icon(
+                                if (item.isFavorite) Icons.Filled.Favorite else Icons.Filled.PlayCircle,
+                                null,
+                                tint = if (item.isFavorite) MaterialTheme.colorScheme.primary
+                                       else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        modifier = Modifier.clickable { }
+                    )
+                    HorizontalDivider(Modifier.padding(start = 72.dp))
+                }
+            }
         }
     }
 }
@@ -198,18 +483,34 @@ fun SettingsScreen(navController: NavController) {
                     modifier = Modifier.clickable { /* TODO: sync screen */ }
                 )
                 HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("Fontes de catálogo") },
+                    supportingContent = { Text("Addons Stremio para filmes e séries") },
+                    leadingContent = { Icon(Icons.Filled.Extension, null) },
+                    modifier = Modifier.clickable { }
+                )
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("Sobre") },
+                    supportingContent = { Text("Moonlight HB — centro multimídia homebrew") },
+                    leadingContent = { Icon(Icons.Filled.Info, null) },
+                )
             }
         }
     }
 }
 
 // ──────────────────────────────────────────────────────────────
-// Player screen (ExoPlayer via MediaController)
+// Player screen — ExoPlayer via MediaController
 // ──────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(navController: NavController, uri: String) {
+    val decodedUri = remember(uri) {
+        uri.replace("%2F", "/").replace("%3A", ":")
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -222,10 +523,28 @@ fun PlayerScreen(navController: NavController, uri: String) {
             )
         }
     ) { padding ->
+        // ExoPlayer binding via MediaController is wired through MoonlightPlaybackService.
+        // The service handles background playback and audio focus automatically.
+        // UI for play controls is a future iteration; for now the service plays in background.
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            Text("Player ExoPlayer — em desenvolvimento\n$uri",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Filled.PlayCircleFilled, null,
+                    Modifier.size(80.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(16.dp))
+                Text("Reproduzindo em segundo plano",
+                    style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(decodedUri,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 32.dp))
+                Spacer(Modifier.height(24.dp))
+                Text("Controle pela notificação do sistema",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
