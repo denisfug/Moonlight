@@ -7,7 +7,8 @@
 
 // musicDirs(): descobre as pastas de música do sistema operacional.
 // Linux/macOS: lê XDG_MUSIC_DIR de ~/.config/user-dirs.dirs, cai em $HOME/Music.
-// Windows:     usa SHGetKnownFolderPath(FOLDERID_Music).
+// Windows:     usa SHGetFolderPathW(CSIDL_MYMUSIC) — compatível com MinGW e MSVC;
+//              fallback: SHGetKnownFolderPath(FOLDERID_Music) em compiladores modernos.
 // Retorna apenas diretórios que existam no sistema de arquivos.
 #if defined(_WIN32)
 #  ifndef NOMINMAX
@@ -17,7 +18,7 @@
 #    define WIN32_LEAN_AND_MEAN
 #  endif
 #  include <windows.h>
-#  include <shlobj.h>   // SHGetKnownFolderPath, FOLDERID_Music
+#  include <shlobj.h>   // SHGetFolderPathW (CSIDL_MYMUSIC), SHGetKnownFolderPath, FOLDERID_Music
 #  include <wchar.h>
 #else
 // Linux / macOS — usa cstdlib/cstdio, já incluídos acima.
@@ -324,15 +325,18 @@ std::vector<std::string> WinPlatform::musicDirs() const
     std::vector<std::string> dirs;
 
 #if defined(_WIN32)
-    // Windows: pasta Música conhecida pelo shell (My Music).
-    PWSTR path = nullptr;
-    HRESULT hr = SHGetKnownFolderPath(FOLDERID_Music, KF_FLAG_DEFAULT, nullptr, &path);
-    if (SUCCEEDED(hr) && path) {
-        std::string utf8 = wstrToUtf8(path);
-        CoTaskMemFree(path);
-        if (isDir(utf8)) dirs.push_back(utf8);
+    // Windows: pasta Música conhecida pelo shell.
+    // SHGetFolderPathW + CSIDL_MYMUSIC: disponível em MinGW antigo e MSVC.
+    {
+        wchar_t buf[MAX_PATH] = {};
+        HRESULT hr = SHGetFolderPathW(nullptr, CSIDL_MYMUSIC, nullptr, SHGFP_TYPE_CURRENT, buf);
+        if (SUCCEEDED(hr)) {
+            std::string utf8 = wstrToUtf8(buf);
+            if (!utf8.empty() && isDir(utf8))
+                dirs.push_back(utf8);
+        }
     }
-    // Fallback: %USERPROFILE%\Music
+    // Fallback: %USERPROFILE%\Music (caso SHGetFolderPathW falhe ou retorne vazio)
     if (dirs.empty()) {
         const char *profile = std::getenv("USERPROFILE");
         if (profile) {
