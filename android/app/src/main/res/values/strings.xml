@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Moonlight HB</string>
+    <string name="notification_channel_playback">Reprodução</string>
+    <string name="notification_channel_playback_desc">Controle de reprodução de áudio e vídeo</string>
+</resources>
