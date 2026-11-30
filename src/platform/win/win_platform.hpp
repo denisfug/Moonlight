@@ -86,8 +86,8 @@ public:
     std::string dataDir()  const override { return dataDir_; }
     std::string assetDir() const override { return "/app0/assets"; }   // mapeado pelo HostFileSystem
 
-    // Sem músicas locais no Desktop por enquanto (pode ser adicionado depois).
-    std::vector<std::string> musicDirs() const override { return {}; }
+    // Descoberta real das pastas de música do OS (Linux: XDG/HOME; Windows: KnownFolder).
+    std::vector<std::string> musicDirs() const override;
 
     std::unique_ptr<VideoEngine> makeVideoEngine() override;
 

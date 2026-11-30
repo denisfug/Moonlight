@@ -182,3 +182,16 @@ TEST(sniff_media_containers)
     CHECK(!containerProblem("mkv").empty());
     CHECK(containerProblem("mp4").empty());
 }
+
+// ---- HostPlatform::musicDirs retorna paths PS4-style (fake) no host ----
+TEST(host_platform_music_dirs_not_empty)
+{
+    // HostPlatform retorna paths simulados (não reais) para manter os testes do PS4
+    // funcionando independentemente do sistema operacional do CI.
+    host::HostPlatform plat(t::scratch + "/mdir", "");
+    auto dirs = plat.musicDirs();
+    // HostPlatform DEVE retornar pelo menos um diretório (paths PS4 simulados)
+    CHECK(!dirs.empty());
+    // Todos devem ser strings não-vazias
+    for (auto &d : dirs) CHECK(!d.empty());
+}

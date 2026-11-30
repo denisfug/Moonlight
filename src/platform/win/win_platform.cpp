@@ -5,6 +5,26 @@
 #include <cstdio>
 #include <cstring>
 
+// musicDirs(): descobre as pastas de música do sistema operacional.
+// Linux/macOS: lê XDG_MUSIC_DIR de ~/.config/user-dirs.dirs, cai em $HOME/Music.
+// Windows:     usa SHGetKnownFolderPath(FOLDERID_Music).
+// Retorna apenas diretórios que existam no sistema de arquivos.
+#if defined(_WIN32)
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  include <windows.h>
+#  include <shlobj.h>   // SHGetKnownFolderPath, FOLDERID_Music
+#  include <wchar.h>
+#else
+// Linux / macOS — usa cstdlib/cstdio, já incluídos acima.
+#  include <unistd.h>
+#  include <sys/stat.h>
+#endif
+
 namespace ml::win {
 
 // ================================================================ WinDisplay
@@ -218,6 +238,136 @@ WinPlatform::~WinPlatform()
 {
     winDisplay_.reset();
     SDL_Quit();
+}
+
+// ================================================================ musicDirs
+
+#if defined(_WIN32)
+// Converte wstring UTF-16 → string UTF-8 sem dependência de <codecvt> (deprecated em C++17).
+static std::string wstrToUtf8(const wchar_t *ws)
+{
+    if (!ws || !*ws) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, ws, -1, nullptr, 0, nullptr, nullptr);
+    if (n <= 0) return {};
+    std::string s(static_cast<size_t>(n - 1), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, ws, -1, s.data(), n, nullptr, nullptr);
+    return s;
+}
+#endif
+
+// Verifica se um caminho é um diretório existente.
+static bool isDir(const std::string &path)
+{
+    if (path.empty()) return false;
+#if defined(_WIN32)
+    DWORD attrs = GetFileAttributesA(path.c_str());
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY);
+#else
+    struct stat st{};
+    return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+#if !defined(_WIN32)
+// Lê o valor de XDG_MUSIC_DIR em ~/.config/user-dirs.dirs.
+// Formato da linha: XDG_MUSIC_DIR="$HOME/Música" ou XDG_MUSIC_DIR="/caminho/absoluto"
+static std::string readXdgMusicDir()
+{
+    const char *home = std::getenv("HOME");
+    if (!home) return {};
+
+    // Tenta XDG_CONFIG_HOME primeiro, depois ~/.config
+    const char *cfg = std::getenv("XDG_CONFIG_HOME");
+    std::string configFile;
+    if (cfg && *cfg) {
+        configFile = std::string(cfg) + "/user-dirs.dirs";
+    } else {
+        configFile = std::string(home) + "/.config/user-dirs.dirs";
+    }
+
+    FILE *f = std::fopen(configFile.c_str(), "r");
+    if (!f) return {};
+
+    char line[512];
+    std::string result;
+    while (std::fgets(line, sizeof(line), f)) {
+        // Ignora comentários
+        const char *p = line;
+        while (*p == ' ' || *p == '\t') ++p;
+        if (*p == '#') continue;
+
+        // Procura XDG_MUSIC_DIR=
+        if (std::strncmp(p, "XDG_MUSIC_DIR=", 14) != 0) continue;
+        p += 14;
+
+        // Remove aspas
+        if (*p == '"') ++p;
+        std::string val;
+        while (*p && *p != '"' && *p != '\n' && *p != '\r') {
+            val += *p++;
+        }
+
+        // Expande $HOME
+        if (val.rfind("$HOME", 0) == 0) {
+            val = std::string(home) + val.substr(5);
+        }
+        result = val;
+        break;
+    }
+    std::fclose(f);
+    return result;
+}
+#endif
+
+std::vector<std::string> WinPlatform::musicDirs() const
+{
+    std::vector<std::string> dirs;
+
+#if defined(_WIN32)
+    // Windows: pasta Música conhecida pelo shell (My Music).
+    PWSTR path = nullptr;
+    HRESULT hr = SHGetKnownFolderPath(FOLDERID_Music, KF_FLAG_DEFAULT, nullptr, &path);
+    if (SUCCEEDED(hr) && path) {
+        std::string utf8 = wstrToUtf8(path);
+        CoTaskMemFree(path);
+        if (isDir(utf8)) dirs.push_back(utf8);
+    }
+    // Fallback: %USERPROFILE%\Music
+    if (dirs.empty()) {
+        const char *profile = std::getenv("USERPROFILE");
+        if (profile) {
+            std::string candidate = std::string(profile) + "\\Music";
+            if (isDir(candidate)) dirs.push_back(candidate);
+        }
+    }
+#else
+    // Linux / macOS
+    // 1. XDG_MUSIC_DIR definido como variável de ambiente (raro mas válido)
+    const char *xdgEnv = std::getenv("XDG_MUSIC_DIR");
+    if (xdgEnv && *xdgEnv && isDir(xdgEnv)) {
+        dirs.push_back(xdgEnv);
+        return dirs;   // variável de ambiente tem prioridade
+    }
+
+    // 2. Lê ~/.config/user-dirs.dirs
+    std::string xdgFile = readXdgMusicDir();
+    if (!xdgFile.empty() && isDir(xdgFile)) {
+        dirs.push_back(xdgFile);
+    }
+
+    // 3. Fallback: $HOME/Music e $HOME/Música (nome localizado)
+    const char *home = std::getenv("HOME");
+    if (home) {
+        for (const char *name : {"Music", "Música", "Musica", "music"}) {
+            std::string candidate = std::string(home) + "/" + name;
+            if (isDir(candidate) &&
+                std::find(dirs.begin(), dirs.end(), candidate) == dirs.end()) {
+                dirs.push_back(candidate);
+            }
+        }
+    }
+#endif
+    return dirs;
 }
 
 bool WinPlatform::initWindow(std::string *err)
