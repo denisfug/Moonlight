@@ -2,6 +2,7 @@
 #include "platform/win/win_platform.hpp"
 #include "platform/win/win_video.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
