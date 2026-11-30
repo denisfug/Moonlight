@@ -60,6 +60,18 @@ void WinDisplay::present()
     SDL_RenderPresent(renderer_);
 }
 
+void WinDisplay::resize(int w, int h)
+{
+    if (w == w_ && h == h_) return;
+    w_ = w; h_ = h;
+    pixels_.assign(static_cast<size_t>(w) * h, 0xFF000000u);
+    if (texture_) { SDL_DestroyTexture(texture_); texture_ = nullptr; }
+    if (renderer_) {
+        texture_ = SDL_CreateTexture(renderer_,
+            SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w_, h_);
+    }
+}
+
 // ================================================================ WinInput
 
 WinInput::WinInput()
@@ -423,6 +435,28 @@ int WinPlatform::pollTextInput(std::string *out)
 std::unique_ptr<VideoEngine> WinPlatform::makeVideoEngine()
 {
     return std::make_unique<WinVideoEngine>();
+}
+
+bool WinPlatform::pollEvents()
+{
+    // Processa eventos de janela (resize, fullscreen) antes de delegar ao WinInput.
+    // SDL_PumpEvents garante que a fila esteja atualizada.
+    SDL_PumpEvents();
+
+    // Consome apenas SDL_WINDOWEVENT da fila sem remover os outros.
+    SDL_Event ev;
+    while (SDL_PeepEvents(&ev, 1, SDL_GETEVENT,
+                          SDL_WINDOWEVENT, SDL_WINDOWEVENT) > 0) {
+        if (ev.window.event == SDL_WINDOWEVENT_RESIZED) {
+            int nw = ev.window.data1;
+            int nh = ev.window.data2;
+            if (nw > 0 && nh > 0 && winDisplay_)
+                winDisplay_->resize(nw, nh);
+        }
+    }
+
+    // WinInput processa o restante da fila normalmente.
+    return winInput_.pollEvents();
 }
 
 }  // namespace ml::win

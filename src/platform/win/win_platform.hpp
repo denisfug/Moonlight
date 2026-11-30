@@ -24,6 +24,9 @@ public:
     Framebuffer backBuffer() override { return {pixels_.data(), w_, h_, w_}; }
     void present() override;   // SDL_UpdateTexture + SDL_RenderCopy + SDL_RenderPresent
 
+    // Recria textura SDL para novo tamanho (chamado ao redimensionar a janela).
+    void resize(int w, int h);
+
     int width()  const { return w_; }
     int height() const { return h_; }
 
@@ -53,6 +56,10 @@ public:
 
     bool quit = false;
 
+    // Chamado pelo WinPlatform::pollEvents antes de delegar aqui,
+    // para permitir que eventos de janela sejam filtrados externamente.
+    void clearButtons() { state_.buttons = 0; }
+
 private:
     PadState state_;
     SDL_GameController *gc_ = nullptr;
@@ -81,7 +88,8 @@ public:
     int  pollTextInput(std::string *out) override;
 
     // Retorna false quando a janela foi fechada (sinal para encerrar o loop principal).
-    bool pollEvents() { return !winInput_.quit; }
+    // Trata resize de janela internamente; redesenha ao redimensionar.
+    bool pollEvents();
 
     std::string dataDir()  const override { return dataDir_; }
     std::string assetDir() const override { return "/app0/assets"; }   // mapeado pelo HostFileSystem
