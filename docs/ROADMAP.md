@@ -170,7 +170,16 @@ a memória; nenhuma versão testou os três fatores corretos juntos até agora. 
 | Redimensionamento de janela SDL2 | **sim** — `WinDisplay::resize()` + `WinPlatform::pollEvents()` com `SDL_PeepEvents`; sem regressão (218 testes) | pendente display físico |
 | Compilação Desktop Linux (`make desktop`) | **sim** — `moonlight_win` 3.5MB, `moonlight_tests` 4.3MB; linkado com SDL2 2.30.0 + libmpv 2.2.0 | — |
 | Pipeline DSP completo no AudioPlayer | **sim** — DspChain (EQ, crossfeed, limiter, fade) → EffectsChain (delay, reverb, flanger, phaser, widener); 218 testes | — |
-| Compilação Windows nativa (cross MinGW) | pendente — ambiente MinGW não disponível nesta sessão | pendente |
+| Compilação Windows nativa (cross MinGW) | pendente — MinGW disponível (`x86_64-w64-mingw32-g++`) mas SDL2-mingw e libmpv-windows não instalados no CI | pendente |
+| **Sincronização de biblioteca TV↔Android (01.43+)** | | |
+| Library::exportJson() / mergeFrom() | **sim** — JSON com favoritos + histórico; last-write-wins por updatedAt; 220 testes | compilado (sem teste físico) |
+| RemoteControl endpoints GET/POST /api/sync/* | **sim** — 204 sem dados, 200 com dados, 503 sem callback, 400 em JSON inválido | compilado |
+| App wiring: setSyncExport + setSyncImportCallback | **sim** — atualiza snapshot após load, toggleFavorite e mergeFrom | compilado |
+| Página web do celular: botões Exportar/Enviar | **sim** — card com localStorage + feedback inline | compilado |
+| **Android independente (01.43+)** | | |
+| Projeto Kotlin + Compose (android/) | **sim** — NavHost, 7 telas, tema Moonlight, Room DB, ExoPlayer service | requer Android Studio / SDK 34 |
+| LibraryItem + Room + LibraryRepository | **sim** — espelha C++ src/library/library.hpp; exportJson/mergeFrom compatível | requer Android Studio |
+| MoonlightPlaybackService (Media3) | **sim** — MediaSessionService com ExoPlayer; audio focus + headphone unplug | requer Android Studio |
 
 **Investigação tela preta PS4 (01.37–01.41) — diagnóstico concluído:**
 
