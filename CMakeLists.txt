@@ -140,21 +140,49 @@ else()
     # cmake -DML_WIN=1 ..   ou   make desktop
     if(ML_WIN)
         find_package(SDL2 REQUIRED)
-        find_package(PkgConfig REQUIRED)
-        pkg_check_modules(MPV REQUIRED mpv)
+        # MPV opcional: se não encontrado (ou ML_NO_MPV=1), usa stub (vídeo desabilitado)
+        if(NOT ML_NO_MPV)
+            find_package(PkgConfig QUIET)
+            if(PkgConfig_FOUND)
+                pkg_check_modules(MPV mpv)
+            endif()
+        endif()
+        if(MPV_FOUND AND NOT ML_NO_MPV)
+            set(ML_WIN_VIDEO_SRC src/platform/win/win_video.cpp)
+            message(STATUS "mpv encontrado: vídeo habilitado")
+        else()
+            set(ML_WIN_VIDEO_SRC src/platform/win/win_video_stub.cpp)
+            message(STATUS "mpv não encontrado: usando stub (vídeo desabilitado)")
+        endif()
         add_library(ml_win STATIC
-            src/platform/host/host_platform.cpp
+            src/platform/host/host_platform_win.cpp
             src/platform/win/win_platform.cpp
-            src/platform/win/win_video.cpp
+            ${ML_WIN_VIDEO_SRC}
         )
-        target_include_directories(ml_win PUBLIC src third_party ${MPV_INCLUDE_DIRS})
-        target_link_libraries(ml_win PUBLIC ml_core Threads::Threads SDL2::SDL2 ${MPV_LIBRARIES})
+        # SDL2: garante que tanto <SDL2/SDL.h> quanto <SDL.h> funcionem.
+        get_target_property(_SDL2_INC SDL2::SDL2 INTERFACE_INCLUDE_DIRECTORIES)
+        if(_SDL2_INC)
+            cmake_path(GET _SDL2_INC PARENT_PATH _SDL2_PARENT)
+            list(APPEND _SDL2_INC ${_SDL2_PARENT})
+        endif()
+        target_include_directories(ml_win PUBLIC src third_party ${MPV_INCLUDE_DIRS} ${_SDL2_INC})
+        if(WIN32)
+            target_link_libraries(ml_win PUBLIC ml_core Threads::Threads SDL2::SDL2 ${MPV_LIBRARIES}
+                ws2_32 advapi32 iphlpapi)
+        else()
+            target_link_libraries(ml_win PUBLIC ml_core Threads::Threads SDL2::SDL2 ${MPV_LIBRARIES})
+        endif()
         target_compile_definitions(ml_win PUBLIC
             ML_HOST_VERSION="${ML_VERSION}"
             ML_WIN_VERSION="${ML_VERSION}"
         )
         add_executable(moonlight_win src/main_win.cpp)
-        target_link_libraries(moonlight_win PRIVATE ml_ui ml_win)
+        if(WIN32)
+            # SDL2main fornece WinMain → main redirection para MinGW/MSVC.
+            target_link_libraries(moonlight_win PRIVATE ml_ui ml_win SDL2::SDL2main)
+        else()
+            target_link_libraries(moonlight_win PRIVATE ml_ui ml_win)
+        endif()
         target_compile_definitions(moonlight_win PRIVATE
             ML_PLATFORM_WIN
             ML_WIN_VERSION="${ML_VERSION}"
