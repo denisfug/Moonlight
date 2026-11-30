@@ -775,6 +775,7 @@ public:
                     LibraryItem it;
                     it.id = id_; it.type = type_; it.name = meta_.name;
                     app.library.toggleFavorite(it, int64_t(app.now()));
+                    app.updateSyncExport();   // keep remote snapshot fresh
                     app.toast(app.library.isFavorite(id_) ? "Adicionado aos favoritos" : "Removido dos favoritos");
                 } else if (isSeries) {
                     const LibraryItem *li = app.library.progressFor(id_);

@@ -128,8 +128,15 @@ bool App::init(std::string *error)
         updateCheckDone_ = true;
     } else if (settings.remote) {
         std::string e;
+        // Wire library sync before starting so the first export is ready on connect.
+        remote->setSyncImportCallback([this](const std::string &json) {
+            bool ok = library.mergeFrom(json, int64_t(platform.nowMs()));
+            if (ok) updateSyncExport();   // push updated snapshot after merge
+            return ok;
+        });
         if (remote->start(&e)) toast("Controle pelo celular: " + remote->address() + "  PIN " + remote->pin());
         else toast("Controle pelo celular nao ligou: " + e);
+        updateSyncExport();   // initial snapshot
     }
     if (platform.name() != "ps4") updateCheckDone_ = true;   // the PC build never checks on its own
     return true;
@@ -646,6 +653,13 @@ bool App::frame()
             platform.notify("01.39 frame ok");
     }
     return true;
+}
+
+// Push current library snapshot to RemoteControl (thread-safe via its spinlock).
+void App::updateSyncExport()
+{
+    if (remote && remote->running())
+        remote->setSyncExport(library.exportJson());
 }
 
 // Commands from the phone page (remote.cpp), applied on the UI thread.

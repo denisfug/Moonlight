@@ -213,6 +213,8 @@ public:
     // Play the startup audio signature once per session (no-op if disabled or already played).
     void playIntroSound();
     void rescanMusic();
+    // Push current library snapshot to RemoteControl (safe to call from any screen on UI thread).
+    void updateSyncExport();
 
     // live tv: user list at <dataDir>/channels.m3u, else demo channels
     std::vector<Channel> channels;
