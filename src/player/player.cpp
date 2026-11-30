@@ -230,6 +230,7 @@ void AudioPlayer::run()
             for (int i = 0; i < n; ++i)
                 flt[i] = static_cast<float>(buf[i]) / 32767.0f;
             dsp_.processBuffer(flt.data(), block);
+            effects_.processBuffer(flt.data(), block);
             for (int i = 0; i < n; ++i)
                 buf[i] = static_cast<int16_t>(
                     std::clamp(flt[i] * 32767.0f, -32768.0f, 32767.0f));

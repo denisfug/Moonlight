@@ -54,12 +54,13 @@ public:
     uint64_t framesOut() const { return framesOut_.load(); }
 
     // DSP chain (EQ, crossfeed, fade, master volume).
-    // Configure from the UI thread between tracks; the audio thread reads atomically via
-    // the existing lock-free structure (all DSP parameters are set before play()).
-    // For real-time updates (e.g. EQ knob drag), set parameters and call dsp().eq().reset()
-    // to flush filter state on the next block.
     dsp::DspChain &dsp() { return dsp_; }
     const dsp::DspChain &dsp() const { return dsp_; }
+
+    // Effects chain (delay/echo, reverb, flanger, phaser, stereo widener).
+    // Applied after DspChain. Disabled by default; enable individual effects as needed.
+    dsp::EffectsChain &effects() { return effects_; }
+    const dsp::EffectsChain &effects() const { return effects_; }
 
     static constexpr size_t kMaxFileBytes = 64 * 1024 * 1024;
 
@@ -78,7 +79,8 @@ private:
     std::atomic<bool> threadRunning_{false};
     std::atomic<uint64_t> framesOut_{0};
 
-    dsp::DspChain dsp_;
+    dsp::DspChain    dsp_;
+    dsp::EffectsChain effects_;
 
     static void threadMain(void *self);
     void run();
