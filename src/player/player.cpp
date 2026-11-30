@@ -1,9 +1,11 @@
 #include "player/player.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <vector>
 
 #include "player/mp3_core.h"
+#include "music/dsp.hpp"
 
 namespace ml {
 
@@ -185,6 +187,8 @@ void AudioPlayer::run()
     }
     const int block = out->framesPerBlock();
     std::vector<int16_t> buf(static_cast<size_t>(block) * 2);
+    std::vector<float>   flt(static_cast<size_t>(block) * 2);  // float buffer for DSP
+    dsp_.reset();
     MemReader rd{&data_, 0};
     uint64_t framesAtBase = 0;   // output frames since the last (re)start
     int64_t baseMs = 0;
@@ -220,6 +224,16 @@ void AudioPlayer::run()
         }
         pc_set_gain(dec, volume_.load() * 256 / 100);
         size_t got = pc_render(dec, buf.data(), static_cast<size_t>(block));
+        // DSP: int16 → float → chain (EQ, crossfeed, limiter, fade) → float → int16
+        {
+            const int n = block * 2;
+            for (int i = 0; i < n; ++i)
+                flt[i] = static_cast<float>(buf[i]) / 32767.0f;
+            dsp_.processBuffer(flt.data(), block);
+            for (int i = 0; i < n; ++i)
+                buf[i] = static_cast<int16_t>(
+                    std::clamp(flt[i] * 32767.0f, -32768.0f, 32767.0f));
+        }
         out->write(buf.data());
         framesOut_ += static_cast<uint64_t>(block);
         framesAtBase += got;

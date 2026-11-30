@@ -8,6 +8,7 @@
 #include <string>
 
 #include "platform/platform.hpp"
+#include "music/dsp.hpp"
 
 namespace ml {
 
@@ -52,6 +53,14 @@ public:
     // Frames written to the audio device since open() (diagnostics/tests).
     uint64_t framesOut() const { return framesOut_.load(); }
 
+    // DSP chain (EQ, crossfeed, fade, master volume).
+    // Configure from the UI thread between tracks; the audio thread reads atomically via
+    // the existing lock-free structure (all DSP parameters are set before play()).
+    // For real-time updates (e.g. EQ knob drag), set parameters and call dsp().eq().reset()
+    // to flush filter state on the next block.
+    dsp::DspChain &dsp() { return dsp_; }
+    const dsp::DspChain &dsp() const { return dsp_; }
+
     static constexpr size_t kMaxFileBytes = 64 * 1024 * 1024;
 
 private:
@@ -68,6 +77,8 @@ private:
     std::atomic<bool> quit_{false};
     std::atomic<bool> threadRunning_{false};
     std::atomic<uint64_t> framesOut_{0};
+
+    dsp::DspChain dsp_;
 
     static void threadMain(void *self);
     void run();
