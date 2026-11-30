@@ -266,6 +266,109 @@ TEST(remote_pin_and_commands)
     CHECK(!rc.running());
 }
 
+#include "library/library.hpp"
+#include "storage/store.hpp"
+
+TEST(remote_sync_export_import)
+{
+    // Testa /api/sync/export e /api/sync/import via RemoteControl::handle()
+    host::HostPlatform p("/tmp/ml_sync_sandbox", "assets");
+    RemoteControl rc(p);
+    std::string e;
+    CHECK(rc.start(&e));
+
+    auto req = [](const std::string &method, const std::string &path, const std::string &pin, const std::string &body) {
+        return method + " " + path + " HTTP/1.1\r\nHost: x\r\nX-Pin: " + pin + "\r\nContent-Length: " + std::to_string(body.size()) +
+               "\r\n\r\n" + body;
+    };
+
+    // Sem dados exportados: 204
+    CHECK(rc.handle(req("GET", "/api/sync/export", rc.pin(), ""), 1).compare(0, 12, "HTTP/1.1 204") == 0);
+
+    // Configura export
+    rc.setSyncExport("{\"version\":1,\"favorites\":[],\"history\":[]}");
+    auto resp = rc.handle(req("GET", "/api/sync/export", rc.pin(), ""), 2);
+    CHECK(resp.compare(0, 12, "HTTP/1.1 200") == 0);
+    CHECK(resp.find("\"version\"") != std::string::npos);
+
+    // Sem callback de import: 503
+    CHECK(rc.handle(req("POST", "/api/sync/import", rc.pin(), "{\"version\":1,\"favorites\":[],\"history\":[]}"), 3).compare(0, 12, "HTTP/1.1 503") == 0);
+
+    // Com callback de import
+    bool importCalled = false;
+    std::string importedJson;
+    rc.setSyncImportCallback([&](const std::string &json) {
+        importCalled = true;
+        importedJson = json;
+        return true;
+    });
+    std::string importBody = "{\"version\":1,\"favorites\":[],\"history\":[]}";
+    CHECK(rc.handle(req("POST", "/api/sync/import", rc.pin(), importBody), 4).compare(0, 12, "HTTP/1.1 200") == 0);
+    CHECK(importCalled);
+    CHECK(importedJson == importBody);
+
+    // JSON inválido: callback retorna false → 400
+    rc.setSyncImportCallback([](const std::string &) { return false; });
+    CHECK(rc.handle(req("POST", "/api/sync/import", rc.pin(), "nao-e-json"), 5).compare(0, 12, "HTTP/1.1 400") == 0);
+
+    rc.stop();
+}
+
+TEST(library_merge_from)
+{
+    // Testa Library::exportJson() e Library::mergeFrom()
+    host::HostPlatform p1("/tmp/ml_lib_merge", "assets");
+    JsonStore store(p1.fs(), "");   // raiz do sandbox
+    Library lib(store);
+    lib.load();
+
+    LibraryItem item;
+    item.id = "tt0001";
+    item.type = "movie";
+    item.name = "Blade Runner";
+    item.positionMs = 5000;
+    item.durationMs = 90000;
+    lib.updateProgress(item, 1000);
+
+    std::string json = lib.exportJson();
+    CHECK(!json.empty());
+    CHECK(json.find("tt0001") != std::string::npos);
+    CHECK(json.find("Blade Runner") != std::string::npos);
+
+    // Merge em nova library: o item deve aparecer no histórico
+    host::HostPlatform p2plat("/tmp/ml_lib_merge2", "assets");
+    JsonStore store2(p2plat.fs(), "");   // raiz do sandbox
+    Library lib2(store2);
+    lib2.load();
+    CHECK(lib2.mergeFrom(json, 2000));
+    CHECK(lib2.progressFor("tt0001") != nullptr);
+    CHECK(lib2.progressFor("tt0001")->name == "Blade Runner");
+
+    // Merge com JSON inválido: retorna false
+    CHECK(!lib2.mergeFrom("invalido", 3000));
+
+    // Merge com updatedAt mais antigo não sobrescreve
+    item.name = "Blade Runner 2049";
+    item.positionMs = 1000;
+    lib2.updateProgress(item, 9000);   // mais recente
+    std::string olderJson = lib.exportJson();   // posição 5000, updatedAt 1000
+    CHECK(lib2.mergeFrom(olderJson, 10000));
+    // A entrada local (updatedAt 9000) deve prevalecer sobre a remota (updatedAt 1000)
+    const LibraryItem *p2 = lib2.progressFor("tt0001");
+    CHECK(p2 != nullptr);
+    CHECK(p2->positionMs == 1000);   // updatedAt 9000 venceu
+
+    // Merge com updatedAt mais recente sobrescreve
+    item.positionMs = 80000;
+    item.name = "Blade Runner";
+    lib.updateProgress(item, 99000);   // muito mais recente
+    std::string newerJson = lib.exportJson();
+    CHECK(lib2.mergeFrom(newerJson, 100000));
+    const LibraryItem *p3 = lib2.progressFor("tt0001");
+    CHECK(p3 != nullptr);
+    CHECK(p3->positionMs == 80000);   // updatedAt 99000 venceu
+}
+
 // ---------------------------------------------------------------- range reads (video over HTTP(S))
 #include "net/range_reader.hpp"
 

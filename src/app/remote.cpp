@@ -277,6 +277,25 @@ std::string RemoteControl::handle(const std::string &req, uint64_t now)
     lastSeen_ = now;
 
     if (method == "GET" && path == "/api/state") return response(200, "OK", "application/json", state);
+
+    // Device sync endpoints (PIN-authenticated)
+    if (method == "GET" && path == "/api/sync/export") {
+        lock();
+        std::string snap = syncExport_;
+        unlock();
+        if (snap.empty()) return response(204, "No Content", "text/plain", "sem dados de biblioteca");
+        return response(200, "OK", "application/json", snap);
+    }
+    if (method == "POST" && path == "/api/sync/import") {
+        if (body.size() > 512 * 1024) return response(413, "Payload Too Large", "text/plain", "payload muito grande");
+        lock();
+        SyncImportFn fn = syncImport_;
+        unlock();
+        if (!fn) return response(503, "Service Unavailable", "text/plain", "sync nao configurado");
+        bool ok2 = fn(body);
+        return ok2 ? response(200, "OK", "text/plain", "ok") : response(400, "Bad Request", "text/plain", "json invalido");
+    }
+
     if (method != "POST") return response(405, "Method Not Allowed", "text/plain", "use POST");
     Command cmd{Command::Buttons, 0, ""};
     if (path == "/api/key") {
@@ -305,6 +324,20 @@ std::vector<RemoteControl::Command> RemoteControl::take()
     out.swap(queue_);
     unlock();
     return out;
+}
+
+void RemoteControl::setSyncExport(const std::string &json)
+{
+    lock();
+    syncExport_ = json;
+    unlock();
+}
+
+void RemoteControl::setSyncImportCallback(SyncImportFn fn)
+{
+    lock();
+    syncImport_ = std::move(fn);
+    unlock();
 }
 
 void RemoteControl::setState(const std::string &screen, bool prompt, const std::string &title, const std::string &initial, bool url)

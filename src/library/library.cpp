@@ -121,4 +121,53 @@ const LibraryItem *Library::progressFor(const std::string &id, const std::string
     return nullptr;
 }
 
+std::string Library::exportJson() const
+{
+    Json j = Json::object();
+    j.set("version", Json::number(1));
+    j.set("favorites", writeList(favorites_));
+    j.set("history", writeList(history_));
+    return j.dump();
+}
+
+bool Library::mergeFrom(const std::string &json, int64_t now)
+{
+    Json j = parseJson(json);
+    if (!j.isObject()) return false;
+
+    // Merge favorites: union by id, newer updatedAt wins position, remote entry added if missing
+    std::vector<LibraryItem> remoteFavs;
+    readList(j["favorites"], remoteFavs);
+    for (const auto &remote : remoteFavs) {
+        auto it = std::find_if(favorites_.begin(), favorites_.end(), [&](const LibraryItem &i) { return i.id == remote.id; });
+        if (it == favorites_.end()) {
+            // Not present locally: add it (at current time so it sorts to front)
+            LibraryItem added = remote;
+            if (added.updatedAt <= 0) added.updatedAt = now;
+            favorites_.push_back(std::move(added));
+        }
+        // If present, keep both entries (local toggleFavorite semantics: union)
+    }
+
+    // Merge history: last-write-wins by updatedAt per (id, videoId)
+    std::vector<LibraryItem> remoteHistory;
+    readList(j["history"], remoteHistory);
+    for (const auto &remote : remoteHistory) {
+        auto it = std::find_if(history_.begin(), history_.end(),
+            [&](const LibraryItem &i) { return i.id == remote.id && i.videoId == remote.videoId; });
+        if (it == history_.end()) {
+            history_.push_back(remote);
+        } else if (remote.updatedAt > it->updatedAt) {
+            *it = remote;
+        }
+    }
+    // Re-sort history by updatedAt descending and trim
+    std::sort(history_.begin(), history_.end(), [](const LibraryItem &a, const LibraryItem &b) {
+        return a.updatedAt > b.updatedAt;
+    });
+    if (history_.size() > kMaxHistory) history_.resize(kMaxHistory);
+
+    return save();
+}
+
 }  // namespace ml

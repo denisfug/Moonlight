@@ -36,6 +36,10 @@ public:
     const std::vector<LibraryItem> &history() const { return history_; }
     const LibraryItem *progressFor(const std::string &id, const std::string &videoId = "") const;
 
+    // Device sync: export the full library as a JSON string; merge incoming JSON (last-write-wins by updatedAt).
+    std::string exportJson() const;
+    bool mergeFrom(const std::string &json, int64_t now);   // returns false on parse error
+
     static constexpr size_t kMaxHistory = 300;
 
 private:
