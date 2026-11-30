@@ -347,4 +347,254 @@ void CrossfadeCoordinator::mix(const float *outBuf, const float *inBuf,
     }
 }
 
+// ─── DelayEffect ─────────────────────────────────────────────────────────────
+
+DelayEffect::DelayEffect()
+{
+    std::memset(buffer_, 0, sizeof(buffer_));
+}
+
+void DelayEffect::setParams(float delayMs, float feedback, float wet, bool pingPong)
+{
+    int d = static_cast<int>(delayMs * 0.001f * kSampleRate);
+    delaySamples_ = std::clamp(d, 1, kMaxDelaySamples - 1);
+    feedback_ = std::clamp(feedback, 0.0f, 0.95f);
+    wet_      = std::clamp(wet,      0.0f, 1.0f);
+    pingPong_ = pingPong;
+}
+
+void DelayEffect::reset()
+{
+    std::memset(buffer_, 0, sizeof(buffer_));
+    writePos_ = 0;
+}
+
+void DelayEffect::processBuffer(float *buf, int frames)
+{
+    if (!enabled_) return;
+    for (int i = 0; i < frames; ++i) {
+        float L = buf[2*i+0];
+        float R = buf[2*i+1];
+        int readPos = (writePos_ - delaySamples_ * 2 + kMaxDelaySamples * 2) % (kMaxDelaySamples * 2);
+        // Ensure readPos is even (stereo alignment)
+        readPos &= ~1;
+        float dL = buffer_[readPos + 0];
+        float dR = buffer_[readPos + 1];
+        if (pingPong_) {
+            buffer_[writePos_ + 0] = L + feedback_ * dR;
+            buffer_[writePos_ + 1] = R + feedback_ * dL;
+        } else {
+            float mix = (dL + dR) * 0.5f;
+            buffer_[writePos_ + 0] = L + feedback_ * mix;
+            buffer_[writePos_ + 1] = R + feedback_ * mix;
+        }
+        buf[2*i+0] = L * (1.0f - wet_) + dL * wet_;
+        buf[2*i+1] = R * (1.0f - wet_) + dR * wet_;
+        writePos_ = (writePos_ + 2) % (kMaxDelaySamples * 2);
+    }
+}
+
+// ─── Reverb ──────────────────────────────────────────────────────────────────
+
+static const int kCombLengths[2][Reverb::kNumCombs] = {
+    {1557, 1617, 1491, 1422},  // channel 0
+    {1617, 1557, 1422, 1491},  // channel 1 (slightly offset for stereo spread)
+};
+static const int kApLengths[Reverb::kNumAllPass] = {556, 441};
+
+Reverb::Reverb()
+{
+    for (int ch = 0; ch < 2; ++ch) {
+        for (int c = 0; c < kNumCombs; ++c)
+            combs_[ch][c].len = kCombLengths[ch][c];
+        for (int a = 0; a < kNumAllPass; ++a)
+            allpass_[ch][a].len = kApLengths[a];
+    }
+    rebuild();
+}
+
+float Reverb::Comb::process(float in)
+{
+    float out = buf[pos];
+    store = out * (1.0f - damp) + store * damp;
+    buf[pos] = in + store * feedback;
+    if (++pos >= len) pos = 0;
+    return out;
+}
+
+float Reverb::AllPass::process(float in)
+{
+    float bufOut = buf[pos];
+    buf[pos] = in + bufOut * 0.5f;
+    if (++pos >= len) pos = 0;
+    return bufOut - in;
+}
+
+void Reverb::rebuild()
+{
+    for (int ch = 0; ch < 2; ++ch) {
+        for (int c = 0; c < kNumCombs; ++c) {
+            combs_[ch][c].feedback = roomSize_;
+            combs_[ch][c].damp     = damp_;
+        }
+    }
+}
+
+void Reverb::setParams(float roomSize, float damp, float wet)
+{
+    roomSize_ = std::clamp(roomSize, 0.0f, 1.0f) * 0.28f + 0.7f; // 0.7 … 0.98
+    damp_     = std::clamp(damp,     0.0f, 1.0f);
+    wet_      = std::clamp(wet,      0.0f, 1.0f);
+    rebuild();
+}
+
+void Reverb::reset()
+{
+    for (int ch = 0; ch < 2; ++ch) {
+        for (int c = 0; c < kNumCombs; ++c)
+            std::memset(combs_[ch][c].buf, 0, sizeof(combs_[ch][c].buf));
+        for (int a = 0; a < kNumAllPass; ++a)
+            std::memset(allpass_[ch][a].buf, 0, sizeof(allpass_[ch][a].buf));
+    }
+}
+
+void Reverb::processBuffer(float *buf, int frames)
+{
+    if (!enabled_) return;
+    for (int i = 0; i < frames; ++i) {
+        for (int ch = 0; ch < 2; ++ch) {
+            float in  = buf[2*i + ch];
+            float out = 0.0f;
+            for (int c = 0; c < kNumCombs; ++c)
+                out += combs_[ch][c].process(in);
+            for (int a = 0; a < kNumAllPass; ++a)
+                out = allpass_[ch][a].process(out);
+            buf[2*i + ch] = in * (1.0f - wet_) + out * wet_ * 0.015f;
+        }
+    }
+}
+
+// ─── Flanger ─────────────────────────────────────────────────────────────────
+
+Flanger::Flanger()
+{
+    std::memset(buffer_, 0, sizeof(buffer_));
+    setParams(0.5f, 0.5f, 0.5f, 0.5f);
+}
+
+void Flanger::setParams(float rateHz, float depth, float feedback, float wet)
+{
+    lfoStep_  = kTwoPi * std::clamp(rateHz, 0.05f, 5.0f) / kSampleRate;
+    depth_    = std::clamp(depth,    0.0f, 1.0f);
+    feedback_ = std::clamp(feedback, 0.0f, 0.9f);
+    wet_      = std::clamp(wet,      0.0f, 1.0f);
+}
+
+void Flanger::reset()
+{
+    std::memset(buffer_, 0, sizeof(buffer_));
+    writePos_ = 0;
+    lfoPhase_ = 0.0f;
+}
+
+void Flanger::processBuffer(float *buf, int frames)
+{
+    if (!enabled_) return;
+    for (int i = 0; i < frames; ++i) {
+        // LFO → modulated delay 0.5 … 7.5 ms
+        float lfo = 0.5f + 0.5f * std::sin(lfoPhase_);
+        lfoPhase_ += lfoStep_;
+        if (lfoPhase_ > kTwoPi) lfoPhase_ -= kTwoPi;
+
+        int maxOffset = static_cast<int>(depth_ * (kMaxDelaySamples - 2));
+        int offset    = std::max(1, static_cast<int>(lfo * maxOffset));
+
+        for (int ch = 0; ch < 2; ++ch) {
+            float dry = buf[2*i + ch];
+            int r = (writePos_ - offset + kMaxDelaySamples) % kMaxDelaySamples;
+            float delayed = buffer_[ch][r];
+            buffer_[ch][writePos_] = dry + delayed * feedback_;
+            buf[2*i + ch] = dry * (1.0f - wet_) + delayed * wet_;
+        }
+        writePos_ = (writePos_ + 1) % kMaxDelaySamples;
+    }
+}
+
+// ─── Phaser ──────────────────────────────────────────────────────────────────
+
+Phaser::Phaser()
+{
+    std::memset(z_, 0, sizeof(z_));
+    setParams(0.5f, 0.7f, 0.5f);
+}
+
+void Phaser::setParams(float rateHz, float depth, float wet)
+{
+    lfoStep_ = kTwoPi * std::clamp(rateHz, 0.05f, 5.0f) / kSampleRate;
+    depth_   = std::clamp(depth, 0.0f, 1.0f);
+    wet_     = std::clamp(wet,   0.0f, 1.0f);
+}
+
+void Phaser::reset()
+{
+    std::memset(z_, 0, sizeof(z_));
+    lfoPhase_ = 0.0f;
+}
+
+void Phaser::processBuffer(float *buf, int frames)
+{
+    if (!enabled_) return;
+    for (int i = 0; i < frames; ++i) {
+        float lfo = 0.5f + 0.5f * std::sin(lfoPhase_);
+        lfoPhase_ += lfoStep_;
+        if (lfoPhase_ > kTwoPi) lfoPhase_ -= kTwoPi;
+        // All-pass coefficient: sweeps between 0.1 and 0.9
+        float a = 0.1f + depth_ * 0.8f * lfo;
+        for (int ch = 0; ch < 2; ++ch) {
+            float x = buf[2*i + ch];
+            // 4-stage first-order all-pass: y = -a*x + z; z = x + a*y
+            for (int s = 0; s < kStages; ++s) {
+                float y  = -a * x + z_[ch][s];
+                z_[ch][s] = x + a * y;
+                x = y;
+            }
+            buf[2*i + ch] = buf[2*i + ch] * (1.0f - wet_) + x * wet_;
+        }
+    }
+}
+
+// ─── StereoWidener ───────────────────────────────────────────────────────────
+
+void StereoWidener::processBuffer(float *buf, int frames)
+{
+    if (!enabled_ || width_ == 1.0f) return;
+    for (int i = 0; i < frames; ++i) {
+        float L = buf[2*i+0];
+        float R = buf[2*i+1];
+        float M = (L + R) * 0.5f;
+        float S = (L - R) * 0.5f * width_;
+        buf[2*i+0] = M + S;
+        buf[2*i+1] = M - S;
+    }
+}
+
+// ─── EffectsChain ─────────────────────────────────────────────────────────────
+
+void EffectsChain::processBuffer(float *buf, int frames)
+{
+    delay_.processBuffer(buf, frames);
+    reverb_.processBuffer(buf, frames);
+    flanger_.processBuffer(buf, frames);
+    phaser_.processBuffer(buf, frames);
+    widener_.processBuffer(buf, frames);
+}
+
+void EffectsChain::reset()
+{
+    delay_.reset();
+    reverb_.reset();
+    flanger_.reset();
+    phaser_.reset();
+}
+
 } // namespace ml::dsp

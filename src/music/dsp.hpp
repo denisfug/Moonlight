@@ -334,4 +334,165 @@ private:
     bool  active_        = false;
 };
 
+// ─── Delay / Echo ────────────────────────────────────────────────────────────
+// Simple stereo delay line.  Mono delay fed into both channels, or ping-pong.
+// Max delay: 2 seconds.  Operates at kSampleRate.
+class DelayEffect {
+public:
+    static constexpr int kMaxDelaySamples = kSampleRate * 2;  // 2 s
+
+    DelayEffect();
+    // delayMs: 1 … 2000 ms.  feedback: 0.0 (no echo) … 0.95 (long echo).
+    // wet: 0.0 (dry) … 1.0 (all wet).  pingPong: alternate L/R.
+    void setParams(float delayMs, float feedback, float wet, bool pingPong = false);
+    void processBuffer(float *buf, int frames);
+    void enable(bool on) { enabled_ = on; }
+    bool enabled() const { return enabled_; }
+    void reset();
+
+private:
+    float buffer_[kMaxDelaySamples * 2]{};  // stereo circular buffer
+    int   writePos_ = 0;
+    int   delaySamples_ = 24000;  // 500 ms default
+    float feedback_ = 0.3f;
+    float wet_      = 0.3f;
+    bool  pingPong_ = false;
+    bool  enabled_  = false;
+};
+
+// ─── Reverb (Schroeder / Freeverb simplified) ─────────────────────────────────
+// 4 comb filters + 2 all-pass per channel — classic plate/room reverb.
+class Reverb {
+public:
+    static constexpr int kNumCombs   = 4;
+    static constexpr int kNumAllPass = 2;
+    // Max comb length: ~100 ms at 48 kHz
+    static constexpr int kMaxCombLen  = 4800;
+    static constexpr int kMaxApLen    = 1200;
+
+    Reverb();
+    // roomSize: 0.0 (small) … 1.0 (large).  damp: 0.0 (bright) … 1.0 (dark).
+    // wet: 0.0 (dry) … 1.0 (all wet).
+    void setParams(float roomSize, float damp, float wet);
+    void processBuffer(float *buf, int frames);
+    void enable(bool on) { enabled_ = on; }
+    bool enabled() const { return enabled_; }
+    void reset();
+
+private:
+    // Comb filter
+    struct Comb {
+        float buf[kMaxCombLen]{};
+        int   len = 1557;
+        int   pos = 0;
+        float feedback = 0.84f;
+        float damp     = 0.2f;
+        float store    = 0.0f;
+        float process(float in);
+    };
+    // All-pass filter
+    struct AllPass {
+        float buf[kMaxApLen]{};
+        int   len = 556;
+        int   pos = 0;
+        float process(float in);
+    };
+
+    Comb    combs_[2][kNumCombs];    // [channel][comb]
+    AllPass allpass_[2][kNumAllPass];
+    float   wet_      = 0.3f;
+    float   roomSize_ = 0.5f;
+    float   damp_     = 0.5f;
+    bool    enabled_  = false;
+
+    void rebuild();
+};
+
+// ─── Flanger ─────────────────────────────────────────────────────────────────
+// Modulated short delay (0.1–15 ms), LFO-driven.
+class Flanger {
+public:
+    static constexpr int kMaxDelaySamples = 1024;  // ~21 ms at 48 kHz
+
+    Flanger();
+    // rate: LFO Hz (0.05 … 5).  depth: modulation depth (0.0 … 1.0).
+    // feedback: 0.0 … 0.9.  wet: 0.0 … 1.0.
+    void setParams(float rateHz, float depth, float feedback, float wet);
+    void processBuffer(float *buf, int frames);
+    void enable(bool on) { enabled_ = on; }
+    bool enabled() const { return enabled_; }
+    void reset();
+
+private:
+    float buffer_[2][kMaxDelaySamples]{};  // per channel
+    int   writePos_  = 0;
+    float lfoPhase_  = 0.0f;
+    float lfoStep_   = 0.0f;
+    float depth_     = 0.5f;
+    float feedback_  = 0.5f;
+    float wet_       = 0.5f;
+    bool  enabled_   = false;
+};
+
+// ─── Phaser ──────────────────────────────────────────────────────────────────
+// 4-stage all-pass phaser with LFO modulation.
+class Phaser {
+public:
+    Phaser();
+    // rate: LFO Hz (0.05 … 5).  depth: 0.0 … 1.0.  wet: 0.0 … 1.0.
+    void setParams(float rateHz, float depth, float wet);
+    void processBuffer(float *buf, int frames);
+    void enable(bool on) { enabled_ = on; }
+    bool enabled() const { return enabled_; }
+    void reset();
+
+private:
+    static constexpr int kStages = 4;
+    float z_[2][kStages]{};   // all-pass state per channel
+    float lfoPhase_ = 0.0f;
+    float lfoStep_  = 0.0f;
+    float depth_    = 0.5f;
+    float wet_      = 0.5f;
+    bool  enabled_  = false;
+};
+
+// ─── Stereo Widener ──────────────────────────────────────────────────────────
+// Mid-side processing: M = (L+R)/2, S = (L-R)/2.
+// width > 1 boosts S (wider), width < 1 narrows toward mono.
+class StereoWidener {
+public:
+    // width: 0.0 (mono) … 1.0 (original) … 2.0 (extra wide).
+    void setWidth(float w) { width_ = std::clamp(w, 0.0f, 2.0f); }
+    float width() const { return width_; }
+    void processBuffer(float *buf, int frames);
+    void enable(bool on) { enabled_ = on; }
+    bool enabled() const { return enabled_; }
+
+private:
+    float width_   = 1.0f;
+    bool  enabled_ = false;
+};
+
+// ─── EffectsChain ─────────────────────────────────────────────────────────────
+// Optional FX chain inserted between DspChain and the audio output.
+// Order: delay → reverb → flanger → phaser → widener.
+class EffectsChain {
+public:
+    DelayEffect    &delay()   { return delay_;   }
+    Reverb         &reverb()  { return reverb_;  }
+    Flanger        &flanger() { return flanger_; }
+    Phaser         &phaser()  { return phaser_;  }
+    StereoWidener  &widener() { return widener_; }
+
+    void processBuffer(float *buf, int frames);
+    void reset();
+
+private:
+    DelayEffect   delay_;
+    Reverb        reverb_;
+    Flanger       flanger_;
+    Phaser        phaser_;
+    StereoWidener widener_;
+};
+
 } // namespace ml::dsp
