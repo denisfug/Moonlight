@@ -172,14 +172,23 @@ a memória; nenhuma versão testou os três fatores corretos juntos até agora. 
 | Pipeline DSP completo no AudioPlayer | **sim** — DspChain (EQ, crossfeed, limiter, fade) → EffectsChain (delay, reverb, flanger, phaser, widener); 218 testes | — |
 | Compilação Windows nativa (cross MinGW) | pendente — MinGW disponível (`x86_64-w64-mingw32-g++`) mas SDL2-mingw e libmpv-windows não instalados no CI | pendente |
 | **Sincronização de biblioteca TV↔Android (01.43+)** | | |
-| Library::exportJson() / mergeFrom() | **sim** — JSON com favoritos + histórico; last-write-wins por updatedAt; 220 testes | compilado (sem teste físico) |
-| RemoteControl endpoints GET/POST /api/sync/* | **sim** — 204 sem dados, 200 com dados, 503 sem callback, 400 em JSON inválido | compilado |
+| Library::exportJson() / mergeFrom() | **sim** — JSON com favoritos + histórico; last-write-wins por updatedAt; 225 testes (0 falhas) | compilado + testado no PC (commit a4a8d42) |
+| RemoteControl endpoints GET/POST /api/sync/* | **sim** — 204 sem dados, 200 com dados, 503 sem callback, 400 em JSON inválido | compilado + testado no PC |
+| Segurança dos endpoints LAN — lockout PIN | **sim** — 5 PINs errados consecutivos → bloqueio 60s; contador resetado por PIN correto; testado (`remote_pin_brute_force_lockout`) | compilado + testado no PC (commit a4a8d42) |
+| Limite de payload de sync (DoS) | **sim** — `kMaxRequest=32KB`: request > 32KB → 400 antes de atingir check de 512KB; payload válido → 200; testado (`remote_sync_payload_limits`) | compilado + testado no PC (commit a4a8d42) |
+| Conflito de sync — mesmo updatedAt | **sim** — remote.updatedAt == local.updatedAt → local vence (strict >); testado (`library_merge_conflict_same_updatedAt`) | compilado + testado no PC (commit a4a8d42) |
+| Trim de histórico pós-merge | **sim** — merge de 200+200 itens → trim para kMaxHistory=300; testado (`library_merge_history_trim`) | compilado + testado no PC (commit a4a8d42) |
+| Resiliência a JSON corrompido | **sim** — mergeFrom("") → false; mergeFrom("{") → false; mergeFrom válido → true; testado (`library_merge_corrupt_json`) | compilado + testado no PC (commit a4a8d42) |
 | App wiring: setSyncExport + setSyncImportCallback | **sim** — atualiza snapshot após load, toggleFavorite e mergeFrom | compilado |
 | Página web do celular: botões Exportar/Enviar | **sim** — card com localStorage + feedback inline | compilado |
 | **Android independente (01.43+)** | | |
 | Projeto Kotlin + Compose (android/) | **sim** — NavHost, 7 telas, tema Moonlight, Room DB, ExoPlayer service | requer Android Studio / SDK 34 |
 | LibraryItem + Room + LibraryRepository | **sim** — espelha C++ src/library/library.hpp; exportJson/mergeFrom compatível | requer Android Studio |
 | MoonlightPlaybackService (Media3) | **sim** — MediaSessionService com ExoPlayer; audio focus + headphone unplug | requer Android Studio |
+| MusicViewModel (MediaStore scanner) | **sim** — escaneia MP3 locais via MediaStore.Audio.Media; permissão READ_MEDIA_AUDIO (API 33+) / READ_EXTERNAL_STORAGE; track list reativa via StateFlow | requer Android Studio (commit 5f99daf) |
+| RadioViewModel (Radio Browser API) | **sim** — top-50 + busca via de1.api.radio-browser.info; kotlinx.serialization; estados Loading/Loaded/Error | requer Android Studio (commit 5f99daf) |
+| LibraryViewModel (Room flows) | **sim** — expõe 3 Flows (favorites, continueWatching, history) a partir de MoonlightDatabase | requer Android Studio (commit 5f99daf) |
+| Telas funcionais (MusicScreen, RadioScreen, LibraryScreen) | **sim** — MusicScreen com permissão runtime; RadioScreen com busca + LazyColumn; LibraryScreen com 3 abas Room; PlayerScreen via ExoPlayer service | requer Android Studio (commit 5f99daf) |
 
 **Investigação tela preta PS4 (01.37–01.41) — diagnóstico concluído:**
 
@@ -206,3 +215,5 @@ Pendentes. Precisam do resultado do primeiro teste no console.
 - P5: AudioPlayer — posição inicial inesperada, avanço prematuro de faixa, dados fictícios de artistas.
 - P2: suporte a links externos reais (URL HTTP/HTTPS direto no campo de busca / adicionar fonte).
 - Busca/adicionar-fonte fora da thread UI; controle pelo celular; rádio durante jogos (plugin GoldHEN).
+- Android: controles de player (play/pause/seek) na PlayerScreen; Stremio catalog funcional.
+- Android: compilação e teste real em dispositivo físico (APK de debug via Android Studio).
