@@ -19,9 +19,20 @@ bool Ps4Platform::init(std::string *err)
     // while app.init() runs. Without this, a slow app.init() (font loading, music scan, etc.)
     // leaves the splash visible and makes the console appear frozen.
     video_.showLoadingScreen();
-    if (!pad_.init(err)) notify("Moonlight HB: " + *err + " (continuando)");
+    // 01.47 DIAG: delay to let notification service settle before the first notify()
+    sceKernelUsleep(500 * 1000);  // 500ms
+    notify("01.47 video ok");
+    if (!pad_.init(err)) {
+        notify("01.47 pad FALHOU");
+    } else {
+        notify("01.47 pad ok");
+    }
     httpOk_ = net_.init(&netErr_);
-    if (!httpOk_) notify("Moonlight HB: internet indisponivel (" + netErr_ + ")");
+    if (!httpOk_) {
+        notify("01.47 net FALHOU");
+    } else {
+        notify("01.47 net ok");
+    }
     return true;
 }
 
@@ -62,13 +73,17 @@ void Ps4Platform::sleepMs(unsigned ms) { sceKernelUsleep(ms * 1000); }
 
 void Ps4Platform::notify(const std::string &text)
 {
-    auto *r = static_cast<OrbisNotificationRequest *>(std::calloc(1, sizeof(OrbisNotificationRequest)));
-    if (!r) return;
-    r->type = NotificationRequest;
-    r->targetId = -1;
-    std::snprintf(r->message, sizeof r->message, "%s", text.c_str());
-    sceKernelSendNotificationRequest(0, r, sizeof *r, 0);
-    std::free(r);
+    // Use stack allocation like rpcs3-ps4 (heap vs stack should not matter, but let's match the reference).
+    // 01.47: also memcpy instead of snprintf to avoid any printf locale/state issues.
+    OrbisNotificationRequest r{};
+    r.type = NotificationRequest;
+    r.targetId = -1;
+    const char *s = text.c_str();
+    std::size_t n = text.size();
+    if (n >= sizeof(r.message)) n = sizeof(r.message) - 1;
+    std::memcpy(r.message, s, n);
+    r.message[n] = '\0';
+    sceKernelSendNotificationRequest(0, &r, sizeof(r), 0);
 }
 
 namespace {
