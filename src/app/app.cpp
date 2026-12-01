@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <ctime>
+#include <cstdlib>  // std::rand / std::srand for bg shuffle
 
 #include "app/demo_data.hpp"
 #include "ui/theme.hpp"
@@ -105,7 +106,8 @@ bool App::init(std::string *error)
     loadChannels();
     audio.setVolume(settings.volume);
     images.start();
-    playIntroSound();   // play startup signature (async, non-blocking)
+    playIntroSound();      // play startup signature (async, non-blocking)
+    startBgMusic();        // start background music loop (assets/audio/bg/)
 
     crumb("abrindo o app (montando as telas)");
     roots_.resize(size_t(Section::Count));
@@ -184,6 +186,8 @@ void App::loadSettings()
     settings.introSound = j["introSound"].asBool(true);
     settings.introVolume = int(j["introVolume"].asInt(80));
     settings.introAnim = j["introAnim"].asBool(true);
+    settings.bgMusic = j["bgMusic"].asBool(true);
+    settings.bgVolume = int(j["bgVolume"].asInt(60));
     // Load YTMusic auth session (never logged)
     ytauth::loadSession(store, ytSession);
 }
@@ -207,6 +211,8 @@ void App::saveSettings()
     j.set("introSound", Json::boolean(settings.introSound));
     j.set("introVolume", Json::number(settings.introVolume));
     j.set("introAnim", Json::boolean(settings.introAnim));
+    j.set("bgMusic",  Json::boolean(settings.bgMusic));
+    j.set("bgVolume", Json::number(settings.bgVolume));
     store.save("settings.json", j);
 }
 
@@ -232,6 +238,48 @@ void App::playIntroSound()
         // We rely on natural completion — the audio thread stops on its own.
     }
     // err is silently ignored: the sound is cosmetic and must not block startup.
+}
+
+void App::startBgMusic()
+{
+    if (!settings.bgMusic) return;
+    // Build/rebuild the shuffled track list on first call
+    if (bg_.tracks.empty()) {
+        std::string dir = platform.assetDir() + "/audio/bg";
+        // Known filenames (compiled into assets/audio/bg/)
+        const char *names[] = {
+            "mii_channel_theme.mp3",
+            "wii_shop_channel.mp3",
+            "relaxed_scene.mp3",
+            "wii_party_main_menu.mp3",
+        };
+        for (auto *n : names) {
+            std::string path = dir + "/" + n;
+            std::string probe;
+            // Only add if the file exists (readFile with limit 1 is enough to check)
+            if (platform.fs().readFile(path, probe, 1))
+                bg_.tracks.push_back(path);
+        }
+        if (bg_.tracks.empty()) return;
+        // Fisher-Yates shuffle with srand seeded by time
+        std::srand(unsigned(std::time(nullptr)));
+        for (int i = int(bg_.tracks.size()) - 1; i > 0; i--) {
+            int j = std::rand() % (i + 1);
+            std::swap(bg_.tracks[size_t(i)], bg_.tracks[size_t(j)]);
+        }
+        bg_.idx = 0;
+    }
+    // Don't interrupt user music/radio
+    PlayState st = audio.state();
+    if (st == PlayState::Playing || st == PlayState::Paused) return;
+
+    std::string err;
+    if (audio.open(bg_.tracks[size_t(bg_.idx)], &err)) {
+        audio.setVolume(settings.bgVolume);
+        audio.play();
+        bg_.active = true;
+        bg_.idx = (bg_.idx + 1) % int(bg_.tracks.size());
+    }
 }
 
 void App::rescanMusic()
@@ -359,6 +407,7 @@ bool App::startTrack(size_t t, std::string *err)
     if (ok) {
         audio.play();
         trackStartMs_ = now_;   // record when playback started for the premature-advance guard
+        bg_.active = false;     // user started their own music: bg music yields
         taste.notePlay(tr);
         store.save("music_taste.json", taste.save());
         errorStreak = 0;   // reset streak on success
@@ -438,6 +487,7 @@ void App::playStation(const radio::Station &s)
     station = s;
     if (!audio.openStream(s.url, platform.http(), &err)) { toast("Radio: " + err); return; }
     audio.play();
+    bg_.active = false;   // user started radio: bg music yields
     radio.countClick(s.uuid);
     toast("Conectando em " + s.name + "...");
 }
@@ -612,7 +662,10 @@ bool App::frame()
     // that causes an instant Ended right after play() from silently skipping the whole queue.
     if (st == PlayState::Ended && lastAudioState_ == PlayState::Playing && !audio.live()
         && (now_ - trackStartMs_) >= 500) {
-        if (queue.next(false)) {
+        if (bg_.active) {
+            // Background music ended: play next bg track (loops forever)
+            startBgMusic();
+        } else if (queue.next(false)) {
             // Error-streak guard: stop auto-advancing after kMaxAutoSkip consecutive failures
             // so a queue full of broken tracks does not loop silently for ever.
             if (errorStreak >= kMaxAutoSkip) {
@@ -640,8 +693,14 @@ bool App::frame()
                     if (!startTrack(t, &err)) errorStreak++;
                 }
             }
+        } else {
+            // User queue finished: resume background music
+            startBgMusic();
         }
     }
+    // When user stops/pauses their music and state goes Idle, resume bg music
+    if (lastAudioState_ == PlayState::Playing && st == PlayState::Idle && !bg_.active)
+        startBgMusic();
     lastAudioState_ = st;
     int64_t pos = audio.getPosition() / 1000;
     if (pos != lastAudioPos_) { lastAudioPos_ = pos; dirty(); }

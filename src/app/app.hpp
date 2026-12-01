@@ -81,6 +81,8 @@ struct Settings {
     bool introPlayed = false; // transient: true once per session so it doesn't replay on re-enter
     bool introAnim = true;    // show animated intro vignette on startup
     bool introAnimPlayed = false; // transient: pushed once per session
+    bool bgMusic = true;      // play background music (assets/audio/bg/*.mp3) while idle
+    int  bgVolume = 60;       // 0–100; volume of background music
 };
 
 class App {
@@ -212,6 +214,9 @@ public:
     void applyTheme();   // settings.lightTheme -> theme::activeTheme (+ redraws the cached background)
     // Play the startup audio signature once per session (no-op if disabled or already played).
     void playIntroSound();
+    // Background music (assets/audio/bg/*.mp3): starts on init, loops randomly while user is idle.
+    // Pauses automatically when the user plays their own music/radio; resumes when they stop.
+    void startBgMusic();   // pick a random track and play; called on init and after user stops
     void rescanMusic();
     // Push current library snapshot to RemoteControl (safe to call from any screen on UI thread).
     void updateSyncExport();
@@ -273,6 +278,12 @@ private:
     bool stableWritten_ = false;
     bool updateCheckDone_ = false;
     bool musicScanStarted_ = false;  // 01.45: scan de música em segundo plano no primeiro frame
+    // Background music state (no static constructor — plain POD + std::vector init in init())
+    struct BgMusic {
+        std::vector<std::string> tracks;  // shuffled list of bg mp3 paths
+        int idx = 0;                      // current position in tracks
+        bool active = false;              // true while bg music is playing (not user music)
+    } bg_;
     uint64_t startMs_ = 0;
     std::string remoteState_;
     Updater::Phase lastUpdatePhase_ = Updater::Phase::Idle;
