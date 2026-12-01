@@ -64,9 +64,12 @@ App::~App()
 
 bool App::init(std::string *error)
 {
+    platform.notify("ML 01.46 init");   // DIAG: app.init() começou
     std::string r, b;
     platform.fs().readFile(platform.assetDir() + "/fonts/Outfit-Regular.ttf", r, 4 << 20);
+    platform.notify("ML 01.46 fonte1");   // DIAG: fonte Regular lida
     platform.fs().readFile(platform.assetDir() + "/fonts/Outfit-Bold.ttf", b, 4 << 20);
+    platform.notify("ML 01.46 fonte2");   // DIAG: fonte Bold lida
     regular_.reset(new Font(std::move(r)));
     bold_.reset(new Font(std::move(b)));
     if (!regular_->ok() || !bold_->ok()) {
@@ -74,6 +77,7 @@ bool App::init(std::string *error)
         return false;
     }
     fonts = {regular_.get(), bold_.get()};
+    platform.notify("ML 01.46 fontes ok");   // DIAG: fontes carregadas
     platform.afterAssetsLoaded();
     platform.fs().makeDirs(platform.dataDir());
     platform.fs().makeDirs(platform.dataDir() + "/music");

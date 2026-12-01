@@ -19,6 +19,7 @@ int main()
         platform.notify("Moonlight HB: " + err);
         for (;;) platform.sleepMs(1000);
     }
+    platform.notify("ML 01.46 platform ok");   // DIAG: platform.init() completou
     ml::App app(platform);
     if (!app.init(&err)) {
         platform.notify("Moonlight HB: " + err);
