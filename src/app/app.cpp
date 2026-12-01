@@ -91,10 +91,12 @@ bool App::init(std::string *error)
     problems.load();
     sources.load();
     radioFavorites.load();
+    platform.notify("ML 01.45 A: dados carregados");   // DIAG
     crumb("abrindo o app (musicas e canais)");
     server = subsonic::loadConfig(store);
     crumb("escaneando musicas");
     rescanMusic();
+    platform.notify("ML 01.45 B: musica+canais ok");   // DIAG
     crumb("carregando canais");
     loadChannels();
     audio.setVolume(settings.volume);
@@ -127,6 +129,7 @@ bool App::init(std::string *error)
     roots_[size_t(Section::Sources)] = makeSources(*this);
     crumb("montando: configuracoes");
     roots_[size_t(Section::Settings)] = makeSettings(*this);
+    platform.notify("ML 01.45 C: telas montadas");   // DIAG
     crumb("entrando na tela inicial");
     roots_[0]->onEnter();
     // Intro desabilitada: 01.41 testou MP4 via AvEngine mas tela ficou preta.
@@ -663,9 +666,11 @@ bool App::frame()
         dirty_ = false;
         rendered_ = true;
         lastDrawMs_ = now_;
-        // 01.39 DIAG: notifica no primeiro frame para confirmar que rendering chegou aqui
-        if (rendered_ && lastDrawMs_ == now_ && now_ - startMs_ < 2000)
-            platform.notify("01.39 frame ok");
+        // 01.45: notifica no primeiro frame renderizado (diagnóstico de tela preta)
+        if (!musicScanStarted_) {
+            musicScanStarted_ = true;
+            platform.notify("01.45: primeiro frame ok");
+        }
     }
     return true;
 }

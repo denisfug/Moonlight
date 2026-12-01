@@ -272,6 +272,7 @@ private:
     std::string crashedAt_;      // step the previous run stopped at ("" = closed normally)
     bool stableWritten_ = false;
     bool updateCheckDone_ = false;
+    bool musicScanStarted_ = false;  // 01.45: scan de música em segundo plano no primeiro frame
     uint64_t startMs_ = 0;
     std::string remoteState_;
     Updater::Phase lastUpdatePhase_ = Updater::Phase::Idle;
