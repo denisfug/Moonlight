@@ -40,17 +40,28 @@ bool VideoOut::init(std::string *err)
     return true;
 }
 
-// Clear both buffers to black and do a present() to hide the PS4 splash screen early,
-// before app.init() runs. Without this the splash stays visible for the entire (slow) init.
+// Pre-fill both framebuffers with the app's background colour and warm up the flip
+// pipeline with one submit. The PS4 splash screen (sce_sys/pic1.png) stays visible
+// throughout app.init() — HideSplashScreen is deferred to the very first present()
+// called from the main render loop (guarded by splashHidden_). This eliminates the
+// black gap that used to appear between the splash and the UI.
 void VideoOut::showLoadingScreen()
 {
     if (handle_ < 0) return;
-    // Fill both framebuffers with black (ARGB 0xFF000000).
+    // 0xFF0A1628 ≈ the app's dark-navy background — better than black if the splash
+    // ever disappears before the first draw.
     const size_t kPixels = size_t(kW) * kH;
     for (int b = 0; b < 2; b++)
-        for (size_t i = 0; i < kPixels; i++) buf_[b][i] = 0xFF000000u;
-    // Do two presents (one per buffer) so both are shown and the flip queue is happy.
-    for (int i = 0; i < 2; i++) present();
+        for (size_t i = 0; i < kPixels; i++) buf_[b][i] = 0xFF0A1628u;
+    // One warm-up flip so the flip pipeline is live before the loop's present() calls.
+    // We submit and wait directly — bypassing present() — so splashHidden_ stays false.
+    sceVideoOutSubmitFlip(handle_, cur_, ORBIS_VIDEO_OUT_FLIP_VSYNC, frame_);
+    auto *q = static_cast<OrbisKernelEqueue *>(flipQueue_);
+    OrbisKernelEvent ev; int n = 0;
+    sceKernelWaitEqueue(*q, &ev, 1, &n, nullptr);
+    frame_++;
+    cur_ ^= 1;
+    // splashHidden_ is still false → first real present() will call HideSplashScreen.
 }
 
 Framebuffer VideoOut::backBuffer() { return {buf_[cur_], kW, kH, kW}; }
@@ -69,8 +80,8 @@ void VideoOut::present()
         if (sceKernelWaitEqueue(*q, &ev, 1, &n, nullptr) != 0) break;
     }
     // The system keeps the splash (sce_sys/pic1.png) on top of the app until this is called.
-    // Found on console (01.02): without it the UI was only visible for an instant while closing.
-    if (frame_ == 1) sceSystemServiceHideSplashScreen();
+    // splashHidden_ ensures it fires exactly once, on the first real present() from the loop.
+    if (!splashHidden_) { sceSystemServiceHideSplashScreen(); splashHidden_ = true; }
     frame_++;
     cur_ ^= 1;
 }

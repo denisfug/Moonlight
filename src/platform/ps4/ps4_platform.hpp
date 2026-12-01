@@ -22,6 +22,7 @@ private:
     uint32_t *buf_[2] = {nullptr, nullptr};
     int cur_ = 0;
     int64_t frame_ = 1;
+    bool splashHidden_ = false;   // HideSplashScreen fires once on first real present()
 };
 
 class Pad : public Input {
