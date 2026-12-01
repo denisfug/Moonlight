@@ -65,12 +65,16 @@ App::~App()
 
 bool App::init(std::string *error)
 {
-    platform.notify("ML 01.46 init");   // DIAG: app.init() começou
+    platform.sleepMs(600);   // deixa o sistema processar as notificacoes anteriores
+    platform.notify("01.49 A init");   // DIAG: app.init() começou
+    platform.sleepMs(400);
     std::string r, b;
     platform.fs().readFile(platform.assetDir() + "/fonts/Outfit-Regular.ttf", r, 4 << 20);
-    platform.notify("ML 01.46 fonte1");   // DIAG: fonte Regular lida
+    platform.notify("01.49 B fonte1");   // DIAG: fonte Regular lida
+    platform.sleepMs(400);
     platform.fs().readFile(platform.assetDir() + "/fonts/Outfit-Bold.ttf", b, 4 << 20);
-    platform.notify("ML 01.46 fonte2");   // DIAG: fonte Bold lida
+    platform.notify("01.49 C fonte2");   // DIAG: fonte Bold lida
+    platform.sleepMs(400);
     regular_.reset(new Font(std::move(r)));
     bold_.reset(new Font(std::move(b)));
     if (!regular_->ok() || !bold_->ok()) {
@@ -78,8 +82,11 @@ bool App::init(std::string *error)
         return false;
     }
     fonts = {regular_.get(), bold_.get()};
-    platform.notify("ML 01.46 fontes ok");   // DIAG: fontes carregadas
+    platform.notify("01.49 D fontes ok");   // DIAG: fontes carregadas
+    platform.sleepMs(400);
     platform.afterAssetsLoaded();
+    platform.notify("01.49 E assets ok");   // DIAG: afterAssetsLoaded() ok
+    platform.sleepMs(400);
     platform.fs().makeDirs(platform.dataDir());
     platform.fs().makeDirs(platform.dataDir() + "/music");
     {
@@ -96,12 +103,14 @@ bool App::init(std::string *error)
     problems.load();
     sources.load();
     radioFavorites.load();
-    platform.notify("ML 01.45 A: dados carregados");   // DIAG
+    platform.notify("01.49 F dados ok");   // DIAG: dados carregados
+    platform.sleepMs(400);
     crumb("abrindo o app (musicas e canais)");
     server = subsonic::loadConfig(store);
     crumb("escaneando musicas");
     rescanMusic();
-    platform.notify("ML 01.45 B: musica+canais ok");   // DIAG
+    platform.notify("01.49 G musica ok");   // DIAG: rescanMusic ok
+    platform.sleepMs(400);
     crumb("carregando canais");
     loadChannels();
     audio.setVolume(settings.volume);
@@ -135,7 +144,8 @@ bool App::init(std::string *error)
     roots_[size_t(Section::Sources)] = makeSources(*this);
     crumb("montando: configuracoes");
     roots_[size_t(Section::Settings)] = makeSettings(*this);
-    platform.notify("ML 01.45 C: telas montadas");   // DIAG
+    platform.notify("01.49 H telas ok");   // DIAG: telas montadas
+    platform.sleepMs(400);
     crumb("entrando na tela inicial");
     roots_[0]->onEnter();
     // Intro desabilitada: 01.41 testou MP4 via AvEngine mas tela ficou preta.

@@ -19,14 +19,14 @@ int main()
         platform.notify("Moonlight HB: " + err);
         for (;;) platform.sleepMs(1000);
     }
-    platform.notify("01.48 platform ok");   // DIAG: platform.init() completou
+    platform.notify("01.49 platform ok");   // DIAG: platform.init() completou
     ml::App app(platform);
     if (!app.init(&err)) {
         platform.notify("ERRO: " + err);
         for (;;) platform.sleepMs(1000);
     }
     // 01.47 DIAG: notifica quando o loop de render começa (prova que init() concluiu)
-    platform.notify("01.48 loop render");
+    platform.notify("01.49 loop render");
     for (unsigned n = 0;; n++) {
         // Redraw the first frames unconditionally and then once a second, so both video buffers
         // always hold a current image even if the system drops or reorders a flip.
