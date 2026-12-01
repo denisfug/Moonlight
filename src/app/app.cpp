@@ -93,7 +93,9 @@ bool App::init(std::string *error)
     radioFavorites.load();
     crumb("abrindo o app (musicas e canais)");
     server = subsonic::loadConfig(store);
+    crumb("escaneando musicas");
     rescanMusic();
+    crumb("carregando canais");
     loadChannels();
     audio.setVolume(settings.volume);
     images.start();
@@ -101,18 +103,31 @@ bool App::init(std::string *error)
 
     crumb("abrindo o app (montando as telas)");
     roots_.resize(size_t(Section::Count));
+    crumb("montando: home");
     roots_[size_t(Section::Home)] = makeHome(*this);
+    crumb("montando: musica");
     roots_[size_t(Section::Music)] = makeMusic(*this);
+    crumb("montando: radio");
     roots_[size_t(Section::Radio)] = makeRadio(*this);
+    crumb("montando: filmes");
     roots_[size_t(Section::Movies)] = makeCatalog(*this, "movie");
+    crumb("montando: series");
     roots_[size_t(Section::Series)] = makeCatalog(*this, "series");
+    crumb("montando: videos");
     roots_[size_t(Section::Videos)] = makeVideos(*this);
+    crumb("montando: ao vivo");
     roots_[size_t(Section::Live)] = makeLive(*this);
+    crumb("montando: biblioteca");
     roots_[size_t(Section::Library)] = makeLibrary(*this);
+    crumb("montando: jogos");
     roots_[size_t(Section::Games)] = makeGames(*this);
+    crumb("montando: suporte");
     roots_[size_t(Section::Support)] = makeSupport(*this);
+    crumb("montando: fontes");
     roots_[size_t(Section::Sources)] = makeSources(*this);
+    crumb("montando: configuracoes");
     roots_[size_t(Section::Settings)] = makeSettings(*this);
+    crumb("entrando na tela inicial");
     roots_[0]->onEnter();
     // Intro desabilitada: 01.41 testou MP4 via AvEngine mas tela ficou preta.
     // IntroVideoScreen e makeIntroVideo() preservados em screens_intro.cpp para uso futuro.

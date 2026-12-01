@@ -24,6 +24,8 @@ int main()
         platform.notify("Moonlight HB: " + err);
         for (;;) platform.sleepMs(1000);
     }
+    // 01.44 DIAG: notifica quando o loop de render começa (prova que init() concluiu)
+    platform.notify("Moonlight HB: iniciando loop de render");
     for (unsigned n = 0;; n++) {
         // Redraw the first frames unconditionally and then once a second, so both video buffers
         // always hold a current image even if the system drops or reorders a flip.
