@@ -1,0 +1,7 @@
+{
+ "version": "01.50",
+ "pkg": "Moonlight-HB_01.50.pkg",
+ "size": 7143424,
+ "sha256": "f66bbe0ddeb221dec77bf4a4bf79094cba0c8fdc6af55ba04d0cc50fdb3e9e47",
+ "notes": "v01.50b: corrige travamento pos-logo"
+}
