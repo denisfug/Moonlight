@@ -3,6 +3,9 @@ name: Build Android APK
 on:
   push:
     branches: [ moonlight-v34-entertainment ]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android.yml'
   workflow_dispatch:
 
 jobs:
@@ -18,9 +21,14 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+
+      - name: Make gradlew executable
+        working-directory: android
+        run: chmod +x gradlew
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -33,11 +41,27 @@ jobs:
 
       - name: Build APK debug
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Upload APK
+      - name: Get version
+        id: version
+        run: |
+          VERSION=$(grep 'versionName' android/app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Rename APK
+        run: |
+          mv android/app/build/outputs/apk/debug/app-debug.apk \
+             android/app/build/outputs/apk/debug/Moonlight-HB-${{ steps.version.outputs.version }}-debug.apk
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Moonlight-HB-${{ github.sha }}-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Moonlight-HB-${{ steps.version.outputs.version }}-debug
+          path: android/app/build/outputs/apk/debug/Moonlight-HB-${{ steps.version.outputs.version }}-debug.apk
           retention-days: 30
+
+      - name: APK info
+        run: |
+          echo "✅ APK gerado:"
+          ls -lh android/app/build/outputs/apk/debug/*.apk
