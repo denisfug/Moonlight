@@ -43,9 +43,6 @@ fun MoonlightApp() {
         composable("series")   { CatalogScreen(navController, "series") }
         composable("library")  { LibraryScreen(navController) }
         composable("settings") { SettingsScreen(navController) }
-        composable("player/{uri}") { back ->
-            val uri = back.arguments?.getString("uri") ?: ""
-            PlayerScreen(navController, uri)
-        }
+        composable("player") { PlayerScreen(navController) }
     }
 }

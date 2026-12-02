@@ -5,10 +5,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -17,16 +20,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.moonlight.android.ui.viewmodel.*
 
 // ──────────────────────────────────────────────────────────────
@@ -134,11 +141,12 @@ fun HomeScreen(navController: NavController) {
 @Composable
 fun MusicScreen(navController: NavController) {
     val vm: MusicViewModel = viewModel()
+    val pbVm: PlaybackViewModel = viewModel()
     val tracks by vm.tracks.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
+    val pbState by pbVm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
 
-    // Runtime permission for audio access (Android 13+ uses READ_MEDIA_AUDIO, below uses READ_EXTERNAL_STORAGE)
     val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
         Manifest.permission.READ_MEDIA_AUDIO
     else
@@ -183,7 +191,8 @@ fun MusicScreen(navController: NavController) {
                     Spacer(Modifier.height(8.dp))
                     Text("Adicione músicas ao seu dispositivo\ne toque em Recarregar",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center)
                 }
             } else {
                 LazyColumn {
@@ -196,9 +205,16 @@ fun MusicScreen(navController: NavController) {
                         )
                     }
                     items(tracks, key = { it.id }) { track ->
+                        val isCurrentTrack = pbState.title == track.title && pbState.isPlaying
                         ListItem(
                             headlineContent = {
-                                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    track.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = if (isCurrentTrack) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurface
+                                )
                             },
                             supportingContent = {
                                 Text("${track.artist} · ${track.album}",
@@ -206,19 +222,31 @@ fun MusicScreen(navController: NavController) {
                                     style = MaterialTheme.typography.bodySmall)
                             },
                             trailingContent = {
-                                val min = track.durationMs / 60000
-                                val sec = (track.durationMs % 60000) / 1000
-                                Text("%d:%02d".format(min, sec),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (isCurrentTrack) {
+                                    Icon(Icons.Filled.VolumeUp, null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp))
+                                } else {
+                                    val min = track.durationMs / 60000
+                                    val sec = (track.durationMs % 60000) / 1000
+                                    Text("%d:%02d".format(min, sec),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             },
                             leadingContent = {
-                                Icon(Icons.Filled.AudioFile, null)
+                                Icon(Icons.Filled.AudioFile, null,
+                                    tint = if (isCurrentTrack) MaterialTheme.colorScheme.primary
+                                           else MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             modifier = Modifier.clickable {
-                                val encoded = track.uri.toString()
-                                    .replace("/", "%2F").replace(":", "%3A")
-                                navController.navigate("player/$encoded")
+                                pbVm.play(
+                                    uri = track.uri.toString(),
+                                    title = track.title,
+                                    artist = track.artist,
+                                    isRadio = false
+                                )
+                                navController.navigate("player")
                             }
                         )
                         HorizontalDivider(Modifier.padding(start = 72.dp))
@@ -237,7 +265,9 @@ fun MusicScreen(navController: NavController) {
 @Composable
 fun RadioScreen(navController: NavController) {
     val vm: RadioViewModel = viewModel()
+    val pbVm: PlaybackViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
+    val pbState by pbVm.state.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
 
@@ -295,9 +325,16 @@ fun RadioScreen(navController: NavController) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             items(s.stations, key = { it.stationuuid }) { station ->
+                                val isCurrentStation = pbState.title == station.name && pbState.isPlaying
                                 ListItem(
                                     headlineContent = {
-                                        Text(station.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            station.name,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = if (isCurrentStation) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.onSurface
+                                        )
                                     },
                                     supportingContent = {
                                         val info = buildString {
@@ -313,8 +350,13 @@ fun RadioScreen(navController: NavController) {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     },
                                     leadingContent = {
-                                        Icon(Icons.Filled.Radio, null,
-                                            tint = MaterialTheme.colorScheme.primary)
+                                        if (isCurrentStation) {
+                                            Icon(Icons.Filled.VolumeUp, null,
+                                                tint = MaterialTheme.colorScheme.primary)
+                                        } else {
+                                            Icon(Icons.Filled.Radio, null,
+                                                tint = MaterialTheme.colorScheme.primary)
+                                        }
                                     },
                                     trailingContent = {
                                         Text("♥ ${station.votes}",
@@ -322,9 +364,20 @@ fun RadioScreen(navController: NavController) {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     },
                                     modifier = Modifier.clickable {
-                                        val encoded = station.url_resolved
-                                            .replace("/", "%2F").replace(":", "%3A")
-                                        navController.navigate("player/$encoded")
+                                        val streamUrl = station.url_resolved.ifBlank { station.url }
+                                        pbVm.play(
+                                            uri = streamUrl,
+                                            title = station.name,
+                                            artist = buildString {
+                                                if (station.country.isNotBlank()) append(station.country)
+                                                if (station.codec.isNotBlank()) {
+                                                    if (isNotEmpty()) append(" · ")
+                                                    append(station.codec)
+                                                }
+                                            },
+                                            isRadio = true
+                                        )
+                                        navController.navigate("player")
                                     }
                                 )
                                 HorizontalDivider(Modifier.padding(start = 72.dp))
@@ -361,7 +414,8 @@ fun CatalogScreen(navController: NavController, type: String) {
                 Spacer(Modifier.height(8.dp))
                 Text("Acesse Configurações para adicionar\num addon de catálogo",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(onClick = { navController.navigate("settings") }) {
                     Icon(Icons.Filled.Settings, null, Modifier.size(18.dp))
@@ -501,20 +555,25 @@ fun SettingsScreen(navController: NavController) {
 }
 
 // ──────────────────────────────────────────────────────────────
-// Player screen — ExoPlayer via MediaController
+// Player screen — controles reais via PlaybackViewModel
 // ──────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(navController: NavController, uri: String) {
-    val decodedUri = remember(uri) {
-        uri.replace("%2F", "/").replace("%3A", ":")
-    }
+fun PlayerScreen(navController: NavController) {
+    val pbVm: PlaybackViewModel = viewModel()
+    val state by pbVm.state.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Reproduzindo", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Text(
+                        state.title.ifBlank { "Reproduzindo" },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Filled.ArrowBack, "Voltar")
@@ -523,28 +582,212 @@ fun PlayerScreen(navController: NavController, uri: String) {
             )
         }
     ) { padding ->
-        // ExoPlayer binding via MediaController is wired through MoonlightPlaybackService.
-        // The service handles background playback and audio focus automatically.
-        // UI for play controls is a future iteration; for now the service plays in background.
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Filled.PlayCircleFilled, null,
-                    Modifier.size(80.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(16.dp))
-                Text("Reproduzindo em segundo plano",
-                    style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                Text(decodedUri,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 32.dp))
-                Spacer(Modifier.height(24.dp))
-                Text("Controle pela notificação do sistema",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.height(32.dp))
+
+            // Album art / capa
+            Box(
+                modifier = Modifier
+                    .size(240.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                if (state.albumArtUri != null) {
+                    AsyncImage(
+                        model = state.albumArtUri,
+                        contentDescription = "Capa do álbum",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        if (state.isRadio) Icons.Filled.Radio else Icons.Filled.MusicNote,
+                        contentDescription = null,
+                        modifier = Modifier.size(80.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+
+            Spacer(Modifier.height(32.dp))
+
+            // Título e artista
+            Text(
+                text = state.title.ifBlank { "—" },
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+            if (state.artist.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = state.artist,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // Seek bar (apenas para faixas locais, não rádio)
+            if (!state.isRadio && state.durationMs > 0) {
+                val progress = if (state.durationMs > 0)
+                    state.positionMs.toFloat() / state.durationMs.toFloat()
+                else 0f
+
+                Slider(
+                    value = progress,
+                    onValueChange = { p ->
+                        pbVm.seekTo((p * state.durationMs).toLong())
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        formatMs(state.positionMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        formatMs(state.durationMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (state.isRadio) {
+                // Rádio: indicador LIVE
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                ) {
+                    if (state.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (state.isPlaying) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (state.isLoading) "Carregando…" else if (state.isPlaying) "AO VIVO" else "Pausado",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (state.isPlaying) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(24.dp))
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Controles
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Anterior (desabilitado em rádio)
+                IconButton(
+                    onClick = { pbVm.skipPrev() },
+                    enabled = !state.isRadio
+                ) {
+                    Icon(
+                        Icons.Filled.SkipPrevious,
+                        contentDescription = "Anterior",
+                        modifier = Modifier.size(36.dp),
+                        tint = if (state.isRadio) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                               else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                // Voltar 10s (desabilitado em rádio)
+                IconButton(
+                    onClick = { pbVm.seekBack() },
+                    enabled = !state.isRadio
+                ) {
+                    Icon(
+                        Icons.Filled.Replay10,
+                        contentDescription = "Voltar 10s",
+                        modifier = Modifier.size(32.dp),
+                        tint = if (state.isRadio) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                               else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                // Play / Pause — botão grande central
+                FilledIconButton(
+                    onClick = { pbVm.togglePause() },
+                    modifier = Modifier.size(64.dp)
+                ) {
+                    if (state.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 3.dp
+                        )
+                    } else {
+                        Icon(
+                            if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (state.isPlaying) "Pausar" else "Reproduzir",
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+                }
+
+                // Avançar 10s (desabilitado em rádio)
+                IconButton(
+                    onClick = { pbVm.seekForward() },
+                    enabled = !state.isRadio
+                ) {
+                    Icon(
+                        Icons.Filled.Forward10,
+                        contentDescription = "Avançar 10s",
+                        modifier = Modifier.size(32.dp),
+                        tint = if (state.isRadio) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                               else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                // Próximo (desabilitado em rádio)
+                IconButton(
+                    onClick = { pbVm.skipNext() },
+                    enabled = !state.isRadio
+                ) {
+                    Icon(
+                        Icons.Filled.SkipNext,
+                        contentDescription = "Próximo",
+                        modifier = Modifier.size(36.dp),
+                        tint = if (state.isRadio) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                               else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -560,4 +803,11 @@ private fun SectionHeader(title: String) {
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
     )
+}
+
+private fun formatMs(ms: Long): String {
+    val total = ms / 1000
+    val min = total / 60
+    val sec = total % 60
+    return "%d:%02d".format(min, sec)
 }

@@ -1,0 +1,142 @@
+package com.moonlight.android.ui.viewmodel
+
+import android.app.Application
+import android.content.ComponentName
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.moonlight.android.service.MoonlightPlaybackService
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+data class PlaybackState(
+    val title: String = "",
+    val artist: String = "",
+    val albumArtUri: String? = null,
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val isRadio: Boolean = false,       // rádio = live, sem seek
+    val isLoading: Boolean = false,
+)
+
+/**
+ * Singleton-like ViewModel que mantém o MediaController conectado ao MoonlightPlaybackService.
+ * Compartilhado entre MusicScreen, RadioScreen e PlayerScreen via viewModel() com escopo da Activity.
+ */
+class PlaybackViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val _state = MutableStateFlow(PlaybackState())
+    val state: StateFlow<PlaybackState> = _state
+
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var controller: MediaController? = null
+
+    init {
+        connectController()
+        // Poll position a cada segundo enquanto tocando
+        viewModelScope.launch {
+            while (true) {
+                delay(1000)
+                val c = controller ?: continue
+                if (c.isPlaying) {
+                    _state.value = _state.value.copy(
+                        positionMs = c.currentPosition,
+                        durationMs = c.duration.coerceAtLeast(0)
+                    )
+                }
+            }
+        }
+    }
+
+    private fun connectController() {
+        val ctx = getApplication<Application>().applicationContext
+        val token = SessionToken(ctx,
+            ComponentName(ctx, MoonlightPlaybackService::class.java))
+        controllerFuture = MediaController.Builder(ctx, token).buildAsync()
+        controllerFuture!!.addListener({
+            controller = controllerFuture!!.get()
+            controller?.addListener(playerListener)
+        }, ctx.mainExecutor)
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            _state.value = _state.value.copy(isPlaying = isPlaying, isLoading = false)
+        }
+        override fun onPlaybackStateChanged(state: Int) {
+            _state.value = _state.value.copy(
+                isLoading = state == Player.STATE_BUFFERING
+            )
+        }
+        override fun onMediaMetadataChanged(metadata: MediaMetadata) {
+            _state.value = _state.value.copy(
+                title = metadata.title?.toString() ?: "",
+                artist = metadata.artist?.toString() ?: "",
+                albumArtUri = metadata.artworkUri?.toString()
+            )
+        }
+    }
+
+    /** Toca uma faixa local ou URL de rádio/stream. */
+    fun play(uri: String, title: String, artist: String = "", albumArtUri: String? = null, isRadio: Boolean = false) {
+        val c = controller ?: return
+        val mediaItem = MediaItem.Builder()
+            .setUri(uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist(artist)
+                    .setArtworkUri(albumArtUri?.let { android.net.Uri.parse(it) })
+                    .build()
+            )
+            .build()
+        c.setMediaItem(mediaItem)
+        c.prepare()
+        c.play()
+        _state.value = PlaybackState(
+            title = title,
+            artist = artist,
+            albumArtUri = albumArtUri,
+            isPlaying = true,
+            isRadio = isRadio,
+            isLoading = true
+        )
+    }
+
+    /** Toca uma lista de faixas (álbum / playlist). */
+    fun playQueue(items: List<MediaItem>, startIndex: Int = 0) {
+        val c = controller ?: return
+        c.setMediaItems(items, startIndex, 0L)
+        c.prepare()
+        c.play()
+        _state.value = _state.value.copy(isPlaying = true, isLoading = true)
+    }
+
+    fun togglePause() {
+        val c = controller ?: return
+        if (c.isPlaying) c.pause() else c.play()
+    }
+
+    fun seekTo(positionMs: Long) {
+        controller?.seekTo(positionMs)
+    }
+
+    fun seekForward()  { controller?.seekForward() }
+    fun seekBack()     { controller?.seekBack() }
+    fun skipNext()     { controller?.seekToNextMediaItem() }
+    fun skipPrev()     { controller?.seekToPreviousMediaItem() }
+    fun stop()         { controller?.stop() }
+
+    override fun onCleared() {
+        controller?.removeListener(playerListener)
+        MediaController.releaseFuture(controllerFuture ?: return)
+    }
+}
