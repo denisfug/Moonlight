@@ -40,29 +40,10 @@ bool VideoOut::init(std::string *err)
     return true;
 }
 
-// Pre-fill both framebuffers with the app's background colour and warm up the flip
-// pipeline with one submit. The PS4 splash screen (sce_sys/pic1.png) stays visible
-// throughout app.init() — HideSplashScreen is deferred to the very first present()
-// called from the main render loop (guarded by splashHidden_). This eliminates the
-// black gap that used to appear between the splash and the UI.
-void VideoOut::showLoadingScreen()
-{
-    if (handle_ < 0) return;
-    // 0xFF0A1628 ≈ the app's dark-navy background — better than black if the splash
-    // ever disappears before the first draw.
-    const size_t kPixels = size_t(kW) * kH;
-    for (int b = 0; b < 2; b++)
-        for (size_t i = 0; i < kPixels; i++) buf_[b][i] = 0xFF0A1628u;
-    // One warm-up flip so the flip pipeline is live before the loop's present() calls.
-    // We submit and wait directly — bypassing present() — so splashHidden_ stays false.
-    sceVideoOutSubmitFlip(handle_, cur_, ORBIS_VIDEO_OUT_FLIP_VSYNC, frame_);
-    auto *q = static_cast<OrbisKernelEqueue *>(flipQueue_);
-    OrbisKernelEvent ev; int n = 0;
-    sceKernelWaitEqueue(*q, &ev, 1, &n, nullptr);
-    frame_++;
-    cur_ ^= 1;
-    // splashHidden_ is still false → first real present() will call HideSplashScreen.
-}
+// Kept for API compatibility but no longer called — see ps4_platform.cpp.
+// The PS4 splash (sce_sys/pic1.png) stays visible during app.init() by design.
+// HideSplashScreen fires on the first real present() from the render loop (splashHidden_).
+void VideoOut::showLoadingScreen() {}
 
 Framebuffer VideoOut::backBuffer() { return {buf_[cur_], kW, kH, kW}; }
 

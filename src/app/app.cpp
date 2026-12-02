@@ -66,14 +66,14 @@ App::~App()
 bool App::init(std::string *error)
 {
     platform.sleepMs(600);   // deixa o sistema processar as notificacoes anteriores
-    platform.notify("01.49 A init");   // DIAG: app.init() começou
+    platform.notify("01.50 A init");   // DIAG: app.init() começou
     platform.sleepMs(400);
     std::string r, b;
     platform.fs().readFile(platform.assetDir() + "/fonts/Outfit-Regular.ttf", r, 4 << 20);
-    platform.notify("01.49 B fonte1");   // DIAG: fonte Regular lida
+    platform.notify("01.50 B fonte1");   // DIAG: fonte Regular lida
     platform.sleepMs(400);
     platform.fs().readFile(platform.assetDir() + "/fonts/Outfit-Bold.ttf", b, 4 << 20);
-    platform.notify("01.49 C fonte2");   // DIAG: fonte Bold lida
+    platform.notify("01.50 C fonte2");   // DIAG: fonte Bold lida
     platform.sleepMs(400);
     regular_.reset(new Font(std::move(r)));
     bold_.reset(new Font(std::move(b)));
@@ -82,10 +82,10 @@ bool App::init(std::string *error)
         return false;
     }
     fonts = {regular_.get(), bold_.get()};
-    platform.notify("01.49 D fontes ok");   // DIAG: fontes carregadas
+    platform.notify("01.50 D fontes ok");   // DIAG: fontes carregadas
     platform.sleepMs(400);
     platform.afterAssetsLoaded();
-    platform.notify("01.49 E assets ok");   // DIAG: afterAssetsLoaded() ok
+    platform.notify("01.50 E assets ok");   // DIAG: afterAssetsLoaded() ok
     platform.sleepMs(400);
     platform.fs().makeDirs(platform.dataDir());
     platform.fs().makeDirs(platform.dataDir() + "/music");
@@ -103,13 +103,13 @@ bool App::init(std::string *error)
     problems.load();
     sources.load();
     radioFavorites.load();
-    platform.notify("01.49 F dados ok");   // DIAG: dados carregados
+    platform.notify("01.50 F dados ok");   // DIAG: dados carregados
     platform.sleepMs(400);
     crumb("abrindo o app (musicas e canais)");
     server = subsonic::loadConfig(store);
     crumb("escaneando musicas");
     rescanMusic();
-    platform.notify("01.49 G musica ok");   // DIAG: rescanMusic ok
+    platform.notify("01.50 G musica ok");   // DIAG: rescanMusic ok
     platform.sleepMs(400);
     crumb("carregando canais");
     loadChannels();
@@ -144,7 +144,7 @@ bool App::init(std::string *error)
     roots_[size_t(Section::Sources)] = makeSources(*this);
     crumb("montando: configuracoes");
     roots_[size_t(Section::Settings)] = makeSettings(*this);
-    platform.notify("01.49 H telas ok");   // DIAG: telas montadas
+    platform.notify("01.50 H telas ok");   // DIAG: telas montadas
     platform.sleepMs(400);
     crumb("entrando na tela inicial");
     roots_[0]->onEnter();

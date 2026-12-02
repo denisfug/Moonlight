@@ -15,23 +15,22 @@ namespace ml::ps4 {
 bool Ps4Platform::init(std::string *err)
 {
     if (!video_.init(err)) return false;
-    // Hide the PS4 splash screen immediately so the user sees a black screen (not the splash)
-    // while app.init() runs. Without this, a slow app.init() (font loading, music scan, etc.)
-    // leaves the splash visible and makes the console appear frozen.
-    video_.showLoadingScreen();
+    // showLoadingScreen() removido: a splash (sce_sys/pic1.png) permanece visível durante
+    // app.init() — isso é o comportamento correto. HideSplashScreen dispara no primeiro
+    // present() real do loop de render (via splashHidden_ em VideoOut).
     // 01.47 DIAG: delay to let notification service settle before the first notify()
     sceKernelUsleep(500 * 1000);  // 500ms
-    notify("01.47 video ok");
+    notify("01.50 video ok");
     if (!pad_.init(err)) {
-        notify("01.47 pad FALHOU");
+        notify("01.50 pad FALHOU");
     } else {
-        notify("01.47 pad ok");
+        notify("01.50 pad ok");
     }
     httpOk_ = net_.init(&netErr_);
     if (!httpOk_) {
-        notify("01.47 net FALHOU");
+        notify("01.50 net FALHOU");
     } else {
-        notify("01.47 net ok");
+        notify("01.50 net ok");
     }
     return true;
 }
