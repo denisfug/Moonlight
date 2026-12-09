@@ -24,7 +24,21 @@ jobs:
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          # O runner ubuntu-latest já tem o Android SDK em /usr/local/lib/android/sdk
+          # Apenas garantimos que as build-tools e platform necessárias estão instaladas
+          ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+
+          # Aceitar licenças
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses 2>/dev/null || true
+
+          # Instalar build-tools e platform (sem o pacote 'tools' removido)
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" 2>&1 | tail -5
 
       - name: Make gradlew executable
         working-directory: android
