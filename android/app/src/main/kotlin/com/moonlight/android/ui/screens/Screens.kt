@@ -364,7 +364,7 @@ fun RadioScreen(navController: NavController) {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     },
                                     modifier = Modifier.clickable {
-                                        val streamUrl = station.url_resolved.ifBlank { station.url }
+                                        val streamUrl = station.url_resolved
                                         pbVm.play(
                                             uri = streamUrl,
                                             title = station.name,
