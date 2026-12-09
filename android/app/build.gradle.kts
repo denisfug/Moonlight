@@ -1,8 +1,8 @@
 plugins {
     id("com.android.application")
     kotlin("android")
-    kotlin("plugin.serialization") version "1.9.22"
-    id("kotlin-kapt")
+    kotlin("plugin.serialization")
+    kotlin("kapt")
 }
 
 android {
