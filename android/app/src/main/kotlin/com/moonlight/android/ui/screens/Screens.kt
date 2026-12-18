@@ -399,28 +399,85 @@ fun RadioScreen(navController: NavController) {
 fun CatalogScreen(navController: NavController, type: String) {
     val title = if (type == "movie") "Filmes" else "Séries"
     val route = if (type == "movie") "movies" else "series"
+    val context = LocalContext.current
+    val application = context.applicationContext as android.app.Application
+    val vm: CatalogViewModel = viewModel(
+        key = "catalog_$type",
+        factory = CatalogViewModel.Factory(application, type)
+    )
+    val state by vm.state.collectAsStateWithLifecycle()
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text(title) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                actions = {
+                    IconButton(onClick = { navController.navigate("addons") }) {
+                        Icon(Icons.Filled.Extension, "Gerenciar fontes")
+                    }
+                }
+            )
+        },
         bottomBar = { MoonlightBottomBar(navController, route) }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Filled.AddCircleOutline, null,
-                    Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(16.dp))
-                Text("Adicione uma fonte Stremio",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                Text("Acesse Configurações para adicionar\num addon de catálogo",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center)
-                Spacer(Modifier.height(16.dp))
-                OutlinedButton(onClick = { navController.navigate("settings") }) {
-                    Icon(Icons.Filled.Settings, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Configurações")
+        when {
+            state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            state.rows.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Filled.AddCircleOutline, null,
+                        Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(16.dp))
+                    Text("Nenhum catálogo de $title disponível",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Adicione um addon de catálogo (URL do manifest.json)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    OutlinedButton(onClick = { navController.navigate("addons") }) {
+                        Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Adicionar fonte")
+                    }
+                }
+            }
+            else -> LazyColumn(contentPadding = padding) {
+                items(state.rows, key = { it.sourceId.toString() + it.catalog.id }) { row ->
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        Text(
+                            "${row.catalog.name} · ${row.sourceName}",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        androidx.compose.foundation.lazy.LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(row.items, key = { it.id }) { meta ->
+                                Column(Modifier.width(120.dp)) {
+                                    AsyncImage(
+                                        model = meta.poster,
+                                        contentDescription = meta.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(2f / 3f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                    )
+                                    Text(
+                                        meta.name,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -538,10 +595,17 @@ fun SettingsScreen(navController: NavController) {
                 )
                 HorizontalDivider()
                 ListItem(
-                    headlineContent = { Text("Fontes de streaming") },
+                    headlineContent = { Text("Fontes de música") },
                     supportingContent = { Text("Subsonic/Navidrome, Internet Archive, Audius, YouTube") },
-                    leadingContent = { Icon(Icons.Filled.Extension, null) },
+                    leadingContent = { Icon(Icons.Filled.LibraryMusic, null) },
                     modifier = Modifier.clickable { navController.navigate("sources") }
+                )
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("Fontes de catálogo") },
+                    supportingContent = { Text("Addons Stremio para filmes e séries") },
+                    leadingContent = { Icon(Icons.Filled.Extension, null) },
+                    modifier = Modifier.clickable { navController.navigate("addons") }
                 )
                 HorizontalDivider()
                 ListItem(

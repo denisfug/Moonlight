@@ -66,8 +66,11 @@ interface LibraryDao {
 // ──────────────────────────────────────────────────────────────
 
 @Database(
-    entities = [LibraryItem::class, StreamSource::class, MoonlightAccountEntity::class],
-    version = 2,
+    entities = [
+        LibraryItem::class, StreamSource::class, MoonlightAccountEntity::class,
+        com.moonlight.android.data.addon.AddonSourceEntity::class
+    ],
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(SourceTypeConverter::class)
@@ -75,6 +78,7 @@ abstract class MoonlightDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun sourceDao(): StreamSourceDao
     abstract fun accountDao(): AccountDao
+    abstract fun addonSourceDao(): com.moonlight.android.data.addon.AddonSourceDao
 
     companion object {
         @Volatile private var INSTANCE: MoonlightDatabase? = null

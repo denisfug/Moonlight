@@ -155,4 +155,4 @@ fun AccountScreen(navController: NavController) {
 }
 
 private fun Modifier.clickableNav(onClick: () -> Unit): Modifier =
-    this.then(clickable(onClick = onClick))
+    this.clickable(onClick = onClick)
