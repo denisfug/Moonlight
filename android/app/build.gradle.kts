@@ -75,6 +75,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 
+    // Google Sign-In (OAuth oficial — login + escopo youtube.readonly)
+    implementation("com.google.android.gms:play-services-auth:21.0.0")
+
     // Image loading
     implementation("io.coil-kt:coil-compose:2.5.0")
 

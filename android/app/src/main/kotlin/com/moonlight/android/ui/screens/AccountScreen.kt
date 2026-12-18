@@ -1,0 +1,158 @@
+package com.moonlight.android.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import com.moonlight.android.ui.viewmodel.AccountViewModel
+import com.moonlight.android.ui.viewmodel.GoogleLinkState
+
+// ──────────────────────────────────────────────────────────────
+// Minha Conta — reflete SOMENTE estado real deste dispositivo.
+// Não existe indicador de "sincronizando" porque não há sincronização
+// entre aparelhos ainda (depende da decisão de backend).
+// ──────────────────────────────────────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AccountScreen(navController: NavController) {
+    val vm: AccountViewModel = viewModel()
+    val account by vm.account.collectAsStateWithLifecycle()
+    val linkState by vm.linkState.collectAsStateWithLifecycle()
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+
+    val signInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        vm.handleSignInResult(result.data)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Minha Conta") },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.Filled.ArrowBack, "Voltar")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        LazyColumn(contentPadding = padding, modifier = Modifier.padding(horizontal = 16.dp)) {
+            item {
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(56.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Person, null)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            account?.displayName?.ifBlank { "Dispositivo Moonlight" } ?: "Dispositivo Moonlight",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            account?.deviceName ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+                HorizontalDivider()
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text("Conta Google") },
+                    supportingContent = {
+                        Text(
+                            when (val state = linkState) {
+                                is GoogleLinkState.Connected -> state.email
+                                is GoogleLinkState.Connecting -> "Conectando..."
+                                is GoogleLinkState.Error -> state.message
+                                GoogleLinkState.Disconnected -> "Não conectada"
+                            }
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Filled.AccountCircle, null) },
+                    trailingContent = {
+                        when (linkState) {
+                            is GoogleLinkState.Connected -> OutlinedButton(onClick = { vm.disconnectGoogle() }) {
+                                Text("Desconectar")
+                            }
+                            is GoogleLinkState.Connecting -> CircularProgressIndicator(Modifier.size(20.dp))
+                            else -> Button(onClick = {
+                                signInLauncher.launch(vm.signInIntent())
+                            }) { Text("Conectar") }
+                        }
+                    }
+                )
+                HorizontalDivider()
+            }
+
+            if (playlists.isNotEmpty()) {
+                item {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Suas playlists do YouTube", style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(4.dp))
+                }
+                items(playlists, key = { it.id }) { pl ->
+                    ListItem(
+                        headlineContent = { Text(pl.title) },
+                        supportingContent = { Text("${pl.itemCount} itens — somente metadados") },
+                        leadingContent = { Icon(Icons.Filled.PlaylistPlay, null) }
+                    )
+                }
+                item { HorizontalDivider() }
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text("Fontes de streaming") },
+                    supportingContent = { Text("Gerenciar servidores e integrações conectadas") },
+                    leadingContent = { Icon(Icons.Filled.Extension, null) },
+                    modifier = Modifier.clickableNav { navController.navigate("sources") }
+                )
+                HorizontalDivider()
+            }
+
+            item {
+                ListItem(
+                    headlineContent = { Text("Sincronização entre dispositivos") },
+                    supportingContent = {
+                        Text(
+                            "Ainda não disponível nesta versão — biblioteca e favoritos ficam " +
+                                "somente neste aparelho. Exportação/importação manual disponível " +
+                                "em Configurações."
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Filled.SyncDisabled, null) }
+                )
+            }
+        }
+    }
+}
+
+private fun Modifier.clickableNav(onClick: () -> Unit): Modifier =
+    this.then(clickable(onClick = onClick))

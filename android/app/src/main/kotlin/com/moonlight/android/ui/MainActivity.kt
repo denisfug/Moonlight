@@ -43,6 +43,8 @@ fun MoonlightApp() {
         composable("series")   { CatalogScreen(navController, "series") }
         composable("library")  { LibraryScreen(navController) }
         composable("settings") { SettingsScreen(navController) }
+        composable("sources") { SourcesScreen(navController) }
+        composable("account") { AccountScreen(navController) }
         composable("player") { PlayerScreen(navController) }
     }
 }

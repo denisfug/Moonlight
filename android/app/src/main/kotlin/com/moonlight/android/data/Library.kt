@@ -65,9 +65,16 @@ interface LibraryDao {
 // Room Database
 // ──────────────────────────────────────────────────────────────
 
-@Database(entities = [LibraryItem::class], version = 1, exportSchema = false)
+@Database(
+    entities = [LibraryItem::class, StreamSource::class, MoonlightAccountEntity::class],
+    version = 2,
+    exportSchema = false
+)
+@TypeConverters(SourceTypeConverter::class)
 abstract class MoonlightDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
+    abstract fun sourceDao(): StreamSourceDao
+    abstract fun accountDao(): AccountDao
 
     companion object {
         @Volatile private var INSTANCE: MoonlightDatabase? = null
@@ -76,7 +83,11 @@ abstract class MoonlightDatabase : RoomDatabase() {
                 context.applicationContext,
                 MoonlightDatabase::class.java,
                 "moonlight.db"
-            ).build().also { INSTANCE = it }
+            )
+                // App ainda não lançou em release estável (versão 01.50, debug);
+                // destructive migration é aceitável até a primeira versão pública assinada.
+                .fallbackToDestructiveMigration()
+                .build().also { INSTANCE = it }
         }
     }
 }

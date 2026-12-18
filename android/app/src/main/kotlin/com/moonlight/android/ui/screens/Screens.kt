@@ -531,17 +531,17 @@ fun SettingsScreen(navController: NavController) {
         LazyColumn(contentPadding = padding) {
             item {
                 ListItem(
-                    headlineContent = { Text("Sincronizar com TV") },
-                    supportingContent = { Text("Exportar/importar biblioteca via controle remoto") },
-                    leadingContent = { Icon(Icons.Filled.Sync, null) },
-                    modifier = Modifier.clickable { /* TODO: sync screen */ }
+                    headlineContent = { Text("Minha Conta") },
+                    supportingContent = { Text("Perfil, conta Google e dispositivo") },
+                    leadingContent = { Icon(Icons.Filled.AccountCircle, null) },
+                    modifier = Modifier.clickable { navController.navigate("account") }
                 )
                 HorizontalDivider()
                 ListItem(
-                    headlineContent = { Text("Fontes de catálogo") },
-                    supportingContent = { Text("Addons Stremio para filmes e séries") },
+                    headlineContent = { Text("Fontes de streaming") },
+                    supportingContent = { Text("Subsonic/Navidrome, Internet Archive, Audius, YouTube") },
                     leadingContent = { Icon(Icons.Filled.Extension, null) },
-                    modifier = Modifier.clickable { }
+                    modifier = Modifier.clickable { navController.navigate("sources") }
                 )
                 HorizontalDivider()
                 ListItem(
