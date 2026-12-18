@@ -6,7 +6,12 @@ on:
     paths:
       - 'android/**'
       - '.github/workflows/build-android.yml'
+    tags:
+      - 'v*'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -66,14 +71,39 @@ jobs:
       - name: Rename APK
         run: |
           mv android/app/build/outputs/apk/debug/app-debug.apk \
-             android/app/build/outputs/apk/debug/Moonlight-HB-${{ steps.version.outputs.version }}-debug.apk
+             android/app/build/outputs/apk/debug/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
 
-      - name: Upload APK artifact
+      - name: Upload APK artifact (Actions — download temporário)
         uses: actions/upload-artifact@v4
         with:
-          name: Moonlight-HB-${{ steps.version.outputs.version }}-debug
-          path: android/app/build/outputs/apk/debug/Moonlight-HB-${{ steps.version.outputs.version }}-debug.apk
+          name: Moonlight-HB-${{ steps.version.outputs.version }}-android
+          path: android/app/build/outputs/apk/debug/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
           retention-days: 30
+
+      - name: Criar GitHub Release (apenas em tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Moonlight HB v${{ steps.version.outputs.version }}"
+          body: |
+            ## 🌙 Moonlight HB v${{ steps.version.outputs.version }}
+
+            Centro multimídia homebrew para PS4 (GoldHEN) + app Android.
+
+            ### Download
+            | Plataforma | Arquivo |
+            |---|---|
+            | 📱 Android | `Moonlight-HB-${{ steps.version.outputs.version }}-android.apk` |
+
+            ### Como instalar no Android
+            1. Baixe o arquivo `.apk` abaixo
+            2. No celular: **Configurações → Segurança → Instalar apps desconhecidos** → ativar para o seu navegador/gerenciador de arquivos
+            3. Abra o arquivo APK e toque em **Instalar**
+
+            > ⚠️ Esta é uma build de **debug** para testes. Build de release assinada em breve.
+          files: android/app/build/outputs/apk/debug/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
+          draft: false
+          prerelease: true
 
       - name: APK info
         run: |
