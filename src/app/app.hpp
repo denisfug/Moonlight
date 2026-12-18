@@ -8,6 +8,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "account/account.hpp"
 #include "addons/source_manager.hpp"
 #include "library/library.hpp"
 #include "live/m3u.hpp"
@@ -119,6 +120,7 @@ public:
     std::string serverStatus; // "" = not loaded yet
     Settings settings;
     ytauth::Session ytSession;  // shared Google/YTMusic auth session (loaded on startup, saved by ytauth::saveSession)
+    AccountManager account;    // Moonlight Account local (accountId/deviceId estáveis; ver src/account)
     ui::Fonts fonts;
     ProblemLog problems;
     // Waiting times of the player and of the video test (tests shorten them), and where the known-good

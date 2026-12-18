@@ -70,7 +70,7 @@ interface LibraryDao {
         LibraryItem::class, StreamSource::class, MoonlightAccountEntity::class,
         com.moonlight.android.data.addon.AddonSourceEntity::class
     ],
-    version = 3,
+    version = 4,  // v4: MoonlightAccountEntity.accountId (unificação com Desktop/PS4, ver docs/DATA_MODEL_UNIFICATION.md)
     exportSchema = false
 )
 @TypeConverters(SourceTypeConverter::class)

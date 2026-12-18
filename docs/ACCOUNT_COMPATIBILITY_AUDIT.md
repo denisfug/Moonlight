@@ -1,7 +1,9 @@
 # Auditoria de compatibilidade — Moonlight Account (Desktop/PS4)
 
-Levantamento somente leitura. Nenhum arquivo de `src/` foi modificado nesta
-etapa — os módulos abaixo já funcionam e não foram tocados.
+Levantamento inicial (abaixo) foi feito somente leitura, sem tocar em `src/`.
+**Desde então, a implementação descrita em "Próximos passos" já foi feita** —
+ver `docs/ROADMAP.md` ("Moonlight Account — Desktop (01.50+)") para o estado
+atual (compilado, testado no PC, não testado em hardware PS4).
 
 ## O que já existe no Desktop/PS4 (C++)
 

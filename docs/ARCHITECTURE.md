@@ -9,6 +9,9 @@
 │           InputMap (repetição, analógico → direcional)         │
 ├──────────────────────────────────────────────────────────────┤
 │ addons/   Protocolo Stremio (parse/rotas) + SourceManager      │  lógica
+│ account/  Moonlight Account local (accountId/deviceId          │
+│           estáveis; sem rede — ver docs/ACCOUNT_COMPATIBILITY_ │
+│           AUDIT.md e docs/DATA_MODEL_UNIFICATION.md)           │
 │ library/  favoritos, histórico, progresso                     │
 │ music/    biblioteca local, ID3, fila (shuffle/repeat)         │
 │ live/     parser M3U                                          │
@@ -54,7 +57,7 @@ No PS4, `present()` espera o vsync; sem mudanças o loop dorme 16 ms.
 | Canais | `screens_misc.cpp` | `/data/moonlight/channels.m3u` ou demo |
 | Biblioteca | `screens_misc.cpp` | favoritos, em andamento, histórico |
 | Fontes | `screens_misc.cpp` | SourceManager (adicionar/ativar/atualizar/remover) |
-| Configurações | `screens_misc.cpp` | animações, demo, reescanear música, sobre |
+| Configurações | `screens_misc.cpp` | animações, demo, reescanear música, sobre, Minha Conta (estado real local; sem sincronização simulada) |
 
 ## Persistência (`/data/moonlight`)
 

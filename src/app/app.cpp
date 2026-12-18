@@ -31,8 +31,8 @@ const NavItem kNav[] = {
 
 App::App(Platform &p)
     : platform(p), store(p.fs(), p.dataDir()), library(store), sources(store, p.http()), audio(p),
-      radio(p.http()), radioFavorites(store), problems(store), images(p, p.http()), remote(new RemoteControl(p)),
-      updater(new Updater(p, "denisfug/Moonlight", ML_VERSION))
+      radio(p.http()), radioFavorites(store), account(store), problems(store), images(p, p.http()),
+      remote(new RemoteControl(p)), updater(new Updater(p, "denisfug/Moonlight", ML_VERSION))
 {
 }
 
@@ -200,6 +200,10 @@ void App::loadSettings()
     settings.bgVolume = int(j["bgVolume"].asInt(60));
     // Load YTMusic auth session (never logged)
     ytauth::loadSession(store, ytSession);
+    // Moonlight Account local: gera accountId/deviceId estáveis na primeira
+    // execução (idempotente depois disso). Nenhuma rede envolvida.
+    account.load();
+    account.ensureInitialized(static_cast<int64_t>(platform.nowMs()), platform.name());
 }
 
 void App::saveSettings()

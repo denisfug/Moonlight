@@ -108,10 +108,17 @@ bool HostFileSystem::listDir(const std::string &path, std::vector<DirEntry> &out
 
 bool HostFileSystem::makeDirs(const std::string &path)
 {
+    // Cria todos os componentes do caminho, incluindo root_ em si quando
+    // path estiver vazio (JsonStore com dir_="" = raiz do sandbox). A versão
+    // anterior começava depois de root_.size(), então nunca criava a própria
+    // raiz do sandbox — em uma instalação nova (diretório de config ainda
+    // inexistente), isso fazia JsonStore::save() falhar silenciosamente.
     std::string full = map(path);
-    for (size_t i = root_.size() + 1; i <= full.size(); i++) {
+    if (full.empty()) return true;
+    for (size_t i = 1; i <= full.size(); i++) {
         if (i == full.size() || full[i] == '/') {
             std::string part = full.substr(0, i);
+            if (part.empty()) continue;
             if (mkdir(part.c_str(), 0777) != 0 && errno != EEXIST) return false;
         }
     }

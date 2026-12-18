@@ -27,6 +27,10 @@ import java.util.UUID
 @Entity(tableName = "moonlight_account")
 data class MoonlightAccountEntity(
     @PrimaryKey val id: Int = 0, // singleton — só existe uma conta local por aparelho
+    // Identificador estável da conta, equivalente a MoonlightAccount::accountId no
+    // Desktop/PS4 (src/account/account.hpp) — necessário para a futura sincronização
+    // entre plataformas identificar a mesma conta independente do dispositivo.
+    val accountId: String = "",
     val displayName: String = "",
     val googleEmail: String? = null,      // preenchido somente após login Google real
     val googleLinkedAt: Long = 0,
@@ -58,6 +62,7 @@ class AccountRepository(private val dao: AccountDao, private val context: Contex
         val existing = dao.get()
         if (existing != null) return existing
         val created = MoonlightAccountEntity(
+            accountId = UUID.randomUUID().toString(),
             deviceId = UUID.randomUUID().toString(),
             deviceName = android.os.Build.MODEL ?: "Dispositivo Android",
             createdAt = System.currentTimeMillis()

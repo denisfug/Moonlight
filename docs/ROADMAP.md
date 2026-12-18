@@ -189,6 +189,12 @@ a memória; nenhuma versão testou os três fatores corretos juntos até agora. 
 | RadioViewModel (Radio Browser API) | **sim** — top-50 + busca via de1.api.radio-browser.info; kotlinx.serialization; estados Loading/Loaded/Error | requer Android Studio (commit 5f99daf) |
 | LibraryViewModel (Room flows) | **sim** — expõe 3 Flows (favorites, continueWatching, history) a partir de MoonlightDatabase | requer Android Studio (commit 5f99daf) |
 | Telas funcionais (MusicScreen, RadioScreen, LibraryScreen) | **sim** — MusicScreen com permissão runtime; RadioScreen com busca + LazyColumn; LibraryScreen com 3 abas Room; PlayerScreen via ExoPlayer service | requer Android Studio (commit 5f99daf) |
+| **Moonlight Account — Desktop (01.50+)** | | |
+| `AccountManager` (src/account) — accountId/deviceId locais estáveis, persistência via JsonStore | **sim** — compilado (`make host`); 3 testes novos (`test_account.cpp`) + suíte completa 228/228 (0 falhas) | **compilado** via CMake compartilhado (sem código `orbis/*`); não testado em hardware (sem devkit neste ambiente) |
+| Correção de bug real em `HostFileSystem::makeDirs` (não criava o diretório raiz do sandbox) | **sim** — bug pré-existente, confirmado causando falha silenciosa em `library_merge_from` e em `AccountManager::save()` numa instalação nova; corrigido e os 228 testes passam sem pré-criar diretórios manualmente | aplica-se também ao PS4 (mesmo `HostFileSystem`/`JsonStore` compartilhados) — não testado em hardware |
+| `App::account` — carregado no boot junto com `ytSession`, via `loadSettings()` | **sim** — compilado e exercitado pela suíte de testes | compilado (fonte compartilhada), não testado em hardware |
+| UI "Minha Conta" em Configurações (Desktop) | **sim** — mostra apenas estado real (deviceId local, status da sessão Google já existente via Device Flow); sem sincronização simulada; mensagem explícita "ainda não disponível" | compilado (fonte compartilhada), não testado em hardware |
+| Sincronização entre dispositivos (Android/Desktop/PS4) | **não implementado** — depende da decisão de backend (ver `docs/BACKEND_COMPARISON.md`); nenhuma infraestrutura provisionada | não implementado |
 
 **Investigação tela preta PS4 (01.37–01.41) — diagnóstico concluído:**
 

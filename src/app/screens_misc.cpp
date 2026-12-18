@@ -604,6 +604,7 @@ public:
             case 17: app.push(makeVideoTest(app)); break;
             case 18: app.push(makeProblems(app)); break;
             case 19: app.push(makeTester(app)); break;
+            case 21: accountAction(); break;
             case 20:
                 app.modal("Sobre o Moonlight HB",
                           std::string("Versao ") + ML_VERSION + " (" + app.platform.name() + "). Centro multimidia homebrew para PS4. "
@@ -644,6 +645,16 @@ public:
                 googleDesc_ = "Nao conectado. X para vincular sua conta Google e acessar biblioteca e curtidas do YouTube Music.";
             }
         }
+        {
+            const auto &acc = app.account.account();
+            accountDesc_ = "Dispositivo: " + (acc.deviceName.empty() ? "desconhecido" : acc.deviceName);
+            ytauth::AuthState gs = ytauth::currentState(app.ytSession);
+            if (gs == ytauth::AuthState::kActive && !app.ytSession.accountEmail.empty())
+                accountDesc_ += "  -  Google: " + app.ytSession.accountEmail;
+            else
+                accountDesc_ += "  -  Google: nao vinculado";
+            accountDesc_ += "  (X para detalhes)";
+        }
         size_t np = app.problems.entries().size();
         problemsDesc_ = np == 0 ? "Nada anotado. Quando algo nao tocar, o nome, a capa e o motivo aparecem aqui."
                                 : std::to_string(np) + (np == 1 ? " anotado" : " anotados") + ". Nome, capa e motivo de cada um, para foto.";
@@ -672,6 +683,7 @@ public:
             {"Problemas ao reproduzir", problemsDesc_.c_str(), -1},
             {"Light Tester", "Testa teclado, audio, HTTP, TLS, radio e busca de musica de forma interativa.", -1},
             {"Sobre", "Versao, plataforma e licencas.", -1},
+            {"Minha Conta", accountDesc_.c_str(), -1},
         };
         // the list scrolls: 9 rows fit
         const int visible = 9;
@@ -697,9 +709,9 @@ public:
     Hints hints() const override { return {{BtnCross, "Alterar"}, {BtnCircle, "Voltar"}}; }
 
 private:
-    static constexpr int kItems = 21;
+    static constexpr int kItems = 22;
     int sel_ = 0, first_ = 0;
-    std::string serverDesc_, newUrl_, newUser_, remoteDesc_, updateDesc_, problemsDesc_, jamendoDesc_, googleDesc_;
+    std::string serverDesc_, newUrl_, newUser_, remoteDesc_, updateDesc_, problemsDesc_, jamendoDesc_, googleDesc_, accountDesc_;
     std::string testHeader_, testResult_;
     std::atomic<bool> testBusy_{false}, testDone_{false};
     bool testOk_ = false;
@@ -930,6 +942,23 @@ private:
             if (ch == 0) { a->settings.jamendo = !a->settings.jamendo; a->saveSettings(); }
             else if (ch == 1) self->askJamendoClientId();
         });
+    }
+
+    void accountAction()
+    {
+        // Mostra apenas estado real e local: id/dispositivo da Moonlight Account e o
+        // status (ja verdadeiro) da sessao Google existente. Sincronizacao entre
+        // dispositivos ainda nao existe e nao e simulada aqui.
+        const auto &acc = app.account.account();
+        ytauth::AuthState gs = ytauth::currentState(app.ytSession);
+        std::string info = "Dispositivo: " + (acc.deviceName.empty() ? "desconhecido" : acc.deviceName) + "\n";
+        info += "ID da conta (local): " + acc.accountId + "\n";
+        info += "Conta Google: ";
+        info += (gs == ytauth::AuthState::kActive && !app.ytSession.accountEmail.empty())
+                    ? app.ytSession.accountEmail
+                    : "nao vinculada";
+        info += "\n\nSincronizacao entre dispositivos: ainda nao disponivel nesta versao.";
+        app.modal("Minha Conta", info, {"Fechar"}, [](int) {});
     }
 
     void googleAction()
