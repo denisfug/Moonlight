@@ -1,0 +1,102 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ moonlight-v34-entertainment ]
+    paths:
+      - 'src/**'
+      - 'CMakeLists.txt'
+      - 'cmake/mingw-w64-toolchain.cmake'
+      - '.github/workflows/build-windows.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SDL2_VERSION: "2.30.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar toolchain MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64
+
+      - name: Instalar SDL2 (devel mingw) no sysroot do MinGW
+        run: |
+          curl -fsSL -o /tmp/sdl2-mingw.tar.gz \
+            "https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_VERSION}/SDL2-devel-${SDL2_VERSION}-mingw.tar.gz"
+          mkdir -p /tmp/sdl2-extract
+          tar xzf /tmp/sdl2-mingw.tar.gz -C /tmp/sdl2-extract
+          sudo cp -r /tmp/sdl2-extract/SDL2-${SDL2_VERSION}/x86_64-w64-mingw32/include/* /usr/x86_64-w64-mingw32/include/
+          sudo cp -r /tmp/sdl2-extract/SDL2-${SDL2_VERSION}/x86_64-w64-mingw32/lib/* /usr/x86_64-w64-mingw32/lib/
+          echo "SDL2_DLL=/tmp/sdl2-extract/SDL2-${SDL2_VERSION}/x86_64-w64-mingw32/bin/SDL2.dll" >> $GITHUB_ENV
+
+      - name: Configurar (vídeo desabilitado — sem libmpv para mingw ainda)
+        run: |
+          cmake -B build-win \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-toolchain.cmake \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DML_WIN=1 -DML_NO_MPV=1 .
+
+      - name: Compilar moonlight_win.exe
+        run: cmake --build build-win -j"$(nproc)" --target moonlight_win
+
+      - name: Get version
+        id: version
+        run: |
+          VERSION=$(grep 'ML_VERSION' CMakeLists.txt | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Empacotar (exe + SDL2.dll + README)
+        run: |
+          PKGDIR="Moonlight-HB-${{ steps.version.outputs.version }}-windows"
+          mkdir -p "$PKGDIR"
+          cp build-win/moonlight_win.exe "$PKGDIR/"
+          cp "$SDL2_DLL" "$PKGDIR/"
+          cat > "$PKGDIR/LEIA-ME.txt" <<'EOF'
+          Moonlight HB — build de PC (Windows)
+
+          Como rodar:
+            1. Mantenha moonlight_win.exe e SDL2.dll na mesma pasta.
+            2. Dê dois cliques em moonlight_win.exe.
+
+          Limitações desta build:
+            - Vídeo (filmes/séries) ainda está desabilitado nesta versão de PC
+              (requer libmpv compilado para Windows, ainda não configurado
+              no pipeline de build). Música e catálogo funcionam normalmente.
+            - Build não assinada — o Windows SmartScreen pode avisar antes de
+              abrir ("Mais informações" → "Executar assim mesmo").
+          EOF
+          zip -r "${PKGDIR}.zip" "$PKGDIR"
+
+      - name: Upload artifact (Actions — download temporário)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moonlight-HB-${{ steps.version.outputs.version }}-windows
+          path: Moonlight-HB-${{ steps.version.outputs.version }}-windows.zip
+          retention-days: 30
+
+      - name: Criar GitHub Release (apenas em tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Moonlight HB v${{ steps.version.outputs.version }}"
+          files: Moonlight-HB-${{ steps.version.outputs.version }}-windows.zip
+          draft: false
+          prerelease: true
+
+      - name: Info do build
+        run: |
+          echo "✅ Build Windows gerado:"
+          ls -lh Moonlight-HB-*-windows.zip
+          x86_64-w64-mingw32-objdump -p build-win/moonlight_win.exe | grep "DLL Name"

@@ -170,7 +170,7 @@ a memória; nenhuma versão testou os três fatores corretos juntos até agora. 
 | Redimensionamento de janela SDL2 | **sim** — `WinDisplay::resize()` + `WinPlatform::pollEvents()` com `SDL_PeepEvents`; sem regressão (218 testes) | pendente display físico |
 | Compilação Desktop Linux (`make desktop`) | **sim** — `moonlight_win` 3.5MB, `moonlight_tests` 4.3MB; linkado com SDL2 2.30.0 + libmpv 2.2.0 | — |
 | Pipeline DSP completo no AudioPlayer | **sim** — DspChain (EQ, crossfeed, limiter, fade) → EffectsChain (delay, reverb, flanger, phaser, widener); 218 testes | — |
-| Compilação Windows nativa (cross MinGW) | pendente — MinGW disponível (`x86_64-w64-mingw32-g++`) mas SDL2-mingw e libmpv-windows não instalados no CI | pendente |
+| Compilação Windows nativa (cross MinGW) | **sim** — `cmake/mingw-w64-toolchain.cmake` + SDL2-mingw baixado do release oficial (libsdl-org/SDL); `moonlight_win.exe` gerado (PE32+, 6,2MB, runtime estático — só depende de KERNEL32/msvcrt/SHELL32/WS2_32 + SDL2.dll); vídeo desabilitado nesta build (`ML_NO_MPV=1`, libmpv-windows ainda não configurado); workflow `build-windows.yml` adicionado ao CI. **Não executado em Windows real** — este ambiente de nuvem não roda binários Windows (confirmado: até um "hello world" trivial trava no Wine disponível aqui); aguardando teste do dono no PC. | pendente |
 | **Sincronização de biblioteca TV↔Android (01.43+)** | | |
 | Library::exportJson() / mergeFrom() | **sim** — JSON com favoritos + histórico; last-write-wins por updatedAt; 225 testes (0 falhas) | compilado + testado no PC (commit a4a8d42) |
 | RemoteControl endpoints GET/POST /api/sync/* | **sim** — 204 sem dados, 200 com dados, 503 sem callback, 400 em JSON inválido | compilado + testado no PC |
