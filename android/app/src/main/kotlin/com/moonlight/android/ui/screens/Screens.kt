@@ -660,6 +660,13 @@ fun SettingsScreen(navController: NavController) {
                 )
                 HorizontalDivider()
                 ListItem(
+                    headlineContent = { Text("Scrobble") },
+                    supportingContent = { Text("Last.fm e ListenBrainz") },
+                    leadingContent = { Icon(Icons.Filled.Headset, null) },
+                    modifier = Modifier.clickable { navController.navigate("scrobble") }
+                )
+                HorizontalDivider()
+                ListItem(
                     headlineContent = { Text("Sobre") },
                     supportingContent = { Text("Moonlight HB — centro multimídia homebrew") },
                     leadingContent = { Icon(Icons.Filled.Info, null) },

@@ -26,8 +26,8 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
 | Playlists/biblioteca pessoal | Room DB completo, import de outros serviços, edição de tags, capas geradas | `LibraryItem` (favoritos/histórico/progresso) já existe e é compartilhado Android/Desktop/PS4 | Moonlight não tem "playlists" do usuário em si (só favoritos) — gap real, mas também third-order prioridade |
 | **Letras sincronizadas** | Múltiplos provedores (LRCLIB, LyricsPlus, Better Lyrics, SimpMusic Lyrics), tradução, auto-sync por fingerprint quando não há letra pronta | **inexistente** | **Gap real e de alto valor — implementado nesta etapa (ver abaixo)** |
 | Fila/histórico | Histórico de reprodução, "recently played", import de likes do YouTube | **Implementado nesta etapa**: `MusicHistoryEntry` (Room) + seção "Reproduzidas recentemente" na tela de Música | Resolvido para o caso de uso principal (faixas locais); import de likes do YouTube fica fora de escopo |
-| Integrações externas | Spotify/Apple Music/Tidal import, Last.fm/ListenBrainz scrobble, Discord Rich Presence, Android Auto, Chromecast | Nenhuma. Scrobble (Last.fm/ListenBrainz) é a mais barata e segura de portar (APIs abertas, sem GPL) — ainda não implementado | Import de Spotify/Apple é legalmente mais delicado (reverse-engineering de API privada) — **não implementado, ver seção de licença** |
-| Equalizador | DSP próprio + banco de dados AutoEq | **Implementado nesta etapa**: `EqualizerController` sobre `android.media.audiofx.Equalizer` (nativo Android), sliders por banda no player | Sem banco AutoEq (fora de escopo) e sem persistência entre reinícios ainda |
+| Integrações externas | Spotify/Apple Music/Tidal import, Last.fm/ListenBrainz scrobble, Discord Rich Presence, Android Auto, Chromecast | **Scrobble implementado nesta etapa**: Last.fm (`auth.getMobileSession` + `track.scrobble`, API oficial) e ListenBrainz (User Token pessoal, `submit-listens`), com critério oficial de elegibilidade (faixa >30s, reproduzida de fato por ≥50% ou 4min) | Import de Spotify/Apple é legalmente mais delicado (reverse-engineering de API privada) — **não implementado, ver seção de licença**. Discord Rich Presence/Android Auto/Chromecast fora de escopo por ora |
+| Equalizador | DSP próprio + banco de dados AutoEq | **Implementado nesta etapa**: `EqualizerController` sobre `android.media.audiofx.Equalizer` (nativo Android), sliders por banda no player, **configurações persistidas entre reinícios (DataStore)** | Sem banco AutoEq (fora de escopo) |
 | Interface/player | Totalmente customizável (shaders AGSL, blur, módulos de skin, letras flutuantes) | UI fixa (Compose Material3, paleta espacial igual ao PS4/PC desde a correção anterior) | Fora de escopo — Moonlight não pretende ser um motor de skins |
 | Configurações/personalização | Extremamente granular (customização de cada elemento visual) | Configurações básicas (fontes, conta, animações) | Fora de escopo por ora |
 
@@ -41,8 +41,13 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
   mantido por terceiros (não é código do Mochy; o Mochy também só *consome*
   essa mesma API pública). Zero exposição a GPL.
 - **Scrobble Last.fm/ListenBrainz**: mesma situação — APIs HTTP públicas e
-  documentadas. Seguro de implementar do zero. **Não implementado ainda**
-  nesta etapa por tempo, fica como próximo passo natural.
+  documentadas. **Implementado nesta etapa.** Last.fm exige API key+secret
+  próprios do usuário (criados em `last.fm/api/account/create`, mesmo
+  padrão já usado para a YouTube Data API v3); a senha do usuário é enviada
+  uma única vez (auth.getMobileSession, fluxo oficial para apps móveis) e
+  nunca é armazenada — só a session key resultante. ListenBrainz usa apenas
+  o User Token pessoal do usuário (`listenbrainz.org/profile/`), sem
+  registro de aplicação.
 - **YouTube Music via InnerTube**: decisão já tomada em etapa anterior do
   projeto (ver `docs/ACCOUNT_COMPATIBILITY_AUDIT.md`) de NÃO portar — API
   não documentada/não oficial, mais sensível que a Data API v3 oficial.
@@ -73,14 +78,38 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
 3. **Equalizador nativo** no Android — `EqualizerController` sobre
    `android.media.audiofx.Equalizer`, anexado ao `audioSessionId` do
    ExoPlayer; sliders por banda de frequência na tela do player (ícone
-   na barra superior). Sem persistência entre reinícios do app ainda
-   (próximo passo menor). Compilado e validado via CI (GitHub Actions) —
-   **não testado em aparelho físico ainda**; o layout do slider vertical
-   (rotacionado) é especialmente recomendável de revisar visualmente em
-   aparelho antes de considerar essa parte concluída.
+   na barra superior). **Configurações (ligado/desligado + nível de cada
+   banda) persistidas em DataStore** (`data/EqualizerSettings.kt`) e
+   reaplicadas automaticamente ao reabrir o app. Compilado e validado via
+   CI (GitHub Actions) — **não testado em aparelho físico ainda**; o
+   layout do slider vertical (rotacionado) é especialmente recomendável
+   de revisar visualmente em aparelho antes de considerar essa parte
+   visualmente concluída.
+4. **Scrobble Last.fm + ListenBrainz** no Android:
+   - `data/LastFmApi.kt` — assinatura oficial de chamadas (MD5 sobre
+     parâmetros ordenados + secret), login via `auth.getMobileSession`
+     (fluxo oficial para apps móveis, sem navegador embutido) e
+     `track.scrobble`.
+   - `data/ListenBrainzApi.kt` — `submit-listens` (listen_type "single")
+     autenticado com o User Token do usuário via header `Authorization`.
+   - `data/ScrobbleSettings.kt` — credenciais e sessões persistidas em
+     DataStore; a senha do Last.fm nunca é salva, só a session key
+     retornada pela API.
+   - Integrado em `PlaybackViewModel`: cada faixa tocada é rastreada
+     (tempo efetivamente reproduzido, não cronômetro de parede — pausas e
+     buscas não contam), e o scrobble só é enviado uma vez por reprodução,
+     seguindo o critério oficial (idêntico nas duas plataformas): faixa
+     com mais de 30s, reproduzida por pelo menos metade de sua duração ou
+     4 minutos, o que ocorrer primeiro.
+   - Nova tela `ScrobbleScreen` (Configurações → Scrobble) para conectar/
+     desconectar cada serviço e ligar/desligar individualmente.
+   - Compilado e validado via CI (GitHub Actions) — **não testado com
+     contas reais de Last.fm/ListenBrainz em aparelho físico ainda**; a
+     validação completa do fluxo de login/scrobble depende de credenciais
+     reais de um usuário, que só podem ser verificadas em teste manual.
 
 ## Próximos passos sugeridos (não implementados, aguardando prioridade)
 
-1. Scrobble Last.fm/ListenBrainz (API aberta, baixo risco).
-2. Persistência das configurações do equalizador entre reinícios.
-3. Playlists de usuário (além de favoritos).
+1. Playlists de usuário (além de favoritos).
+2. Resolução de faixa por link ("cole um link e toca").
+3. Download offline / crossfade entre faixas.
