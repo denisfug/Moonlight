@@ -35,6 +35,8 @@ data class PlaybackState(
     val durationMs: Long = 0L,
     val isRadio: Boolean = false,       // rádio = live, sem seek
     val isLoading: Boolean = false,
+    val shuffleEnabled: Boolean = false,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,  // OFF, ONE ou ALL
 )
 
 /**
@@ -92,6 +94,12 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         controllerFuture!!.addListener({
             controller = controllerFuture!!.get()
             controller?.addListener(playerListener)
+            controller?.let { c ->
+                _state.value = _state.value.copy(
+                    shuffleEnabled = c.shuffleModeEnabled,
+                    repeatMode = c.repeatMode
+                )
+            }
         }, ctx.mainExecutor)
     }
 
@@ -103,6 +111,12 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             _state.value = _state.value.copy(
                 isLoading = state == Player.STATE_BUFFERING
             )
+        }
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            _state.value = _state.value.copy(shuffleEnabled = shuffleModeEnabled)
+        }
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            _state.value = _state.value.copy(repeatMode = repeatMode)
         }
         override fun onMediaMetadataChanged(metadata: MediaMetadata) {
             val title = metadata.title?.toString() ?: ""
@@ -176,6 +190,22 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     fun skipNext()     { controller?.seekToNextMediaItem() }
     fun skipPrev()     { controller?.seekToPreviousMediaItem() }
     fun stop()         { controller?.stop() }
+
+    /** Alterna o modo embaralhar (recurso nativo do ExoPlayer/MediaController). */
+    fun toggleShuffle() {
+        val c = controller ?: return
+        c.shuffleModeEnabled = !c.shuffleModeEnabled
+    }
+
+    /** Alterna entre OFF -> ALL -> ONE -> OFF (recurso nativo do ExoPlayer/MediaController). */
+    fun cycleRepeatMode() {
+        val c = controller ?: return
+        c.repeatMode = when (c.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
 
     // ── Equalizador nativo (android.media.audiofx.Equalizer) ──────────
     // Ver data/EqualizerController.kt e docs/MOCHY_MUSIC_COMPARISON.md.

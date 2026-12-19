@@ -134,6 +134,14 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
 Ambos compilados e validados via CI (GitHub Actions) — **não testados em
 aparelho físico ainda**.
 
+9. **Embaralhar e repetir** no player — o ExoPlayer/MediaController já
+   suportava `shuffleModeEnabled` e `repeatMode` nativamente, mas isso
+   nunca estava exposto na UI. Adicionados botões no `PlayerScreen`
+   (embaralhar, e repetir com três estados: desligado/todos/uma faixa),
+   refletidos em `PlaybackState`. Baixo risco: usa só API nativa do
+   player, sem lógica de fila customizada. Compilado e validado via CI
+   (GitHub Actions) — **não testado em aparelho físico ainda**.
+
 ## Próximos passos sugeridos (não implementados, aguardando prioridade)
 
 1. Resolução de faixa por link ("cole um link e toca").

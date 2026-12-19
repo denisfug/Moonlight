@@ -991,6 +991,36 @@ fun PlayerScreen(navController: NavController) {
                 }
             }
 
+            // Embaralhar / repetir — recursos nativos do ExoPlayer, não aplicáveis a rádio.
+            if (!state.isRadio) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { pbVm.toggleShuffle() }) {
+                        Icon(
+                            Icons.Filled.Shuffle,
+                            contentDescription = "Embaralhar",
+                            tint = if (state.shuffleEnabled) MaterialTheme.colorScheme.primary
+                                   else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(24.dp))
+                    IconButton(onClick = { pbVm.cycleRepeatMode() }) {
+                        Icon(
+                            if (state.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE)
+                                Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                            contentDescription = "Repetir",
+                            tint = if (state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF)
+                                MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             Spacer(Modifier.height(24.dp))
 
             // Equalizador nativo Android — ver data/EqualizerController.kt.
