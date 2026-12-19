@@ -197,6 +197,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         c.shuffleModeEnabled = !c.shuffleModeEnabled
     }
 
+    fun setShuffleEnabled(enabled: Boolean) {
+        controller?.shuffleModeEnabled = enabled
+    }
+
     /** Alterna entre OFF -> ALL -> ONE -> OFF (recurso nativo do ExoPlayer/MediaController). */
     fun cycleRepeatMode() {
         val c = controller ?: return

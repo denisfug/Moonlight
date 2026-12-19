@@ -67,6 +67,9 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist WHERE id = :playlistId")
     suspend fun deletePlaylist(playlistId: Long)
 
+    @Query("UPDATE playlist SET name = :name WHERE id = :playlistId")
+    suspend fun renamePlaylist(playlistId: Long, name: String)
+
     @Query("DELETE FROM playlist_item WHERE playlistId = :playlistId")
     suspend fun deleteItemsOf(playlistId: Long)
 
@@ -100,6 +103,11 @@ class PlaylistRepository(private val dao: PlaylistDao) {
     suspend fun create(name: String): Long = dao.insertPlaylist(PlaylistEntity(name = name))
 
     suspend fun delete(playlistId: Long) = dao.deletePlaylistWithItems(playlistId)
+
+    suspend fun rename(playlistId: Long, name: String) {
+        if (name.isBlank()) return
+        dao.renamePlaylist(playlistId, name.trim())
+    }
 
     /** Adiciona a faixa se ainda não estiver na playlist (evita duplicatas). */
     suspend fun addTrack(playlistId: Long, title: String, artist: String, uri: String, albumArtUri: String?): Boolean {

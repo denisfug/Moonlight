@@ -7,6 +7,8 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +23,17 @@ data class LocalTrack(
     val uri: Uri,
     val albumArtUri: Uri?
 )
+
+fun LocalTrack.toMediaItem(): MediaItem = MediaItem.Builder()
+    .setUri(uri)
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setArtworkUri(albumArtUri)
+            .build()
+    )
+    .build()
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
 

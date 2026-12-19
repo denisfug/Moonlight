@@ -35,6 +35,10 @@ class PlaylistViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { repo.delete(playlistId) }
     }
 
+    fun rename(playlistId: Long, name: String) {
+        viewModelScope.launch { repo.rename(playlistId, name) }
+    }
+
     fun addTrack(playlistId: Long, playlistName: String, title: String, artist: String, uri: String, albumArtUri: String?) {
         viewModelScope.launch {
             val added = repo.addTrack(playlistId, title, artist, uri, albumArtUri)

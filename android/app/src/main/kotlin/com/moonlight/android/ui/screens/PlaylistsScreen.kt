@@ -32,11 +32,22 @@ fun PlaylistsScreen(navController: NavController) {
     val vm: PlaylistViewModel = viewModel()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     var showCreateDialog by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
 
     if (showCreateDialog) {
-        CreatePlaylistDialog(
+        PlaylistNameDialog(
+            title = "Nova playlist",
+            initialValue = "",
             onDismiss = { showCreateDialog = false },
             onConfirm = { name -> vm.create(name); showCreateDialog = false }
+        )
+    }
+    renameTarget?.let { (id, currentName) ->
+        PlaylistNameDialog(
+            title = "Renomear playlist",
+            initialValue = currentName,
+            onDismiss = { renameTarget = null },
+            onConfirm = { name -> vm.rename(id, name); renameTarget = null }
         )
     }
 
@@ -82,8 +93,13 @@ fun PlaylistsScreen(navController: NavController) {
                         },
                         leadingContent = { Icon(Icons.Filled.QueueMusic, null) },
                         trailingContent = {
-                            IconButton(onClick = { vm.delete(pl.id) }) {
-                                Icon(Icons.Filled.Delete, "Excluir playlist")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { renameTarget = pl.id to pl.name }) {
+                                    Icon(Icons.Filled.Edit, "Renomear playlist")
+                                }
+                                IconButton(onClick = { vm.delete(pl.id) }) {
+                                    Icon(Icons.Filled.Delete, "Excluir playlist")
+                                }
                             }
                         },
                         modifier = Modifier.clickable { navController.navigate("playlist/${pl.id}") }
@@ -95,12 +111,13 @@ fun PlaylistsScreen(navController: NavController) {
     }
 }
 
+/** Diálogo reutilizado tanto para criar quanto para renomear uma playlist. */
 @Composable
-private fun CreatePlaylistDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var name by remember { mutableStateOf("") }
+private fun PlaylistNameDialog(title: String, initialValue: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var name by remember { mutableStateOf(initialValue) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nova playlist") },
+        title = { Text(title) },
         text = {
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
@@ -109,7 +126,7 @@ private fun CreatePlaylistDialog(onDismiss: () -> Unit, onConfirm: (String) -> U
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text("Criar") }
+            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
@@ -123,6 +140,16 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
     val items by vm.itemsOf(playlistId).collectAsStateWithLifecycle(initialValue = emptyList())
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val name = playlists.firstOrNull { it.id == playlistId }?.name ?: "Playlist"
+    var showRenameDialog by remember { mutableStateOf(false) }
+
+    if (showRenameDialog) {
+        PlaylistNameDialog(
+            title = "Renomear playlist",
+            initialValue = name,
+            onDismiss = { showRenameDialog = false },
+            onConfirm = { newName -> vm.rename(playlistId, newName); showRenameDialog = false }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -131,6 +158,11 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Filled.ArrowBack, "Voltar")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showRenameDialog = true }) {
+                        Icon(Icons.Filled.Edit, "Renomear playlist")
                     }
                 }
             )
@@ -230,7 +262,9 @@ fun AddToPlaylistSheet(
     val sheetState = rememberModalBottomSheetState()
 
     if (showCreateDialog) {
-        CreatePlaylistDialog(
+        PlaylistNameDialog(
+            title = "Nova playlist",
+            initialValue = "",
             onDismiss = { showCreateDialog = false },
             onConfirm = { name -> vm.create(name); showCreateDialog = false }
         )

@@ -142,6 +142,17 @@ aparelho físico ainda**.
    player, sem lógica de fila customizada. Compilado e validado via CI
    (GitHub Actions) — **não testado em aparelho físico ainda**.
 
+10. **"Tocar tudo" e "Embaralhar"** na tela de Música — botões na barra
+    superior que tocam a lista filtrada atual (respeitando a busca) como
+    fila, via `playQueue` já existente; "Embaralhar" ativa
+    `shuffleModeEnabled` e começa por uma faixa aleatória.
+11. **Renomear playlist** — completa o CRUD de playlists (só havia
+    criar/excluir); diálogo reutilizável tanto na lista quanto na tela de
+    detalhe de cada playlist.
+
+Itens 10 e 11 compilados e validados via CI (GitHub Actions) — **não
+testados em aparelho físico ainda**.
+
 ## Próximos passos sugeridos (não implementados, aguardando prioridade)
 
 1. Resolução de faixa por link ("cole um link e toca").

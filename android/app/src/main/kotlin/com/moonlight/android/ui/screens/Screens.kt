@@ -203,6 +203,21 @@ fun MusicScreen(navController: NavController) {
             TopAppBar(
                 title = { Text("Música") },
                 actions = {
+                    if (filteredTracks.isNotEmpty()) {
+                        IconButton(onClick = {
+                            pbVm.playQueue(filteredTracks.map { it.toMediaItem() }, startIndex = 0)
+                            navController.navigate("player")
+                        }) {
+                            Icon(Icons.Filled.PlayArrow, "Tocar tudo")
+                        }
+                        IconButton(onClick = {
+                            pbVm.setShuffleEnabled(true)
+                            pbVm.playQueue(filteredTracks.map { it.toMediaItem() }, startIndex = filteredTracks.indices.random())
+                            navController.navigate("player")
+                        }) {
+                            Icon(Icons.Filled.Shuffle, "Embaralhar")
+                        }
+                    }
                     IconButton(onClick = { navController.navigate("playlists") }) {
                         Icon(Icons.Filled.QueueMusic, "Playlists")
                     }
