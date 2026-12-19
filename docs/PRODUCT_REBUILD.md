@@ -190,7 +190,43 @@ agora, fora do escopo desta etapa, mas registrado aqui para não ser
 confundido com uma regressão desta mudança. CI do Android (GitHub Actions)
 verde. Nada testado em aparelho físico ou PS4.
 
-### Itens 5–6 (telas principais de Música/Filmes/Séries com conteúdo real; consistência Android/Desktop) — não iniciados
+### Item 5 (Android) — Filmes/Séries ganham conteúdo real ✅ implementado e compilado (CI)
+
+Fecha a lacuna descrita no item 4 (CatalogScreen sem clique/favorito/progresso):
+
+- **MetaDetailScreen** (nova tela): pôster, sinopse, elenco, direção, ano,
+  avaliação, gêneros, temporadas/episódios — tudo vindo do `fetchMeta` do
+  protocolo Stremio que já existia (só não tinha UI). Favoritar grava de
+  verdade via `LibraryRepository` (existia em `Library.kt`, pronto, nunca
+  instanciado por nenhuma tela).
+- "Assistir"/"Ver fontes" chama `fetchPlayableStreams` de verdade; mostra
+  estado honesto ("nenhuma fonte com stream reproduzível") quando não há URL
+  direta — nunca finge que tocaria. Torrent/YouTube reconhecidos, nunca
+  reproduzidos (mesma política do Desktop).
+- **VideoPlayerScreen** (nova tela): ExoPlayer/Media3 real (já era
+  dependência do app) + `PlayerView` com controles padrão. Retoma de onde
+  parou e grava progresso a cada ~5s e ao sair.
+- **CatalogScreen**: pôsteres agora clicáveis → detalhe; ganhou shelves reais
+  de "Continuar assistindo"/"Favoritos" filtradas por tipo — primeiro
+  conteúdo real movido para dentro de Filmes/Séries (o item 4 resolveu só a
+  navegação).
+
+**Deliberadamente fora de escopo** (fica para a Fase 3 — "Módulos de Filmes e
+Séries"): seleção de faixa de áudio/legenda, velocidade, PiP, skip-intro,
+avanço automático de episódio. O player entregue é a base real (mesmo
+ExoPlayer) sobre a qual esse trabalho continua, não uma versão descartável.
+
+Não foi possível compilar localmente (sem Android SDK neste sandbox); 2
+iterações via CI do GitHub Actions (1 erro de compilação real — campo
+`description` no lugar errado + import de `clickable` ausente — corrigido e
+verde na 2ª tentativa). Nada testado em aparelho físico.
+
+**Pendente, mesmo item**: Música (que já tinha uma experiência rica da etapa
+anterior — equalizador, playlists, scrobble) e a consistência Desktop
+correspondente (Desktop ainda não tem as shelves de Favoritos/Continuar
+dentro de Filmes/Séries — ver item 6).
+
+### Item 6 (consistência Android/Desktop) — não iniciado
 
 ---
 
