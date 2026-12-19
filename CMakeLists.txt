@@ -176,11 +176,14 @@ else()
             ML_HOST_VERSION="${ML_VERSION}"
             ML_WIN_VERSION="${ML_VERSION}"
         )
-        add_executable(moonlight_win src/main_win.cpp)
         if(WIN32)
+            # Icone do executavel (assets/icons/moonlight.ico) embutido via recurso
+            # .rc, compilado pelo windres (ja configurado no toolchain MinGW).
+            add_executable(moonlight_win src/main_win.cpp src/platform/win/moonlight.rc)
             # SDL2main fornece WinMain → main redirection para MinGW/MSVC.
             target_link_libraries(moonlight_win PRIVATE ml_ui ml_win SDL2::SDL2main)
         else()
+            add_executable(moonlight_win src/main_win.cpp)
             target_link_libraries(moonlight_win PRIVATE ml_ui ml_win)
         endif()
         target_compile_definitions(moonlight_win PRIVATE

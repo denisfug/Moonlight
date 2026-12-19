@@ -102,12 +102,41 @@ real é `KRTirtho/spotube`.
   **localmente** (build host + suíte de testes) — não testado em aparelho
   físico nem no PS4 (fora de escopo).
 
-### Item 3 — Identidade visual própria (logo, ícones, cores, tipografia) — em andamento
+### Item 3 — Identidade visual própria (logo, ícones, cores, tipografia)
 
-Direção visual definida com base na referência do usuário: cinematográfico,
-fundo escuro, lua crescente + traço de foguete vermelho sobre roxo/azul
-profundo. Próximo passo: gerar os assets (launcher icons Android, ícones
-Desktop, paleta/tipografia em tokens compartilhados).
+**Cores e tipografia: já existiam, prontas e já compartilhadas** entre
+Android (`ui/theme/Theme.kt`) e Desktop/PS4 (`src/ui/theme.hpp`) — paleta
+"espacial" (preto profundo, roxo escuro, lilás, "Rocket Red") + fonte Outfit
+em ambas as plataformas. Isso já batia com a referência de logo que você
+mandou (lua + foguete vermelho sobre roxo/preto) quase exatamente — nenhuma
+mudança necessária aqui, só confirmado e documentado.
+
+**Logo/ícones — implementado e compilado** a partir da arte de referência
+(lua crescente + foguete vermelho) que você enviou:
+- **Android**: ícone adaptável de verdade (`mipmap-anydpi-v26/ic_launcher.xml`
+  + `ic_launcher_round.xml`), com camada de fundo (gradiente radial nas cores
+  do tema) e camada de frente (a arte com o fundo recortado para transparência,
+  centralizada na zona segura) — substitui o antigo ícone placeholder "M"
+  azul genérico. Ícones legados (`ic_launcher.png`/`ic_launcher_round.png`)
+  também regenerados em todas as densidades (mdpi–xxxhdpi) para compatibilidade
+  com launchers antigos (API < 26).
+- **Windows**: `assets/icons/moonlight.ico` (6 tamanhos, 16–256px) embutido no
+  `moonlight_win.exe` via recurso `.rc` compilado pelo `windres` do toolchain
+  MinGW já existente no projeto. **Validado localmente de ponta a ponta**
+  replicando exatamente os passos do CI (toolchain MinGW + SDL2-devel-mingw):
+  o `.exe` final contém a seção `.rsrc` com os 6 ícones embutidos.
+- **Linux**: gerado `assets/icons/moonlight_linux_256.png`, mas **não foi
+  ligado em tempo de execução** (`SDL_SetWindowIcon`) nem empacotado — o
+  projeto hoje não tem CI nem empacotamento para Linux (só existe
+  `build-windows.yml` e `build-android.yml`; o build "host" roda sem levar
+  uma pasta de assets junto, então um ícone de janela carregado de arquivo
+  quebraria silenciosamente nessa configuração atual). Fica registrado como
+  pendência real: ligar o ícone da janela e decidir o empacotamento Linux
+  (AppImage/.deb/`.desktop`) é trabalho novo, não uma correção pontual.
+
+Compilado e validado via CI (GitHub Actions, Android) e localmente
+(cross-compile completo com o toolchain MinGW real, replicando o CI do
+Windows) — não testado em aparelho físico.
 
 ### Itens 4–6 (navegação Música/Filmes/Séries, telas principais, consistência Android/Desktop) — não iniciados
 

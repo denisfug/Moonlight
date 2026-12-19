@@ -1,0 +1,3 @@
+// Recurso de icone do executavel Windows (moonlight_win.exe).
+// Caminho relativo a partir deste arquivo (src/platform/win/) ate o .ico em assets/icons/.
+IDI_ICON1 ICON "../../../assets/icons/moonlight.ico"
