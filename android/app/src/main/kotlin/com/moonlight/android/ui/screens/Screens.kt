@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -852,6 +854,93 @@ fun PlayerScreen(navController: NavController) {
             }
 
             Spacer(Modifier.height(24.dp))
+
+            // Letras sincronizadas (LRCLIB) — não exibido em rádio (sem metadados de faixa fixos).
+            if (!state.isRadio && state.title.isNotBlank()) {
+                LyricsSection(
+                    title = state.title,
+                    artist = state.artist,
+                    durationMs = state.durationMs,
+                    positionMs = state.positionMs
+                )
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Seção de letras sincronizadas via LRCLIB — ver
+ * ui/viewmodel/LyricsViewModel.kt e docs/MOCHY_MUSIC_COMPARISON.md.
+ */
+@Composable
+private fun LyricsSection(title: String, artist: String, durationMs: Long, positionMs: Long) {
+    val vm: com.moonlight.android.ui.viewmodel.LyricsViewModel = viewModel()
+    val state by vm.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(title, artist) {
+        vm.loadFor(title, artist, durationMs)
+    }
+
+    when (val s = state) {
+        is com.moonlight.android.ui.viewmodel.LyricsState.Idle -> {}
+        is com.moonlight.android.ui.viewmodel.LyricsState.Loading -> {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+        }
+        is com.moonlight.android.ui.viewmodel.LyricsState.NotFound -> {
+            Text(
+                "Letra não encontrada",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        is com.moonlight.android.ui.viewmodel.LyricsState.PlainOnly -> {
+            Text(
+                s.text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+            )
+        }
+        is com.moonlight.android.ui.viewmodel.LyricsState.Synced -> {
+            val activeIndex = remember(s.lines, positionMs) {
+                com.moonlight.android.data.LrcParser.activeLineIndex(s.lines, positionMs)
+            }
+            val listState = rememberLazyListState()
+            LaunchedEffect(activeIndex) {
+                if (activeIndex >= 0) {
+                    listState.animateScrollToItem((activeIndex - 1).coerceAtLeast(0))
+                }
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                itemsIndexed(s.lines) { index, line ->
+                    val isActive = index == activeIndex
+                    Text(
+                        text = line.text.ifBlank { "♪" },
+                        style = if (isActive) MaterialTheme.typography.titleMedium
+                                else MaterialTheme.typography.bodyMedium,
+                        color = if (isActive) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp, horizontal = 16.dp)
+                    )
+                }
+            }
         }
     }
 }
