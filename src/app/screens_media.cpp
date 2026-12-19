@@ -58,6 +58,35 @@ public:
         buildRows();
     }
 
+    // Converte LibraryItem (Favoritos/Continuar assistindo, reais e já
+    // gravados por screens_media.cpp ao favoritar/tocar) em MetaPreview para
+    // reaproveitar o mesmo Row/grid/selecao do catalogo (Fase 1, item 6 —
+    // paridade com o que o Android ganhou no item 5). Filtra por type_ porque
+    // Library mistura filmes/series/canais na mesma lista.
+    static addon::MetaPreview toPreview(const LibraryItem &it)
+    {
+        addon::MetaPreview m;
+        m.id = it.id; m.type = it.type; m.name = it.name; m.poster = it.poster;
+        return m;
+    }
+
+    void addLibraryRows()
+    {
+        std::vector<addon::MetaPreview> cont, favs;
+        for (const auto &it : app.library.continueWatching())
+            if (it.type == type_) cont.push_back(toPreview(it));
+        for (const auto &it : app.library.favorites())
+            if (it.type == type_) favs.push_back(toPreview(it));
+        if (!cont.empty()) {
+            Row r; r.title = "Continuar assistindo"; r.state = Row::Done; r.items = std::move(cont);
+            rows_.push_back(std::move(r));
+        }
+        if (!favs.empty()) {
+            Row r; r.title = "Favoritos"; r.state = Row::Done; r.items = std::move(favs);
+            rows_.push_back(std::move(r));
+        }
+    }
+
     void buildRows()
     {
         loader_->cancelAll();
@@ -65,6 +94,7 @@ public:
         row_ = 0;
         scrollY_ = 0;
         query_.clear();
+        addLibraryRows();
         if (tabs_.empty()) return;
         const Tab &tab = tabs_[size_t(tab_)];
         if (tab.source < 0) {
