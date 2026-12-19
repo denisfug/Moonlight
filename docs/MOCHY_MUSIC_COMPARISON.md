@@ -123,6 +123,17 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
    para ter confiança razoável de que funciona. Compilado e validado via
    CI (GitHub Actions) — **não testado em aparelho físico ainda**.
 
+7. **Busca/filtro na tela de Música** — campo de busca client-side que
+   filtra a lista local por título, artista ou álbum em tempo real; útil
+   para bibliotecas grandes. Mostra mensagem quando a busca não encontra
+   nada.
+8. **Limpar histórico** — botão "Limpar" na seção "Reproduzidas
+   recentemente", usando o `MusicHistoryDao.clear()` que já existia desde
+   a implementação do histórico mas não tinha UI.
+
+Ambos compilados e validados via CI (GitHub Actions) — **não testados em
+aparelho físico ainda**.
+
 ## Próximos passos sugeridos (não implementados, aguardando prioridade)
 
 1. Resolução de faixa por link ("cole um link e toca").

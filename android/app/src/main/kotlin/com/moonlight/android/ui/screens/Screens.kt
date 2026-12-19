@@ -38,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.moonlight.android.ui.viewmodel.*
+import kotlinx.coroutines.launch
 
 // ──────────────────────────────────────────────────────────────
 // Shared bottom navigation
@@ -157,6 +158,18 @@ fun MusicScreen(navController: NavController) {
         )
     }
     val recentlyPlayed by historyRepo.recent.collectAsStateWithLifecycle(initialValue = emptyList())
+    val scope = rememberCoroutineScope()
+
+    // Busca/filtro local (título/artista/álbum) — útil para bibliotecas grandes.
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredTracks = remember(tracks, searchQuery) {
+        if (searchQuery.isBlank()) tracks
+        else tracks.filter {
+            it.title.contains(searchQuery, ignoreCase = true) ||
+                it.artist.contains(searchQuery, ignoreCase = true) ||
+                it.album.contains(searchQuery, ignoreCase = true)
+        }
+    }
 
     // Playlists de usuário — ver data/Playlist.kt e docs/MOCHY_MUSIC_COMPARISON.md.
     var addToPlaylistTrack by remember { mutableStateOf<LocalTrack?>(null) }
@@ -222,14 +235,41 @@ fun MusicScreen(navController: NavController) {
                 }
             } else {
                 LazyColumn {
-                    if (recentlyPlayed.isNotEmpty()) {
+                    item {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Buscar por título, artista ou álbum") },
+                            leadingIcon = { Icon(Icons.Filled.Search, null) },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(Icons.Filled.Close, "Limpar busca")
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                    if (recentlyPlayed.isNotEmpty() && searchQuery.isBlank()) {
                         item {
-                            Text(
-                                "Reproduzidas recentemente",
-                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Reproduzidas recentemente",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                TextButton(onClick = { scope.launch { historyRepo.clear() } }) {
+                                    Text("Limpar")
+                                }
+                            }
                         }
                         item {
                             androidx.compose.foundation.lazy.LazyRow(
@@ -264,13 +304,23 @@ fun MusicScreen(navController: NavController) {
                     }
                     item {
                         Text(
-                            "${tracks.size} faixa${if (tracks.size != 1) "s" else ""}",
+                            "${filteredTracks.size} faixa${if (filteredTracks.size != 1) "s" else ""}",
                             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    items(tracks, key = { it.id }) { track ->
+                    if (filteredTracks.isEmpty()) {
+                        item {
+                            Text(
+                                "Nenhuma faixa encontrada para \"$searchQuery\"",
+                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    items(filteredTracks, key = { it.id }) { track ->
                         val isCurrentTrack = pbState.title == track.title && pbState.isPlaying
                         ListItem(
                             headlineContent = {
