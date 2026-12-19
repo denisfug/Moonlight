@@ -59,5 +59,58 @@ fun MoonlightApp() {
             PlaylistDetailScreen(navController, id)
         }
         composable("player") { PlayerScreen(navController) }
+        // Detalhe de filme/série (Fase 1, item 5) — sourceId=0 sinaliza para
+        // MetaDetailViewModel/AddonSourceManager tentar todas as fontes
+        // habilitadas (usado quando se chega aqui por um item de
+        // Favoritos/Continuar assistindo, que não guarda a fonte original).
+        composable(
+            "detail/{sourceId}/{type}/{id}/{name}/{poster}",
+            arguments = listOf(
+                navArgument("sourceId") { type = NavType.LongType },
+                navArgument("type") { type = NavType.StringType },
+                navArgument("id") { type = NavType.StringType },
+                navArgument("name") { type = NavType.StringType },
+                navArgument("poster") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val args = backStackEntry.arguments!!
+            MetaDetailScreen(
+                navController = navController,
+                sourceId = args.getLong("sourceId"),
+                type = args.getString("type") ?: "movie",
+                itemId = decodeArg(args.getString("id")),
+                fallbackName = decodeArg(args.getString("name")),
+                fallbackPoster = decodeArg(args.getString("poster"))
+            )
+        }
+        // Player de vídeo real (Media3/ExoPlayer) — ver VideoPlayerScreen.kt
+        // para o que está e o que não está implementado ainda (áudio/legenda,
+        // velocidade, PiP ficam para a Fase 3).
+        composable(
+            "videoplayer/{type}/{itemId}/{season}/{episode}/{streamUrl}/{name}/{poster}",
+            arguments = listOf(
+                navArgument("type") { type = NavType.StringType },
+                navArgument("itemId") { type = NavType.StringType },
+                navArgument("season") { type = NavType.IntType },
+                navArgument("episode") { type = NavType.IntType },
+                navArgument("streamUrl") { type = NavType.StringType },
+                navArgument("name") { type = NavType.StringType },
+                navArgument("poster") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val args = backStackEntry.arguments!!
+            VideoPlayerScreen(
+                type = args.getString("type") ?: "movie",
+                itemId = decodeArg(args.getString("itemId")),
+                season = args.getInt("season"),
+                episode = args.getInt("episode"),
+                streamUrl = decodeArg(args.getString("streamUrl")),
+                name = decodeArg(args.getString("name")),
+                poster = decodeArg(args.getString("poster"))
+            )
+        }
     }
 }
+
+private fun decodeArg(raw: String?): String =
+    try { java.net.URLDecoder.decode(raw ?: "", "UTF-8") } catch (e: Exception) { raw ?: "" }

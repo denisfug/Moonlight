@@ -44,6 +44,9 @@ interface AddonSourceDao {
 
     @Delete
     suspend fun delete(source: AddonSourceEntity)
+
+    @Query("SELECT * FROM addon_source WHERE id = :id LIMIT 1")
+    suspend fun byId(id: Long): AddonSourceEntity?
 }
 
 class AddonSourceManager(
@@ -121,6 +124,35 @@ class AddonSourceManager(
             Result.failure(e)
         }
     }
+
+    /**
+     * Busca o meta completo por sourceId salvo (ex.: vindo de CatalogRow/navegação
+     * direta do catálogo). Se sourceId <= 0 (ex.: vindo de um item de
+     * Favoritos/Continuar assistindo salvo no Room, que não guarda de qual
+     * addon o item veio), tenta cada fonte habilitada até uma responder —
+     * evita precisar migrar o schema do LibraryItem só para isso.
+     */
+    suspend fun fetchMetaById(sourceId: Long, type: String, id: String): Result<Stremio.MetaDetail> {
+        if (sourceId > 0) {
+            val source = dao.byId(sourceId)
+            if (source != null) {
+                val r = fetchMeta(source, type, id)
+                if (r.isSuccess) return r
+            }
+        }
+        return fetchMetaAnySource(type, id)
+    }
+
+    private suspend fun fetchMetaAnySource(type: String, id: String): Result<Stremio.MetaDetail> =
+        withContext(Dispatchers.IO) {
+            for (source in dao.enabled()) {
+                val manifest = manifestOf(source) ?: continue
+                if (!manifest.supports("meta", type, id)) continue
+                val r = fetchMeta(source, type, id)
+                if (r.isSuccess) return@withContext r
+            }
+            Result.failure(IllegalStateException("Nenhuma fonte habilitada respondeu para este item"))
+        }
 
     suspend fun fetchMeta(
         source: AddonSourceEntity, type: String, id: String

@@ -416,6 +416,15 @@ fun CatalogScreen(navController: NavController, type: String) {
         factory = CatalogViewModel.Factory(application, type)
     )
     val state by vm.state.collectAsStateWithLifecycle()
+    // Favoritos/Continuar assistindo de verdade (Fase 1, item 5), filtrados
+    // por tipo a partir do mesmo LibraryRepository usado por MetaDetailScreen
+    // — antes, "Biblioteca" era uma aba separada e sempre vazia para
+    // filmes/séries (ver docs/PRODUCT_REBUILD.md).
+    val libVm: LibraryViewModel = viewModel(key = "library_shared")
+    val favorites by libVm.favorites.collectAsStateWithLifecycle(emptyList())
+    val continuing by libVm.continueWatching.collectAsStateWithLifecycle(emptyList())
+    val typedFavorites = favorites.filter { it.type == type }
+    val typedContinuing = continuing.filter { it.type == type }
 
     Scaffold(
         topBar = {
@@ -434,7 +443,8 @@ fun CatalogScreen(navController: NavController, type: String) {
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            state.rows.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            state.rows.isEmpty() && typedFavorites.isEmpty() && typedContinuing.isEmpty() ->
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Filled.AddCircleOutline, null,
                         Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -456,6 +466,25 @@ fun CatalogScreen(navController: NavController, type: String) {
                 }
             }
             else -> LazyColumn(contentPadding = padding) {
+                if (typedContinuing.isNotEmpty()) item {
+                    LibraryShelf(
+                        title = "Continuar assistindo", items = typedContinuing, type = type, navController = navController,
+                        showProgress = true
+                    )
+                }
+                if (typedFavorites.isNotEmpty()) item {
+                    LibraryShelf(
+                        title = "Favoritos", items = typedFavorites, type = type, navController = navController,
+                        showProgress = false
+                    )
+                }
+                if (state.rows.isEmpty()) item {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Nenhum catálogo de $title disponível ainda.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { navController.navigate("addons") }) { Text("Adicionar fonte") }
+                    }
+                }
                 items(state.rows, key = { it.sourceId.toString() + it.catalog.id }) { row ->
                     Column(Modifier.padding(vertical = 8.dp)) {
                         Text(
@@ -468,7 +497,16 @@ fun CatalogScreen(navController: NavController, type: String) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(row.items, key = { it.id }) { meta ->
-                                Column(Modifier.width(120.dp)) {
+                                Column(
+                                    Modifier
+                                        .width(120.dp)
+                                        .clickable {
+                                            val encodedId = java.net.URLEncoder.encode(meta.id, "UTF-8")
+                                            val encodedName = java.net.URLEncoder.encode(meta.name, "UTF-8")
+                                            val encodedPoster = java.net.URLEncoder.encode(meta.poster, "UTF-8")
+                                            navController.navigate("detail/${row.sourceId}/$type/$encodedId/$encodedName/$encodedPoster")
+                                        }
+                                ) {
                                     AsyncImage(
                                         model = meta.poster,
                                         contentDescription = meta.name,
@@ -488,6 +526,66 @@ fun CatalogScreen(navController: NavController, type: String) {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+// ──────────────────────────────────────────────────────────────
+// Shelf de Favoritos/Continuar assistindo real (Fase 1, item 5), usado
+// dentro de CatalogScreen (Filmes/Séries). sourceId=0 sinaliza para o
+// MetaDetailViewModel tentar todas as fontes habilitadas (ver
+// AddonSourceManager.fetchMetaById) já que LibraryItem não guarda de
+// qual addon o item veio.
+// ──────────────────────────────────────────────────────────────
+
+@Composable
+private fun LibraryShelf(
+    title: String,
+    items: List<com.moonlight.android.data.LibraryItem>,
+    type: String,
+    navController: NavController,
+    showProgress: Boolean
+) {
+    Column(Modifier.padding(vertical = 8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(items, key = { it.rowId }) { item ->
+                Column(
+                    Modifier
+                        .width(120.dp)
+                        .clickable {
+                            val encodedId = java.net.URLEncoder.encode(item.id, "UTF-8")
+                            val encodedName = java.net.URLEncoder.encode(item.name, "UTF-8")
+                            val encodedPoster = java.net.URLEncoder.encode(item.poster, "UTF-8")
+                            navController.navigate("detail/0/$type/$encodedId/$encodedName/$encodedPoster")
+                        }
+                ) {
+                    Box {
+                        AsyncImage(
+                            model = item.poster,
+                            contentDescription = item.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(2f / 3f)
+                                .clip(RoundedCornerShape(8.dp))
+                        )
+                        if (showProgress && item.durationMs > 0) {
+                            LinearProgressIndicator(
+                                progress = { item.progress.toFloat().coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                            )
+                        }
+                    }
+                    Text(item.name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
