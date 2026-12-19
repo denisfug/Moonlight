@@ -10,6 +10,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.moonlight.android.data.MoonlightDatabase
+import com.moonlight.android.data.MusicHistoryRepository
 import com.moonlight.android.service.MoonlightPlaybackService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +40,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
+
+    // Histórico de reprodução musical (não aplicável a rádio — sem faixa fixa).
+    private val historyRepo: MusicHistoryRepository by lazy {
+        MusicHistoryRepository(MoonlightDatabase.get(getApplication<Application>().applicationContext).musicHistoryDao())
+    }
 
     init {
         connectController()
@@ -109,6 +116,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             isRadio = isRadio,
             isLoading = true
         )
+        if (!isRadio) {
+            viewModelScope.launch {
+                historyRepo.record(title = title, artist = artist, uri = uri, albumArtUri = albumArtUri)
+            }
+        }
     }
 
     /** Toca uma lista de faixas (álbum / playlist). */

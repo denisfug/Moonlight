@@ -68,9 +68,10 @@ interface LibraryDao {
 @Database(
     entities = [
         LibraryItem::class, StreamSource::class, MoonlightAccountEntity::class,
-        com.moonlight.android.data.addon.AddonSourceEntity::class
+        com.moonlight.android.data.addon.AddonSourceEntity::class,
+        MusicHistoryEntry::class
     ],
-    version = 4,  // v4: MoonlightAccountEntity.accountId (unificação com Desktop/PS4, ver docs/DATA_MODEL_UNIFICATION.md)
+    version = 5,  // v5: MusicHistoryEntry (histórico de reprodução musical, ver docs/MOCHY_MUSIC_COMPARISON.md)
     exportSchema = false
 )
 @TypeConverters(SourceTypeConverter::class)
@@ -79,6 +80,7 @@ abstract class MoonlightDatabase : RoomDatabase() {
     abstract fun sourceDao(): StreamSourceDao
     abstract fun accountDao(): AccountDao
     abstract fun addonSourceDao(): com.moonlight.android.data.addon.AddonSourceDao
+    abstract fun musicHistoryDao(): MusicHistoryDao
 
     companion object {
         @Volatile private var INSTANCE: MoonlightDatabase? = null

@@ -25,7 +25,7 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
 | Providers/fontes | Sistema de módulos plugáveis (BYOS — "bring your own sources"), com pacotes assinados (`.mochypck`) | `StreamSource`/`SourceType` enum fixo (Subsonic/Archive/Audius/YouTube) + `AddonSourceManager` (Stremio, para catálogo de vídeo) | Moonlight já tem o conceito certo (fontes plugáveis), só não tem um "catálogo" de módulos de terceiros — fora de escopo por ora |
 | Playlists/biblioteca pessoal | Room DB completo, import de outros serviços, edição de tags, capas geradas | `LibraryItem` (favoritos/histórico/progresso) já existe e é compartilhado Android/Desktop/PS4 | Moonlight não tem "playlists" do usuário em si (só favoritos) — gap real, mas também third-order prioridade |
 | **Letras sincronizadas** | Múltiplos provedores (LRCLIB, LyricsPlus, Better Lyrics, SimpMusic Lyrics), tradução, auto-sync por fingerprint quando não há letra pronta | **inexistente** | **Gap real e de alto valor — implementado nesta etapa (ver abaixo)** |
-| Fila/histórico | Histórico de reprodução, "recently played", import de likes do YouTube | Só `LibraryItem.history` (campo `updatedAt`/progresso) — sem lista dedicada de "tocadas recentemente" | Gap menor, pode evoluir depois |
+| Fila/histórico | Histórico de reprodução, "recently played", import de likes do YouTube | **Implementado nesta etapa**: `MusicHistoryEntry` (Room) + seção "Reproduzidas recentemente" na tela de Música | Resolvido para o caso de uso principal (faixas locais); import de likes do YouTube fica fora de escopo |
 | Integrações externas | Spotify/Apple Music/Tidal import, Last.fm/ListenBrainz scrobble, Discord Rich Presence, Android Auto, Chromecast | Nenhuma | Scrobble (Last.fm/ListenBrainz) é a mais barata e segura de portar (APIs abertas, sem GPL); import de Spotify/Apple é legalmente mais delicado (reverse-engineering de API privada) — **não implementado, ver seção de licença** |
 | Interface/player | Totalmente customizável (shaders AGSL, blur, módulos de skin, letras flutuantes) | UI fixa (Compose Material3, paleta espacial igual ao PS4/PC desde a correção anterior) | Fora de escopo — Moonlight não pretende ser um motor de skins |
 | Configurações/personalização | Extremamente granular (customização de cada elemento visual) | Configurações básicas (fontes, conta, animações) | Fora de escopo por ora |
@@ -61,13 +61,17 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
 ## O que foi implementado nesta etapa
 
 1. **Letras sincronizadas (LRCLIB)** no Android — busca por artista+título,
-   exibição linha a linha sincronizada com a posição de reprodução. Ver
-   commit correspondente. Compilado e validado via CI (GitHub Actions) —
-   **não testado em aparelho físico ainda**.
+   exibição linha a linha sincronizada com a posição de reprodução.
+   Compilado e validado via CI (GitHub Actions) — **não testado em
+   aparelho físico ainda**.
+2. **Histórico de reprodução musical** no Android — `MusicHistoryEntry`
+   (Room, nova tabela, schema v4 → v5), gravado a cada reprodução local
+   (não-rádio) e exibido como "Reproduzidas recentemente" no topo da tela
+   de Música, deduplicado por faixa. Compilado e validado via CI
+   (GitHub Actions) — **não testado em aparelho físico ainda**.
 
 ## Próximos passos sugeridos (não implementados, aguardando prioridade)
 
 1. Scrobble Last.fm/ListenBrainz (API aberta, baixo risco).
 2. Equalizador nativo Android (API do sistema).
-3. Histórico de reprodução dedicado ("tocadas recentemente").
-4. Playlists de usuário (além de favoritos).
+3. Playlists de usuário (além de favoritos).

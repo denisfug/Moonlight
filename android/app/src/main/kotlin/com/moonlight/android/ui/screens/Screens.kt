@@ -149,6 +149,14 @@ fun MusicScreen(navController: NavController) {
     val pbState by pbVm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
 
+    // Histórico de reprodução musical — ver docs/MOCHY_MUSIC_COMPARISON.md.
+    val historyRepo = remember {
+        com.moonlight.android.data.MusicHistoryRepository(
+            com.moonlight.android.data.MoonlightDatabase.get(ctx).musicHistoryDao()
+        )
+    }
+    val recentlyPlayed by historyRepo.recent.collectAsStateWithLifecycle(initialValue = emptyList())
+
     val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
         Manifest.permission.READ_MEDIA_AUDIO
     else
@@ -198,6 +206,46 @@ fun MusicScreen(navController: NavController) {
                 }
             } else {
                 LazyColumn {
+                    if (recentlyPlayed.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Reproduzidas recentemente",
+                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        item {
+                            androidx.compose.foundation.lazy.LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp)
+                            ) {
+                                items(recentlyPlayed, key = { it.rowId }) { entry ->
+                                    AssistChip(
+                                        onClick = {
+                                            pbVm.play(
+                                                uri = entry.uri,
+                                                title = entry.title,
+                                                artist = entry.artist,
+                                                albumArtUri = entry.albumArtUri,
+                                                isRadio = false
+                                            )
+                                            navController.navigate("player")
+                                        },
+                                        label = {
+                                            Text(
+                                                entry.title,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+                    }
                     item {
                         Text(
                             "${tracks.size} faixa${if (tracks.size != 1) "s" else ""}",
