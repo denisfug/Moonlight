@@ -226,7 +226,46 @@ anterior — equalizador, playlists, scrobble) e a consistência Desktop
 correspondente (Desktop ainda não tem as shelves de Favoritos/Continuar
 dentro de Filmes/Séries — ver item 6).
 
-### Item 6 (consistência Android/Desktop) — não iniciado
+### Item 6 — Consistência Android/Desktop ✅ implementado e compilado (Filmes/Séries)
+
+`CatalogScreen::buildRows()` (Desktop/PS4, `screens_media.cpp`) passou a
+injetar as mesmas 2 shelves reais do Android — "Continuar assistindo" e
+"Favoritos" — antes de qualquer row de addon, usando
+`app.library.continueWatching()`/`favorites()` (já eram reais e
+funcionais no Desktop, só ficavam isoladas na tela "Início" retirada da
+navegação no item 4) filtradas por tipo. Reaproveita 100% do
+grid/seleção/navegação por gamepad já existente — mesmo padrão que a row
+"Destaques" do modo demonstração já usava. Compila limpo
+(`cmake --build`), CI do Windows verde, mesmas 2 falhas pré-existentes e
+não relacionadas no `moonlight_tests` (já documentadas acima).
+
+**Com isso, Android e Desktop chegam ao mesmo ponto para Filmes/Séries**:
+navegação reduzida às 3 áreas (item 4), clique → detalhe com
+sinopse/elenco/temporadas, favoritar real, "continuar assistindo" real nos
+dois sistemas. Diferença que permanece, documentada e não escondida: o
+Desktop já reproduz o vídeo de fato quando há stream (sistema de player já
+existente, mais maduro); o Android agora também reproduz (player novo via
+ExoPlayer, item 5) mas ainda sem seleção de áudio/legenda/velocidade/PiP —
+isso é Fase 3 nos dois sistemas.
+
+**Música**: já tinha uma experiência rica construída antes desta etapa de
+reestruturação (equalizador, playlists, scrobble Last.fm/ListenBrainz,
+busca/filtro, shuffle/repeat, histórico) — não foi deliberadamente
+retrabalhada agora porque já atendia "conteúdo, hierarquia visual e estados
+completos" do item 5; não há gap equivalente ao que existia em Filmes/Séries
+para fechar aqui.
+
+---
+
+## Fase 1 — status geral: itens 1–6 implementados e compilados (ambas as plataformas, onde aplicável)
+
+Pendências conhecidas e documentadas, nenhuma escondida: ícone Linux gerado
+mas não ligado em runtime nem empacotado (item 3); player de vídeo sem
+áudio/legenda/velocidade/PiP (fica para Fase 3, nos dois sistemas); 2 falhas
+pré-existentes no `moonlight_tests` não relacionadas a este trabalho.
+Builds de demonstração (Android APK via CI; Windows .exe via CI) prontos
+para avaliação visual antes de avançar para a Fase 2 (integrações de
+streaming), conforme pedido.
 
 ---
 
