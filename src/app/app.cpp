@@ -21,7 +21,6 @@ namespace {
 struct NavItem { Section s; Icon icon; const char *label; };
 const NavItem kNav[] = {
     {Section::Home, Icon::Home, "Inicio"},       {Section::Music, Icon::Music, "Musica"},
-    {Section::Radio, Icon::Live, "Radios"},
     {Section::Movies, Icon::Film, "Filmes"},     {Section::Series, Icon::Series, "Series"},   {Section::Videos, Icon::Play, "Videos"},
     {Section::Live, Icon::Live, "Canais"},       {Section::Library, Icon::Library, "Biblioteca"},
     {Section::Games, Icon::Play, "Jogos"},        {Section::Support, Icon::Library, "Apoie"},
@@ -65,16 +64,23 @@ App::~App()
 
 bool App::init(std::string *error)
 {
-    platform.sleepMs(600);   // deixa o sistema processar as notificacoes anteriores
+    // As pausas abaixo (isPs4 ? sleepMs(...) : vazio) existem so para espacar as
+    // notificacoes de diagnostico (DIAG) no PS4 fisico, uma de cada vez, de forma
+    // legivel durante debug em hardware real. Antes desta mudanca elas rodavam
+    // incondicionalmente em qualquer plataforma: no Desktop isso somava ~3.8s de
+    // espera artificial, sem nenhum carregamento real acontecendo ali. PS4 fica
+    // byte-a-byte igual; Desktop/Windows passam a iniciar sem essa demora.
+    const bool isPs4 = platform.name() == "ps4";
+    if (isPs4) platform.sleepMs(600);   // deixa o sistema processar as notificacoes anteriores
     platform.notify("01.50 A init");   // DIAG: app.init() começou
-    platform.sleepMs(400);
+    if (isPs4) platform.sleepMs(400);
     std::string r, b;
     platform.fs().readFile(platform.assetDir() + "/fonts/Outfit-Regular.ttf", r, 4 << 20);
     platform.notify("01.50 B fonte1");   // DIAG: fonte Regular lida
-    platform.sleepMs(400);
+    if (isPs4) platform.sleepMs(400);
     platform.fs().readFile(platform.assetDir() + "/fonts/Outfit-Bold.ttf", b, 4 << 20);
     platform.notify("01.50 C fonte2");   // DIAG: fonte Bold lida
-    platform.sleepMs(400);
+    if (isPs4) platform.sleepMs(400);
     regular_.reset(new Font(std::move(r)));
     bold_.reset(new Font(std::move(b)));
     if (!regular_->ok() || !bold_->ok()) {
@@ -83,10 +89,10 @@ bool App::init(std::string *error)
     }
     fonts = {regular_.get(), bold_.get()};
     platform.notify("01.50 D fontes ok");   // DIAG: fontes carregadas
-    platform.sleepMs(400);
+    if (isPs4) platform.sleepMs(400);
     platform.afterAssetsLoaded();
     platform.notify("01.50 E assets ok");   // DIAG: afterAssetsLoaded() ok
-    platform.sleepMs(400);
+    if (isPs4) platform.sleepMs(400);
     platform.fs().makeDirs(platform.dataDir());
     platform.fs().makeDirs(platform.dataDir() + "/music");
     {
@@ -104,13 +110,13 @@ bool App::init(std::string *error)
     sources.load();
     radioFavorites.load();
     platform.notify("01.50 F dados ok");   // DIAG: dados carregados
-    platform.sleepMs(400);
+    if (isPs4) platform.sleepMs(400);
     crumb("abrindo o app (musicas e canais)");
     server = subsonic::loadConfig(store);
     crumb("escaneando musicas");
     rescanMusic();
     platform.notify("01.50 G musica ok");   // DIAG: rescanMusic ok
-    platform.sleepMs(400);
+    if (isPs4) platform.sleepMs(400);
     crumb("carregando canais");
     loadChannels();
     audio.setVolume(settings.volume);
@@ -124,8 +130,6 @@ bool App::init(std::string *error)
     roots_[size_t(Section::Home)] = makeHome(*this);
     crumb("montando: musica");
     roots_[size_t(Section::Music)] = makeMusic(*this);
-    crumb("montando: radio");
-    roots_[size_t(Section::Radio)] = makeRadio(*this);
     crumb("montando: filmes");
     roots_[size_t(Section::Movies)] = makeCatalog(*this, "movie");
     crumb("montando: series");
@@ -145,7 +149,7 @@ bool App::init(std::string *error)
     crumb("montando: configuracoes");
     roots_[size_t(Section::Settings)] = makeSettings(*this);
     platform.notify("01.50 H telas ok");   // DIAG: telas montadas
-    platform.sleepMs(400);
+    if (isPs4) platform.sleepMs(400);
     crumb("entrando na tela inicial");
     roots_[0]->onEnter();
     // A intro em VIDEO (makeIntroVideo, MP4 via AvEngine/sceAvPlayer) permanece
@@ -186,7 +190,6 @@ void App::loadSettings()
     Json j = store.load("settings.json");
     settings.animations = j["animations"].asBool(true);
     settings.showDemo = j["showDemo"].asBool(true);
-    settings.showRadio = j["showRadio"].asBool(false);
     settings.remote = j["remote"].asBool(false);
     settings.archive = j["archive"].asBool(true);
     settings.audius = j["audius"].asBool(true);
@@ -216,7 +219,6 @@ void App::saveSettings()
     Json j = Json::object();
     j.set("animations", Json::boolean(settings.animations));
     j.set("showDemo", Json::boolean(settings.showDemo));
-    j.set("showRadio", Json::boolean(settings.showRadio));
     j.set("remote", Json::boolean(settings.remote));
     j.set("archive", Json::boolean(settings.archive));
     j.set("audius", Json::boolean(settings.audius));

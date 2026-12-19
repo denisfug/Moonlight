@@ -595,17 +595,16 @@ public:
             case 8: app.settings.archive = !app.settings.archive; app.saveSettings(); break;
             case 9: app.settings.audius = !app.settings.audius; app.saveSettings(); break;
             case 10: app.settings.openverse = !app.settings.openverse; app.saveSettings(); break;
-            case 11: app.settings.showRadio = !app.settings.showRadio; app.saveSettings(); break;
-            case 12: app.settings.ytmusic = !app.settings.ytmusic; app.saveSettings(); break;
-            case 13: googleAction(); break;
-            case 14: toggleRemote(); break;
-            case 15: updateAction(); break;
-            case 16: testInternet(); break;
-            case 17: app.push(makeVideoTest(app)); break;
-            case 18: app.push(makeProblems(app)); break;
-            case 19: app.push(makeTester(app)); break;
-            case 21: accountAction(); break;
-            case 20:
+            case 11: app.settings.ytmusic = !app.settings.ytmusic; app.saveSettings(); break;
+            case 12: googleAction(); break;
+            case 13: toggleRemote(); break;
+            case 14: updateAction(); break;
+            case 15: testInternet(); break;
+            case 16: app.push(makeVideoTest(app)); break;
+            case 17: app.push(makeProblems(app)); break;
+            case 18: app.push(makeTester(app)); break;
+            case 20: accountAction(); break;
+            case 19:
                 app.modal("Sobre o Moonlight HB",
                           std::string("Versao ") + ML_VERSION + " (" + app.platform.name() + "). Centro multimidia homebrew para PS4. "
                           "Conteudo apenas de fontes autorizadas; sem contorno de DRM. Fontes de texto: Outfit (OFL). "
@@ -673,7 +672,6 @@ public:
             {"Musica do Internet Archive", "A busca de musica tambem procura albuns livres (dominio publico / Creative Commons) em archive.org.", app.settings.archive ? 1 : 0},
             {"Musica do Audius", "A busca de musica tambem procura faixas de artistas independentes em audius.co, e mostra as mais tocadas da semana.", app.settings.audius ? 1 : 0},
             {"Musica do Openverse", "A busca de musica tambem procura audios Creative Commons do Openverse (Wikimedia Foundation), com MP3 de duracao completa.", app.settings.openverse ? 1 : 0},
-            {"Secao Radios", "Mostra a secao de radios online na barra lateral.", app.settings.showRadio ? 1 : 0},
             {"YouTube Music", "Busca de musica por metadados e capas via InnerTube (sem stream de audio). Sem API key — ative para incluir resultados do YTMusic.", app.settings.ytmusic ? 1 : 0},
             {"Conta Google (YouTube Music)", googleDesc_.c_str(), -1},
             {"Controle pelo celular", remoteDesc_.c_str(), app.remote->running() ? 1 : 0},
@@ -709,7 +707,7 @@ public:
     Hints hints() const override { return {{BtnCross, "Alterar"}, {BtnCircle, "Voltar"}}; }
 
 private:
-    static constexpr int kItems = 22;
+    static constexpr int kItems = 21;
     int sel_ = 0, first_ = 0;
     std::string serverDesc_, newUrl_, newUser_, remoteDesc_, updateDesc_, problemsDesc_, jamendoDesc_, googleDesc_, accountDesc_;
     std::string testHeader_, testResult_;

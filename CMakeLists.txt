@@ -78,7 +78,6 @@ add_library(ml_ui STATIC
     src/app/screens_home.cpp
     src/app/screens_media.cpp
     src/app/screens_music.cpp
-    src/app/screens_radio.cpp
     src/app/screens_video.cpp
     src/app/screens_misc.cpp
     src/app/screens_intro.cpp

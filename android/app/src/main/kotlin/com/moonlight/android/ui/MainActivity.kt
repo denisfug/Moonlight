@@ -40,7 +40,6 @@ fun MoonlightApp() {
     NavHost(navController = navController, startDestination = "home") {
         composable("home")     { HomeScreen(navController) }
         composable("music")    { MusicScreen(navController) }
-        composable("radio")    { RadioScreen(navController) }
         composable("movies")   { CatalogScreen(navController, "movie") }
         composable("series")   { CatalogScreen(navController, "series") }
         composable("library")  { LibraryScreen(navController) }

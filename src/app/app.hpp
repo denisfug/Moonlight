@@ -63,7 +63,6 @@ enum class Section { Home, Music, Radio, Movies, Series, Videos, Live, Library, 
 struct Settings {
     bool animations = true;
     bool showDemo = true;
-    bool showRadio = false;   // Radios section is opt-in (Configuracoes)
     bool remote = false;      // phone remote server (opt-in)
     bool archive = true;      // music search also asks the Internet Archive (free/public-domain audio)
     bool audius = true;       // music search and "em alta" also ask Audius (independent artists)
@@ -154,7 +153,11 @@ public:
     // navigation
     void goSection(Section s, bool focusContent);
     Section section() const { return section_; }
-    bool visible(Section s) const { return s != Section::Radio || settings.showRadio; }
+    // Secao Radio removida da navegacao (aba descontinuada). O motor de radio
+    // (radio::RadioBrowser/Favorites/App::playStation) continua existindo e e
+    // usado apenas pelo Light Tester do PS4 (screens_tester.cpp), fora de
+    // escopo nesta fase — por isso nao foi removido do App.
+    bool visible(Section s) const { return s != Section::Radio; }
     Section step(Section from, int dir) const;   // next/previous visible section
     void push(std::unique_ptr<Screen> s);
     void pop();
@@ -306,7 +309,6 @@ std::unique_ptr<Screen> makeHome(App &);
 std::unique_ptr<Screen> makeCatalog(App &, const std::string &type);
 std::unique_ptr<Screen> makeDetail(App &, const std::string &type, const std::string &id, const std::string &name);
 std::unique_ptr<Screen> makeMusic(App &);
-std::unique_ptr<Screen> makeRadio(App &);
 std::unique_ptr<Screen> makeVideos(App &);
 std::unique_ptr<Screen> makePlayer(App &, std::unique_ptr<VideoEngine> engine, const std::string &location, const PlayContext &ctx);
 std::unique_ptr<Screen> makeVideoTest(App &);   // step-by-step check of the system player

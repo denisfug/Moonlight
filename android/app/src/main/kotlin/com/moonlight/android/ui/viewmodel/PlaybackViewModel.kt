@@ -41,7 +41,7 @@ data class PlaybackState(
 
 /**
  * Singleton-like ViewModel que mantém o MediaController conectado ao MoonlightPlaybackService.
- * Compartilhado entre MusicScreen, RadioScreen e PlayerScreen via viewModel() com escopo da Activity.
+ * Compartilhado entre MusicScreen e PlayerScreen via viewModel() com escopo da Activity.
  */
 class PlaybackViewModel(application: Application) : AndroidViewModel(application) {
 
