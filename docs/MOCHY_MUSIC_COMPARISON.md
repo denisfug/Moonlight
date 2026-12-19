@@ -23,7 +23,7 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
 | Reprodução/fila | ExoPlayer (Media3) + crossfade/crossmix próprio, download offline, upgrade automático de qualidade | `MoonlightPlaybackService` — `MediaSessionService` básico (65 linhas), fila é só a lista nativa do ExoPlayer, sem crossfade, sem download, sem histórico persistido | **Real, mas Moonlight não é um app de biblioteca pessoal — fila simples já atende ao caso de uso (fontes de streaming, não "minha coleção baixada")** |
 | Busca/resolução de faixas | InnerTube (YouTube Music) + múltiplos módulos de fonte, resolução por link (Kurl) | YouTube Data API v3 (metadados oficiais), Subsonic, Internet Archive, Audius — sem resolução "cole um link do Spotify e toca" | Resolução por link é feature nova, não crítica |
 | Providers/fontes | Sistema de módulos plugáveis (BYOS — "bring your own sources"), com pacotes assinados (`.mochypck`) | `StreamSource`/`SourceType` enum fixo (Subsonic/Archive/Audius/YouTube) + `AddonSourceManager` (Stremio, para catálogo de vídeo) | Moonlight já tem o conceito certo (fontes plugáveis), só não tem um "catálogo" de módulos de terceiros — fora de escopo por ora |
-| Playlists/biblioteca pessoal | Room DB completo, import de outros serviços, edição de tags, capas geradas | `LibraryItem` (favoritos/histórico/progresso) já existe e é compartilhado Android/Desktop/PS4 | Moonlight não tem "playlists" do usuário em si (só favoritos) — gap real, mas também third-order prioridade |
+| Playlists/biblioteca pessoal | Room DB completo, import de outros serviços, edição de tags, capas geradas | **Implementado nesta etapa**: playlists de usuário (Room — `PlaylistEntity`/`PlaylistItemEntity`), criar/excluir/tocar tudo, "Adicionar à playlist" em cada faixa | Sem import de outros serviços nem edição de tags (fora de escopo) |
 | **Letras sincronizadas** | Múltiplos provedores (LRCLIB, LyricsPlus, Better Lyrics, SimpMusic Lyrics), tradução, auto-sync por fingerprint quando não há letra pronta | **inexistente** | **Gap real e de alto valor — implementado nesta etapa (ver abaixo)** |
 | Fila/histórico | Histórico de reprodução, "recently played", import de likes do YouTube | **Implementado nesta etapa**: `MusicHistoryEntry` (Room) + seção "Reproduzidas recentemente" na tela de Música | Resolvido para o caso de uso principal (faixas locais); import de likes do YouTube fica fora de escopo |
 | Integrações externas | Spotify/Apple Music/Tidal import, Last.fm/ListenBrainz scrobble, Discord Rich Presence, Android Auto, Chromecast | **Scrobble implementado nesta etapa**: Last.fm (`auth.getMobileSession` + `track.scrobble`, API oficial) e ListenBrainz (User Token pessoal, `submit-listens`), com critério oficial de elegibilidade (faixa >30s, reproduzida de fato por ≥50% ou 4min) | Import de Spotify/Apple é legalmente mais delicado (reverse-engineering de API privada) — **não implementado, ver seção de licença**. Discord Rich Presence/Android Auto/Chromecast fora de escopo por ora |
@@ -108,8 +108,15 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
      validação completa do fluxo de login/scrobble depende de credenciais
      reais de um usuário, que só podem ser verificadas em teste manual.
 
+5. **Playlists de usuário** no Android — `PlaylistEntity`/`PlaylistItemEntity`
+   (Room, schema v5 → v6), tela "Playlists" (criar/excluir, tocar tudo),
+   tela de detalhe de cada playlist, e ação "Adicionar à playlist" em cada
+   faixa na tela de Música (bottom sheet). Implementação 100% local, sem
+   nenhuma dependência externa ou de licença. Compilado e validado via CI
+   (GitHub Actions) — **não testado em aparelho físico ainda**.
+
 ## Próximos passos sugeridos (não implementados, aguardando prioridade)
 
-1. Playlists de usuário (além de favoritos).
-2. Resolução de faixa por link ("cole um link e toca").
-3. Download offline / crossfade entre faixas.
+1. Resolução de faixa por link ("cole um link e toca").
+2. Download offline / crossfade entre faixas.
+3. Reordenar faixas dentro de uma playlist (hoje só adiciona/remove).

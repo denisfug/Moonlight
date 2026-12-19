@@ -158,6 +158,18 @@ fun MusicScreen(navController: NavController) {
     }
     val recentlyPlayed by historyRepo.recent.collectAsStateWithLifecycle(initialValue = emptyList())
 
+    // Playlists de usuário — ver data/Playlist.kt e docs/MOCHY_MUSIC_COMPARISON.md.
+    var addToPlaylistTrack by remember { mutableStateOf<LocalTrack?>(null) }
+    addToPlaylistTrack?.let { track ->
+        AddToPlaylistSheet(
+            title = track.title,
+            artist = track.artist,
+            uri = track.uri.toString(),
+            albumArtUri = track.albumArtUri?.toString(),
+            onDismiss = { addToPlaylistTrack = null }
+        )
+    }
+
     val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
         Manifest.permission.READ_MEDIA_AUDIO
     else
@@ -178,6 +190,9 @@ fun MusicScreen(navController: NavController) {
             TopAppBar(
                 title = { Text("Música") },
                 actions = {
+                    IconButton(onClick = { navController.navigate("playlists") }) {
+                        Icon(Icons.Filled.QueueMusic, "Playlists")
+                    }
                     IconButton(onClick = { vm.scan() }) {
                         Icon(Icons.Filled.Refresh, "Recarregar")
                     }
@@ -273,16 +288,22 @@ fun MusicScreen(navController: NavController) {
                                     style = MaterialTheme.typography.bodySmall)
                             },
                             trailingContent = {
-                                if (isCurrentTrack) {
-                                    Icon(Icons.Filled.VolumeUp, null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp))
-                                } else {
-                                    val min = track.durationMs / 60000
-                                    val sec = (track.durationMs % 60000) / 1000
-                                    Text("%d:%02d".format(min, sec),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (isCurrentTrack) {
+                                        Icon(Icons.Filled.VolumeUp, null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp))
+                                    } else {
+                                        val min = track.durationMs / 60000
+                                        val sec = (track.durationMs % 60000) / 1000
+                                        Text("%d:%02d".format(min, sec),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    IconButton(onClick = { addToPlaylistTrack = track }) {
+                                        Icon(Icons.Filled.PlaylistAdd, "Adicionar à playlist",
+                                            modifier = Modifier.size(20.dp))
+                                    }
                                 }
                             },
                             leadingContent = {
