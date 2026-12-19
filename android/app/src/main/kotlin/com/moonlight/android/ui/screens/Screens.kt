@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -677,6 +678,7 @@ fun SettingsScreen(navController: NavController) {
 fun PlayerScreen(navController: NavController) {
     val pbVm: PlaybackViewModel = viewModel()
     val state by pbVm.state.collectAsStateWithLifecycle()
+    var showEqualizer by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -691,6 +693,16 @@ fun PlayerScreen(navController: NavController) {
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Filled.ArrowBack, "Voltar")
+                    }
+                },
+                actions = {
+                    if (!state.isRadio) {
+                        IconButton(onClick = {
+                            pbVm.refreshEqualizer()
+                            showEqualizer = !showEqualizer
+                        }) {
+                            Icon(Icons.Filled.Tune, contentDescription = "Equalizador")
+                        }
                     }
                 }
             )
@@ -903,6 +915,12 @@ fun PlayerScreen(navController: NavController) {
 
             Spacer(Modifier.height(24.dp))
 
+            // Equalizador nativo Android — ver data/EqualizerController.kt.
+            if (showEqualizer && !state.isRadio) {
+                EqualizerSection(pbVm)
+                Spacer(Modifier.height(16.dp))
+            }
+
             // Letras sincronizadas (LRCLIB) — não exibido em rádio (sem metadados de faixa fixos).
             if (!state.isRadio && state.title.isNotBlank()) {
                 LyricsSection(
@@ -912,6 +930,73 @@ fun PlayerScreen(navController: NavController) {
                     positionMs = state.positionMs
                 )
                 Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Equalizador nativo (android.media.audiofx.Equalizer) — ver
+ * data/EqualizerController.kt e docs/MOCHY_MUSIC_COMPARISON.md.
+ * Sem persistência entre reinícios do app ainda.
+ */
+@Composable
+private fun EqualizerSection(pbVm: PlaybackViewModel) {
+    val bands by pbVm.eqBands.collectAsStateWithLifecycle()
+    val enabled by pbVm.eqEnabled.collectAsStateWithLifecycle()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Equalizador", style = MaterialTheme.typography.titleSmall)
+            Switch(
+                checked = enabled,
+                onCheckedChange = { pbVm.setEqualizerEnabled(it) }
+            )
+        }
+        if (bands.isEmpty()) {
+            Text(
+                "Equalizador indisponível para esta faixa.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            val (minMb, maxMb) = pbVm.eqLevelRangeMb
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                bands.forEach { band ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            "${if (band.centerFreqHz >= 1000) "${band.centerFreqHz / 1000}k" else "${band.centerFreqHz}"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        // Slider vertical via rotação (Compose não tem slider vertical nativo).
+                        Box(modifier = Modifier.height(120.dp).width(48.dp), contentAlignment = Alignment.Center) {
+                            Slider(
+                                value = band.levelMb.toFloat(),
+                                onValueChange = { pbVm.setEqualizerBand(band.index, it.toInt()) },
+                                valueRange = minMb.toFloat()..maxMb.toFloat(),
+                                enabled = enabled,
+                                modifier = Modifier
+                                    .width(120.dp)
+                                    .rotate(-90f)
+                            )
+                        }
+                    }
+                }
             }
         }
     }

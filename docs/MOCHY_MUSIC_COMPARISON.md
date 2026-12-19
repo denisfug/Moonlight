@@ -26,7 +26,8 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
 | Playlists/biblioteca pessoal | Room DB completo, import de outros serviços, edição de tags, capas geradas | `LibraryItem` (favoritos/histórico/progresso) já existe e é compartilhado Android/Desktop/PS4 | Moonlight não tem "playlists" do usuário em si (só favoritos) — gap real, mas também third-order prioridade |
 | **Letras sincronizadas** | Múltiplos provedores (LRCLIB, LyricsPlus, Better Lyrics, SimpMusic Lyrics), tradução, auto-sync por fingerprint quando não há letra pronta | **inexistente** | **Gap real e de alto valor — implementado nesta etapa (ver abaixo)** |
 | Fila/histórico | Histórico de reprodução, "recently played", import de likes do YouTube | **Implementado nesta etapa**: `MusicHistoryEntry` (Room) + seção "Reproduzidas recentemente" na tela de Música | Resolvido para o caso de uso principal (faixas locais); import de likes do YouTube fica fora de escopo |
-| Integrações externas | Spotify/Apple Music/Tidal import, Last.fm/ListenBrainz scrobble, Discord Rich Presence, Android Auto, Chromecast | Nenhuma | Scrobble (Last.fm/ListenBrainz) é a mais barata e segura de portar (APIs abertas, sem GPL); import de Spotify/Apple é legalmente mais delicado (reverse-engineering de API privada) — **não implementado, ver seção de licença** |
+| Integrações externas | Spotify/Apple Music/Tidal import, Last.fm/ListenBrainz scrobble, Discord Rich Presence, Android Auto, Chromecast | Nenhuma. Scrobble (Last.fm/ListenBrainz) é a mais barata e segura de portar (APIs abertas, sem GPL) — ainda não implementado | Import de Spotify/Apple é legalmente mais delicado (reverse-engineering de API privada) — **não implementado, ver seção de licença** |
+| Equalizador | DSP próprio + banco de dados AutoEq | **Implementado nesta etapa**: `EqualizerController` sobre `android.media.audiofx.Equalizer` (nativo Android), sliders por banda no player | Sem banco AutoEq (fora de escopo) e sem persistência entre reinícios ainda |
 | Interface/player | Totalmente customizável (shaders AGSL, blur, módulos de skin, letras flutuantes) | UI fixa (Compose Material3, paleta espacial igual ao PS4/PC desde a correção anterior) | Fora de escopo — Moonlight não pretende ser um motor de skins |
 | Configurações/personalização | Extremamente granular (customização de cada elemento visual) | Configurações básicas (fontes, conta, animações) | Fora de escopo por ora |
 
@@ -55,8 +56,8 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
   Apple, requer app ID registrado) — fora de escopo sem essa conta/decisão.
   **Não implementado.**
 - **Equalizador**: Android já expõe `android.media.audiofx.Equalizer` nativo
-  (API do sistema, não GPL). Implementável do zero. **Não implementado
-  ainda** nesta etapa, fica como próximo passo.
+  (API do sistema, não GPL). **Implementado nesta etapa** (sem o banco de
+  dados AutoEq do Mochy, que fica fora de escopo por ora).
 
 ## O que foi implementado nesta etapa
 
@@ -69,9 +70,17 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
    (não-rádio) e exibido como "Reproduzidas recentemente" no topo da tela
    de Música, deduplicado por faixa. Compilado e validado via CI
    (GitHub Actions) — **não testado em aparelho físico ainda**.
+3. **Equalizador nativo** no Android — `EqualizerController` sobre
+   `android.media.audiofx.Equalizer`, anexado ao `audioSessionId` do
+   ExoPlayer; sliders por banda de frequência na tela do player (ícone
+   na barra superior). Sem persistência entre reinícios do app ainda
+   (próximo passo menor). Compilado e validado via CI (GitHub Actions) —
+   **não testado em aparelho físico ainda**; o layout do slider vertical
+   (rotacionado) é especialmente recomendável de revisar visualmente em
+   aparelho antes de considerar essa parte concluída.
 
 ## Próximos passos sugeridos (não implementados, aguardando prioridade)
 
 1. Scrobble Last.fm/ListenBrainz (API aberta, baixo risco).
-2. Equalizador nativo Android (API do sistema).
+2. Persistência das configurações do equalizador entre reinícios.
 3. Playlists de usuário (além de favoritos).

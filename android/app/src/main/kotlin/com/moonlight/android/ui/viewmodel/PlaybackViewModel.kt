@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.moonlight.android.data.EqualizerController
 import com.moonlight.android.data.MoonlightDatabase
 import com.moonlight.android.data.MusicHistoryRepository
 import com.moonlight.android.service.MoonlightPlaybackService
@@ -147,7 +148,59 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     fun skipPrev()     { controller?.seekToPreviousMediaItem() }
     fun stop()         { controller?.stop() }
 
+    // ── Equalizador nativo (android.media.audiofx.Equalizer) ──────────
+    // Ver data/EqualizerController.kt e docs/MOCHY_MUSIC_COMPARISON.md.
+    // Sem persistência entre reinícios do app ainda (próximo passo).
+
+    private var equalizer: EqualizerController? = null
+
+    private val _eqBands = MutableStateFlow<List<EqualizerController.Band>>(emptyList())
+    val eqBands: StateFlow<List<EqualizerController.Band>> = _eqBands
+
+    private val _eqEnabled = MutableStateFlow(false)
+    val eqEnabled: StateFlow<Boolean> = _eqEnabled
+
+    var eqLevelRangeMb: Pair<Int, Int> = 0 to 0
+        private set
+
+    /** Garante um EqualizerController válido para o audioSessionId atual (recria se mudou). */
+    private fun ensureEqualizer(): EqualizerController? {
+        val c = controller ?: return null
+        val sessionId = c.audioSessionId
+        if (sessionId == 0 || sessionId == androidx.media3.common.C.AUDIO_SESSION_ID_UNSET) return null
+        if (equalizer == null || equalizer?.sessionId != sessionId) {
+            equalizer?.release()
+            equalizer = runCatching { EqualizerController(sessionId) }.getOrNull()
+        }
+        return equalizer
+    }
+
+    /** Chamar ao abrir a UI do equalizador — popula o estado atual (ou vazio se indisponível). */
+    fun refreshEqualizer() {
+        val eq = ensureEqualizer()
+        if (eq == null) {
+            _eqBands.value = emptyList()
+            return
+        }
+        eqLevelRangeMb = eq.levelRangeMb
+        _eqBands.value = eq.bands()
+        _eqEnabled.value = eq.enabled
+    }
+
+    fun setEqualizerBand(index: Int, levelMb: Int) {
+        val eq = ensureEqualizer() ?: return
+        eq.setBandLevel(index, levelMb)
+        _eqBands.value = eq.bands()
+    }
+
+    fun setEqualizerEnabled(enabled: Boolean) {
+        val eq = ensureEqualizer() ?: return
+        eq.enabled = enabled
+        _eqEnabled.value = enabled
+    }
+
     override fun onCleared() {
+        equalizer?.release()
         controller?.removeListener(playerListener)
         MediaController.releaseFuture(controllerFuture ?: return)
     }
