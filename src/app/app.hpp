@@ -157,7 +157,24 @@ public:
     // (radio::RadioBrowser/Favorites/App::playStation) continua existindo e e
     // usado apenas pelo Light Tester do PS4 (screens_tester.cpp), fora de
     // escopo nesta fase — por isso nao foi removido do App.
-    bool visible(Section s) const { return s != Section::Radio; }
+    // Navegacao principal (sidebar + ciclo via teclado/gamepad) restrita as
+    // 3 areas centrais do produto + Configuracoes (Fase 1, item 4). Radio ja
+    // nao e mais navegavel (motor preservado so para o Light Tester do PS4 —
+    // ver docs/PRODUCT_REBUILD.md). As demais secoes continuam existindo e
+    // compilando (roots_ intacto); so nao aparecem mais no sidebar nem no
+    // ciclo de setas — ficam acessiveis por dentro de Configuracoes.
+    bool visible(Section s) const
+    {
+        switch (s) {
+            case Section::Music:
+            case Section::Movies:
+            case Section::Series:
+            case Section::Settings:
+                return true;
+            default:
+                return false;
+        }
+    }
     Section step(Section from, int dir) const;   // next/previous visible section
     void push(std::unique_ptr<Screen> s);
     void pop();
@@ -239,7 +256,10 @@ public:
     float animT() const { return animT_; }   // seconds since start (for subtle motion)
 
 private:
-    Section section_ = Section::Home;
+    // "Home" saiu da barra de navegacao principal (Fase 1, item 4 — nav
+    // reduzida a Musica/Filmes/Series/Configuracoes); o app agora abre
+    // direto na primeira aba real, igual ao Android (startDestination).
+    Section section_ = Section::Music;
     bool sidebarFocus_ = false;
     int sidebarSel_ = 0;
     std::vector<std::unique_ptr<Screen>> roots_;   // one per section

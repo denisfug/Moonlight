@@ -19,12 +19,18 @@ using namespace ui;
 
 namespace {
 struct NavItem { Section s; Icon icon; const char *label; };
+// Navegacao principal reduzida as 3 areas centrais do produto + Configuracoes
+// (reestruturacao Fase 1, item 4). Home/Videos/Live/Library/Games/Support/
+// Sources saem da barra lateral: suas telas (roots_) continuam existindo e
+// compilando normalmente, so deixam de ter icone proprio aqui — ficam
+// acessiveis por dentro de Configuracoes (ver screens_misc.cpp, itens
+// "Inicio (painel antigo)"/"Videos"/"Canais ao vivo"/"Biblioteca"/"Jogos"/
+// "Apoie o Moonlight"/"Fontes"), igual ao Light Tester/Testar video ja fazem.
 const NavItem kNav[] = {
-    {Section::Home, Icon::Home, "Inicio"},       {Section::Music, Icon::Music, "Musica"},
-    {Section::Movies, Icon::Film, "Filmes"},     {Section::Series, Icon::Series, "Series"},   {Section::Videos, Icon::Play, "Videos"},
-    {Section::Live, Icon::Live, "Canais"},       {Section::Library, Icon::Library, "Biblioteca"},
-    {Section::Games, Icon::Play, "Jogos"},        {Section::Support, Icon::Library, "Apoie"},
-    {Section::Sources, Icon::Sources, "Fontes"}, {Section::Settings, Icon::Settings, "Configuracoes"},
+    {Section::Music, Icon::Music, "Musica"},
+    {Section::Movies, Icon::Film, "Filmes"},
+    {Section::Series, Icon::Series, "Series"},
+    {Section::Settings, Icon::Settings, "Configuracoes"},
 };
 }  // namespace
 

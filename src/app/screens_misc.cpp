@@ -603,8 +603,20 @@ public:
             case 16: app.push(makeVideoTest(app)); break;
             case 17: app.push(makeProblems(app)); break;
             case 18: app.push(makeTester(app)); break;
-            case 20: accountAction(); break;
-            case 19:
+            // Acesso complementar as secoes que saíram da navegacao principal
+            // (reestruturacao Fase 1, item 4: barra lateral reduzida a
+            // Musica/Filmes/Series/Configuracoes). As telas continuam
+            // existindo integralmente, so passaram a ser alcancadas por aqui
+            // em vez de um icone proprio na barra.
+            case 19: app.push(makeHome(app)); break;
+            case 20: app.push(makeVideos(app)); break;
+            case 21: app.push(makeLive(app)); break;
+            case 22: app.push(makeLibrary(app)); break;
+            case 23: app.push(makeGames(app)); break;
+            case 24: app.push(makeSupport(app)); break;
+            case 25: app.push(makeSources(app)); break;
+            case 27: accountAction(); break;
+            case 26:
                 app.modal("Sobre o Moonlight HB",
                           std::string("Versao ") + ML_VERSION + " (" + app.platform.name() + "). Centro multimidia homebrew para PS4. "
                           "Conteudo apenas de fontes autorizadas; sem contorno de DRM. Fontes de texto: Outfit (OFL). "
@@ -680,6 +692,13 @@ public:
             {"Testar video", "Baixa um video de teste e toca do HD e pela internet, mostrando o codigo de cada passo.", -1},
             {"Problemas ao reproduzir", problemsDesc_.c_str(), -1},
             {"Light Tester", "Testa teclado, audio, HTTP, TLS, radio e busca de musica de forma interativa.", -1},
+            {"Inicio (painel antigo)", "Destaques e continuar assistindo/ouvindo em um só painel, como antes da reestruturacao.", -1},
+            {"Videos", "Seus proprios arquivos de video (MP4) e o player de tela cheia.", -1},
+            {"Canais ao vivo", "Canais/streams ao vivo configurados.", -1},
+            {"Biblioteca (favoritos/historico)", "Favoritos, continuar assistindo e historico completo, todos os tipos juntos.", -1},
+            {"Jogos", "Catalogo de jogos: biblioteca, online e Moonlight Lab.", -1},
+            {"Apoie o Moonlight", "Informacoes sobre como apoiar o desenvolvimento do projeto.", -1},
+            {"Fontes", "Gerencia addons/fontes de catalogo (Stremio-style) usados por Filmes e Series.", -1},
             {"Sobre", "Versao, plataforma e licencas.", -1},
             {"Minha Conta", accountDesc_.c_str(), -1},
         };
@@ -707,7 +726,7 @@ public:
     Hints hints() const override { return {{BtnCross, "Alterar"}, {BtnCircle, "Voltar"}}; }
 
 private:
-    static constexpr int kItems = 21;
+    static constexpr int kItems = 28;
     int sel_ = 0, first_ = 0;
     std::string serverDesc_, newUrl_, newUser_, remoteDesc_, updateDesc_, problemsDesc_, jamendoDesc_, googleDesc_, accountDesc_;
     std::string testHeader_, testResult_;

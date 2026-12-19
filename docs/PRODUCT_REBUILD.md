@@ -138,7 +138,59 @@ Compilado e validado via CI (GitHub Actions, Android) e localmente
 (cross-compile completo com o toolchain MinGW real, replicando o CI do
 Windows) — não testado em aparelho físico.
 
-### Itens 4–6 (navegação Música/Filmes/Séries, telas principais, consistência Android/Desktop) — não iniciados
+### Item 4 — Navegação principal: Música, Filmes, Séries ✅ implementado e compilado (forma da navegação)
+
+**Android**: barra inferior reduzida a `Música / Filmes / Séries` (3 itens; era
+`Início / Música / Filmes / Séries / Biblioteca`, 5). O app agora abre direto
+em "Música" (`NavHost startDestination = "music"`, era `"home"`). As rotas e
+telas `HomeScreen`/`LibraryScreen` continuam existindo no código (não foram
+apagadas), só saíram da barra.
+
+**Desktop/PS4 (compartilhado, não-PS4-exclusivo)**: `kNav[]` (ícones do
+sidebar) reduzido a `Música / Filmes / Séries / Configurações` (4; era 11:
+Início, Música, Filmes, Séries, Vídeos, Canais, Biblioteca, Jogos, Apoie,
+Fontes, Configurações). `App::visible()` passou a restringir também o ciclo
+de setas/gamepad (`App::step()`) às mesmas 4 seções — antes só escondia
+Rádio. A seção inicial (`section_`) mudou de `Section::Home` para
+`Section::Music`, espelhando o Android. As 7 seções retiradas do sidebar
+(`makeHome`, `makeVideos`, `makeLive`, `makeLibrary`, `makeGames`,
+`makeSupport`, `makeSources`) **continuam existindo e compilando
+normalmente** — nenhuma tela foi apagada — e passaram a ser alcançáveis por
+dentro de **Configurações**, como 7 itens novos na lista (mesmo padrão já
+usado por "Light Tester"/"Testar vídeo"/"Problemas ao reproduzir": `app.push(...)`).
+Isso evita o único risco real dessa mudança (ciclo de setas cair num slot de
+sidebar que não existe mais e crashar em `App::current()`), porque
+`visible()` e `kNav[]` ficaram consistentes entre si.
+
+**Achado importante, registrado para orientar o Item 5**: no Android, o
+`CatalogScreen` (tela real de Filmes/Séries) **não tem clique nos itens, nem
+favorito, nem progresso** — e `LibraryItem` nunca é inserido em lugar nenhum
+no banco. Ou seja, a tela "Biblioteca" do Android hoje mostra listas
+permanentemente vazias; não existe conteúdo real para "fundir" em
+Filmes/Séries ainda, só rótulos. Já no Desktop, o sistema é real e
+funcional: `Library::toggleFavorite`/`continueWatching` são alimentados de
+verdade por `screens_media.cpp` (tela de detalhe usada por filmes/séries).
+Essa assimetria é esperada (Desktop é mais maduro nessa parte) e significa
+que a fusão de conteúdo (favoritos/continuar assistindo/histórico dentro de
+cada uma das 3 áreas, em vez de uma aba "Início"/"Biblioteca" separada) é
+trabalho de conteúdo real — isso é o Item 5 ("telas principais... com
+conteúdo, hierarquia visual e estados completos"), não uma renomeação de
+rótulos. Este item 4 resolveu a **forma** da navegação (só 3 áreas +
+Configurações, nos dois sistemas); o Item 5 resolve o que cada área mostra.
+
+Validado localmente: `make`/`cmake --build` (Desktop, `ml_ui`/`moonlight_host`)
+compila limpo; `./build/moonlight_tests` — mesmas 2 falhas pré-existentes e
+não relacionadas já confirmadas via `git stash` A/B contra o commit original
+(sem minhas mudanças, a falha é idêntica): `account_ensure_initialized_is_idempotent`
+(já conhecida) e, nova observação, um **segfault pré-existente** logo no
+início do teste `theme_light_dark_and_persisted`, aparentemente ligado à
+mesma causa de `font_render_and_wrap` falhar (carregamento de fonte via
+`assetsDir()`/fixtures neste ambiente de build) — não investigado a fundo
+agora, fora do escopo desta etapa, mas registrado aqui para não ser
+confundido com uma regressão desta mudança. CI do Android (GitHub Actions)
+verde. Nada testado em aparelho físico ou PS4.
+
+### Itens 5–6 (telas principais de Música/Filmes/Séries com conteúdo real; consistência Android/Desktop) — não iniciados
 
 ---
 
