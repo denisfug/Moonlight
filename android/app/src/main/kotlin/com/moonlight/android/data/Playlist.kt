@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -78,6 +79,9 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist_item WHERE id = :itemId")
     suspend fun removeItem(itemId: Long)
 
+    @Update
+    suspend fun updateItem(item: PlaylistItemEntity)
+
     @Query("SELECT EXISTS(SELECT 1 FROM playlist_item WHERE playlistId = :playlistId AND uri = :uri)")
     suspend fun containsUri(playlistId: Long, uri: String): Boolean
 
@@ -111,6 +115,12 @@ class PlaylistRepository(private val dao: PlaylistDao) {
     }
 
     suspend fun removeItem(itemId: Long) = dao.removeItem(itemId)
+
+    /** Troca a posição de duas faixas (usado por "mover para cima/baixo" na UI). */
+    suspend fun swapPositions(a: PlaylistItemEntity, b: PlaylistItemEntity) {
+        dao.updateItem(a.copy(position = b.position))
+        dao.updateItem(b.copy(position = a.position))
+    }
 
     suspend fun nameOf(playlistId: Long): String? = dao.nameOf(playlistId)
 }

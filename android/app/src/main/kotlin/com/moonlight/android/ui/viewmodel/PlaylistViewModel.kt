@@ -46,6 +46,15 @@ class PlaylistViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { repo.removeItem(itemId) }
     }
 
+    /** Move a faixa no índice [index] uma posição para cima (-1) ou para baixo (+1). */
+    fun moveItem(items: List<PlaylistItemEntity>, index: Int, delta: Int) {
+        val target = index + delta
+        if (index !in items.indices || target !in items.indices) return
+        val a = items[index]
+        val b = items[target]
+        viewModelScope.launch { repo.swapPositions(a, b) }
+    }
+
     fun consumeMessage() {
         _lastMessage.value = null
     }

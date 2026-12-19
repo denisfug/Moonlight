@@ -115,8 +115,15 @@ sincronizadas com múltiplos provedores e auto-sync por fingerprint de áudio.
    nenhuma dependência externa ou de licença. Compilado e validado via CI
    (GitHub Actions) — **não testado em aparelho físico ainda**.
 
+6. **Reordenar faixas dentro de uma playlist** — botões subir/descer em
+   cada item de `PlaylistDetailScreen`, trocando o campo `position` com o
+   vizinho (`PlaylistRepository.swapPositions`). Escolhido no lugar de
+   arrastar-e-soltar por ser uma interação simples de verificar pela
+   leitura do código, sem depender de teste de gesto em aparelho físico
+   para ter confiança razoável de que funciona. Compilado e validado via
+   CI (GitHub Actions) — **não testado em aparelho físico ainda**.
+
 ## Próximos passos sugeridos (não implementados, aguardando prioridade)
 
 1. Resolução de faixa por link ("cole um link e toca").
 2. Download offline / crossfade entre faixas.
-3. Reordenar faixas dentro de uma playlist (hoje só adiciona/remove).

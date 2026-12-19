@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -171,14 +172,30 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
             }
         } else {
             LazyColumn(contentPadding = padding) {
-                items(items, key = { it.id }) { entry ->
+                itemsIndexed(items, key = { _, item -> item.id }) { index, entry ->
                     ListItem(
                         headlineContent = { Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = { Text(entry.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingContent = { Icon(Icons.Filled.MusicNote, null) },
                         trailingContent = {
-                            IconButton(onClick = { vm.removeItem(entry.id) }) {
-                                Icon(Icons.Filled.Close, "Remover")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { vm.moveItem(items, index, -1) },
+                                    enabled = index > 0,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Filled.KeyboardArrowUp, "Mover para cima")
+                                }
+                                IconButton(
+                                    onClick = { vm.moveItem(items, index, 1) },
+                                    enabled = index < items.size - 1,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Filled.KeyboardArrowDown, "Mover para baixo")
+                                }
+                                IconButton(onClick = { vm.removeItem(entry.id) }) {
+                                    Icon(Icons.Filled.Close, "Remover")
+                                }
                             }
                         },
                         modifier = Modifier.clickable {
