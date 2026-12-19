@@ -1,5 +1,6 @@
 package com.moonlight.android.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -138,8 +139,8 @@ fun MetaDetailScreen(
                             }
                         }
                     }
-                    if (meta.description.isNotBlank()) item {
-                        Text(meta.description, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                    if (meta.preview.description.isNotBlank()) item {
+                        Text(meta.preview.description, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
                     }
                     if (meta.cast.isNotEmpty()) item {
                         Text("Elenco: " + meta.cast.joinToString(", "), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
@@ -193,4 +194,4 @@ private fun EpisodeRow(ep: Stremio.Video, onPlay: () -> Unit) {
 }
 
 private fun Modifier.clickableRow(onClick: () -> Unit): Modifier =
-    this.then(androidx.compose.foundation.clickable(onClick = onClick))
+    this.clickable(onClick = onClick)
