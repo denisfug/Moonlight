@@ -91,6 +91,11 @@ public:
     explicit App(Platform &p);
     ~App();
     bool init(std::string *error);   // fonts + data; false = fatal
+    // Empurra a vinheta animada por codigo (makeIntro) se settings.introAnim
+    // estiver ligado. So os pontos de entrada reais (main.cpp/main_win.cpp)
+    // chamam isto, nunca init() em si — a suite de testes headless chama
+    // init() direto e nao espera essa tela na pilha.
+    void showIntroIfEnabled();
     // One iteration: input -> update -> draw (only when something changed) -> present.
     // Returns false when the app should exit (never on PS4).
     bool frame();

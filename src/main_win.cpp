@@ -1,5 +1,6 @@
 // Ponto de entrada — Moonlight Desktop (Windows/Linux com SDL2).
-// Abre diretamente na tela inicial, sem intro.
+// Mostra a vinheta animada por codigo (sem video) antes da tela inicial,
+// se Settings.introAnim estiver ligado — ver App::showIntroIfEnabled().
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -70,6 +71,7 @@ int main(int argc, char **argv)
         std::fprintf(stderr, "ERRO: app.init: %s\n", err.c_str());
         return 1;
     }
+    app.showIntroIfEnabled();
 
     // Loop principal — idêntico ao PS4 mas com poll de eventos SDL.
     for (unsigned n = 0;; n++) {

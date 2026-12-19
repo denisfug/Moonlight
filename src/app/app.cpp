@@ -148,9 +148,14 @@ bool App::init(std::string *error)
     platform.sleepMs(400);
     crumb("entrando na tela inicial");
     roots_[0]->onEnter();
-    // Intro desabilitada: 01.41 testou MP4 via AvEngine mas tela ficou preta.
-    // IntroVideoScreen e makeIntroVideo() preservados em screens_intro.cpp para uso futuro.
-    // (void)makeIntroVideo;  // suprime warning de função não usada se necessário
+    // A intro em VIDEO (makeIntroVideo, MP4 via AvEngine/sceAvPlayer) permanece
+    // desabilitada: 01.41 testou e a tela ficou preta no PS4 (ver screens_intro.cpp).
+    // A vinheta ANIMADA POR CODIGO (makeIntro) NAO e empurrada aqui de proposito:
+    // init() tambem e chamado diretamente por toda a suite de testes headless
+    // (sem passar por main.cpp/main_win.cpp), e esses testes nao esperam nenhuma
+    // tela extra na pilha logo apos init(). Quem decide mostrar a vinheta e cada
+    // ponto de entrada real — ver App::showIntroIfEnabled(), chamada em
+    // main.cpp/main_win.cpp logo apos init() retornar true.
     crumb("abrindo o app (primeira tela)");
     now_ = last_ = startMs_ = platform.nowMs();
     if (!crashedAt_.empty()) {
@@ -336,6 +341,11 @@ void App::goSection(Section s, bool focusContent)
     sidebarFocus_ = !focusContent;
     current().onEnter();
     dirty();
+}
+
+void App::showIntroIfEnabled()
+{
+    if (settings.introAnim) push(makeIntro(*this));
 }
 
 void App::push(std::unique_ptr<Screen> s)

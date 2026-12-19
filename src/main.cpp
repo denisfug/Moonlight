@@ -25,6 +25,7 @@ int main()
         platform.notify("ERRO: " + err);
         for (;;) platform.sleepMs(1000);
     }
+    app.showIntroIfEnabled();
     // 01.47 DIAG: notifica quando o loop de render começa (prova que init() concluiu)
     platform.notify("01.50 loop render");
     for (unsigned n = 0;; n++) {
