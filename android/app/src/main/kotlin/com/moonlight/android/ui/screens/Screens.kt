@@ -47,11 +47,17 @@ import kotlinx.coroutines.launch
 private data class NavItem(val label: String, val icon: ImageVector, val route: String)
 
 private val navItems = listOf(
-    NavItem("Início",     Icons.Filled.Home,        "home"),
+    // Navegacao principal reduzida as 3 areas centrais do produto (reestruturacao
+    // Fase 1, item 4). "Inicio" e "Biblioteca" saem da barra: seu conteudo real
+    // (favoritos, continuar assistindo, historico) ainda nao existe de verdade
+    // para Filmes/Series hoje (CatalogScreen nao tem favorito nem progresso —
+    // ver docs/PRODUCT_REBUILD.md), entao mover os rotulos pra dentro das abas
+    // agora seria so redecorar uma tela vazia. As telas HomeScreen/LibraryScreen
+    // continuam no codigo (rotas "home"/"library" preservadas), so nao aparecem
+    // mais na barra; a fusao real de conteudo e o proximo passo (item 5).
     NavItem("Música",     Icons.Filled.MusicNote,   "music"),
     NavItem("Filmes",     Icons.Filled.Movie,       "movies"),
     NavItem("Séries",     Icons.Filled.Tv,          "series"),
-    NavItem("Biblioteca", Icons.Filled.Bookmarks,   "library"),
 )
 
 @Composable

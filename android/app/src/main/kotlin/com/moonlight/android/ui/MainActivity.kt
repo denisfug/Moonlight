@@ -37,7 +37,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MoonlightApp() {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = "home") {
+    // "home" saiu da barra de navegacao principal (Fase 1, item 4 — nav reduzida
+    // a Musica/Filmes/Series); o app agora abre direto na primeira aba real.
+    NavHost(navController = navController, startDestination = "music") {
         composable("home")     { HomeScreen(navController) }
         composable("music")    { MusicScreen(navController) }
         composable("movies")   { CatalogScreen(navController, "movie") }
