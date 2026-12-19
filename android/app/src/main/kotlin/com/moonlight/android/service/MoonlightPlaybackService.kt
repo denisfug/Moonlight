@@ -6,8 +6,11 @@ import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Background audio/video playback service.
@@ -33,6 +36,15 @@ class MoonlightPlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)   // pause on headphone unplug
             .build()
+
+        // Expõe o audioSessionId (processo único com a UI) para o equalizador
+        // nativo — ver ui/viewmodel/PlaybackViewModel.kt e data/EqualizerController.kt.
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onAudioSessionIdChanged(eventTime: AnalyticsListener.EventTime, audioSessionId: Int) {
+                _audioSessionId.value = audioSessionId
+            }
+        })
+        _audioSessionId.value = player.audioSessionId
 
         mediaSession = MediaSession.Builder(this, player)
             .build()
@@ -61,5 +73,9 @@ class MoonlightPlaybackService : MediaSessionService() {
 
     companion object {
         const val CHANNEL_ID = "moonlight_playback"
+
+        private val _audioSessionId = MutableStateFlow(C.AUDIO_SESSION_ID_UNSET)
+        /** Id da sessão de áudio do ExoPlayer ativo — mesmo processo da UI. */
+        val audioSessionId: StateFlow<Int> = _audioSessionId
     }
 }

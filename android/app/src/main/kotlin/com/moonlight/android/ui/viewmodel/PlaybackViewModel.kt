@@ -165,8 +165,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     /** Garante um EqualizerController válido para o audioSessionId atual (recria se mudou). */
     private fun ensureEqualizer(): EqualizerController? {
-        val c = controller ?: return null
-        val sessionId = c.audioSessionId
+        // MediaController (Media3 session) não expõe audioSessionId — o id vem do
+        // ExoPlayer real dentro do MoonlightPlaybackService, no mesmo processo.
+        val sessionId = MoonlightPlaybackService.audioSessionId.value
         if (sessionId == 0 || sessionId == androidx.media3.common.C.AUDIO_SESSION_ID_UNSET) return null
         if (equalizer == null || equalizer?.sessionId != sessionId) {
             equalizer?.release()
