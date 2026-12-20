@@ -88,4 +88,13 @@ dependencies {
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     kapt("androidx.room:room-compiler:2.6.1")
+
+    // Testes unitários JVM (auditoria YouTube Music, dez/2026): não existia
+    // NENHUMA dependência de teste no módulo Android antes disto — o pedido
+    // explícito era "testes reproduzíveis... use mocks para respostas de API
+    // e erros de auth", então aqui ficam só as deps necessárias para isso,
+    // sem Robolectric/instrumentação (que exigiria emulador na CI).
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

@@ -740,6 +740,12 @@ private:
     std::atomic<bool> devicePollDone_{false};
     bool devicePollOk_ = false;
     std::string devicePollError_;
+    // Renovacao silenciosa de token expirado (auditoria YouTube Music) - mesmo
+    // padrao do poll acima: so atomics/dados simples sao escritos na thread de
+    // fundo; App/UI so sao tocados no tick seguinte, na thread principal.
+    std::atomic<bool> refreshPending_{false};
+    std::atomic<bool> refreshDone_{false};
+    bool refreshOk_ = false;
 
     std::string describeUpdate()
     {
@@ -929,8 +935,21 @@ private:
             }
             // If error is empty, still pending — keep polling
         }
+
+        // Completion of the silent refresh (see googleAction(), kExpired branch).
+        if (refreshDone_.load(std::memory_order_acquire)) {
+            refreshDone_.store(false, std::memory_order_relaxed);
+            refreshPending_.store(false, std::memory_order_release);
+            if (refreshOk_) {
+                app.toast("Sessao do YouTube renovada.");
+            } else {
+                // refresh_token realmente invalido/revogado — so agora faz
+                // sentido pedir para o usuario refazer a autorizacao do zero.
+                app.toast("Nao foi possivel renovar a sessao; toque para reconectar.");
+            }
+        }
     }
-    bool animating() const override { return testBusy_.load() || deviceCodePending_; }
+    bool animating() const override { return testBusy_.load() || deviceCodePending_ || refreshPending_.load(std::memory_order_acquire); }
 
     // URL -> user -> password, then a ping before saving. The password is turned into a salted token
     // (Subsonic protocol) and discarded; it is never written to disk or logged.
@@ -994,6 +1013,33 @@ private:
                     a->toast("Conta desconectada.");
                 }
             });
+            return;
+        }
+
+        if (gs == ytauth::AuthState::kExpired) {
+            // Auditoria YouTube Music (achado real): clicar em "reconectar" aqui
+            // sempre iniciava um Device Flow NOVO (abrir URL, digitar codigo de
+            // novo), mesmo quando so o access_token expirou e o refresh_token
+            // guardado ainda e valido - ytauth::refresh() existe e funciona
+            // (ja era chamado em screens_music.cpp na busca), so nunca era
+            // tentado aqui. Agora tenta renovar em silencio primeiro (so
+            // atomics escritos na thread de fundo, igual ao poll do device
+            // flow abaixo); so pede para refazer a autorizacao do zero se o
+            // refresh falhar de verdade (refresh_token revogado/expirado).
+            HttpClient *hc = app.platform.http();
+            if (!hc) { app.toast("Sem conexao de rede."); return; }
+            if (refreshPending_.load(std::memory_order_acquire)) return;   // já em andamento
+            refreshPending_.store(true, std::memory_order_release);
+            refreshDone_.store(false, std::memory_order_relaxed);
+            ytauth::Session *sess = &app.ytSession;
+            auto *donePtr = &refreshDone_;
+            auto *okPtr = &refreshOk_;
+            bool ok2 = MultiFetch::runDetached(app.platform, [hc, sess, donePtr, okPtr]() {
+                std::string err;
+                *okPtr = ytauth::refresh(*hc, *sess, err);
+                donePtr->store(true, std::memory_order_release);
+            });
+            if (!ok2) refreshPending_.store(false, std::memory_order_release);
             return;
         }
 

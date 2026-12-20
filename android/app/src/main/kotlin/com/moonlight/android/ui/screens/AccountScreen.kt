@@ -21,6 +21,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.moonlight.android.ui.viewmodel.AccountViewModel
 import com.moonlight.android.ui.viewmodel.GoogleLinkState
+import com.moonlight.android.ui.viewmodel.PlaylistsState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 // ──────────────────────────────────────────────────────────────
 // Minha Conta — reflete SOMENTE estado real deste dispositivo.
@@ -34,12 +38,22 @@ fun AccountScreen(navController: NavController) {
     val vm: AccountViewModel = viewModel()
     val account by vm.account.collectAsStateWithLifecycle()
     val linkState by vm.linkState.collectAsStateWithLifecycle()
-    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val playlistsState by vm.playlistsState.collectAsStateWithLifecycle()
 
     val signInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         vm.handleSignInResult(result.data)
+    }
+
+    // Auditoria YouTube Music (achado real): não existia NENHUM launcher para o
+    // Intent de UserRecoverableAuthException — a tela de consentimento do escopo
+    // YouTube nunca era mostrada ao usuário. O resultado em si não importa aqui
+    // (sucesso ou recusa), só precisamos tentar de novo depois que a tela fechar.
+    val consentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { _ ->
+        vm.retryAfterConsent()
     }
 
     Scaffold(
@@ -111,17 +125,88 @@ fun AccountScreen(navController: NavController) {
                 HorizontalDivider()
             }
 
-            if (playlists.isNotEmpty()) {
+            // Capacidade separada da conta Google (brief "auditoria YouTube Music"):
+            // só aparece quando há uma conta Google conectada, e nunca diz "YouTube
+            // Music conectado" — é só leitura de playlists públicas/próprias via
+            // YouTube Data API v3, nunca a biblioteca do YouTube Music em si (que
+            // não tem API pública).
+            if (linkState is GoogleLinkState.Connected) {
                 item {
                     Spacer(Modifier.height(8.dp))
-                    Text("Suas playlists do YouTube", style = MaterialTheme.typography.titleSmall)
+                    Text("Playlists do YouTube (YouTube Data API v3)", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(4.dp))
                 }
-                items(playlists, key = { it.id }) { pl ->
+                when (val ps = playlistsState) {
+                    PlaylistsState.Idle, PlaylistsState.Loading -> item {
+                        ListItem(
+                            headlineContent = { Text("Carregando playlists...") },
+                            leadingContent = { CircularProgressIndicator(Modifier.size(20.dp)) }
+                        )
+                    }
+                    is PlaylistsState.NeedsConsent -> item {
+                        ListItem(
+                            headlineContent = { Text("Playlists indisponíveis") },
+                            supportingContent = {
+                                Text("Falta autorizar o acesso de leitura às suas playlists do YouTube.")
+                            },
+                            leadingContent = { Icon(Icons.Filled.Lock, null) },
+                            trailingContent = {
+                                Button(onClick = { consentLauncher.launch(ps.intent) }) {
+                                    Text("Conceder acesso")
+                                }
+                            }
+                        )
+                    }
+                    is PlaylistsState.Error -> item {
+                        ListItem(
+                            headlineContent = { Text("Não foi possível carregar as playlists") },
+                            supportingContent = { Text(ps.message) },
+                            leadingContent = { Icon(Icons.Filled.ErrorOutline, null) },
+                            trailingContent = {
+                                OutlinedButton(onClick = { vm.retryAfterConsent() }) { Text("Tentar de novo") }
+                            }
+                        )
+                    }
+                    is PlaylistsState.Loaded -> {
+                        if (ps.playlists.isEmpty()) {
+                            item {
+                                ListItem(
+                                    headlineContent = { Text("Nenhuma playlist encontrada") },
+                                    supportingContent = { Text("Sua conta do YouTube não tem playlists próprias.") },
+                                    leadingContent = { Icon(Icons.Filled.PlaylistPlay, null) }
+                                )
+                            }
+                        } else {
+                            items(ps.playlists, key = { it.id }) { pl ->
+                                ListItem(
+                                    headlineContent = { Text(pl.title) },
+                                    supportingContent = { Text("${pl.itemCount} itens — somente metadados, sem reprodução") },
+                                    leadingContent = { Icon(Icons.Filled.PlaylistPlay, null) }
+                                )
+                            }
+                            item {
+                                val fmt = remember { SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()) }
+                                Text(
+                                    "Última sincronização: ${fmt.format(Date(ps.lastSyncAtMillis))}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
                     ListItem(
-                        headlineContent = { Text(pl.title) },
-                        supportingContent = { Text("${pl.itemCount} itens — somente metadados") },
-                        leadingContent = { Icon(Icons.Filled.PlaylistPlay, null) }
+                        headlineContent = { Text("Reprodução externa") },
+                        supportingContent = {
+                            Text(
+                                "O Moonlight não reproduz áudio do YouTube/YouTube Music " +
+                                    "diretamente — não existe API oficial pública para isso. " +
+                                    "Apenas metadados (títulos, capas, contagem de itens) são lidos."
+                            )
+                        },
+                        leadingContent = { Icon(Icons.Filled.Info, null) }
                     )
                 }
                 item { HorizontalDivider() }

@@ -36,25 +36,55 @@ data class YouTubePlaylistItem(
     val metadataRef: String get() = "youtube:$videoId"
 }
 
+/**
+ * Erro HTTP da YouTube Data API v3 com a mensagem legível do corpo JSON do
+ * Google quando disponível (campo `error.message`), em vez de só "HTTP 403".
+ * Auditoria YouTube Music (achado real): antes isso era descartado por
+ * completo — `IllegalStateException("HTTP ${resp.code}")` — mesmo quando o
+ * Google já mandava um motivo claro (quota excedida, escopo insuficiente,
+ * projeto sem a API ativada, etc.) no corpo da resposta.
+ */
+class YouTubeApiException(val httpCode: Int, message: String) : Exception(message)
+
+private fun parseApiError(httpCode: Int, body: String): YouTubeApiException {
+    val reason = try {
+        val err = Json.parseToJsonElement(body).jsonObject["error"]?.jsonObject
+        val msg = err?.get("message")?.jsonPrimitive?.content
+        val firstReason = err?.get("errors")?.jsonArray?.firstOrNull()?.jsonObject
+            ?.get("reason")?.jsonPrimitive?.content
+        when {
+            msg != null && firstReason != null -> "$msg ($firstReason)"
+            msg != null -> msg
+            else -> null
+        }
+    } catch (_: Exception) {
+        null
+    }
+    return YouTubeApiException(httpCode, reason ?: "HTTP $httpCode")
+}
+
 class YouTubePlaylistsApi(
     private val accessToken: String,
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
-        .build()
+        .build(),
+    // Injetável só para teste (MockWebServer) — em produção é sempre o host real.
+    // Mesmo padrão das outras fontes no Desktop (app.youtubeBase, app.deezerBase, etc.).
+    private val baseUrl: String = "https://www.googleapis.com"
 ) {
     suspend fun myPlaylists(): Result<List<YouTubePlaylist>> = withContext(Dispatchers.IO) {
         try {
-            val url = "https://www.googleapis.com/youtube/v3/playlists" +
+            val url = "$baseUrl/youtube/v3/playlists" +
                 "?part=snippet,contentDetails&mine=true&maxResults=50"
             val req = Request.Builder().url(url)
                 .header("Authorization", "Bearer $accessToken")
                 .build()
             http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    return@withContext Result.failure(IllegalStateException("HTTP ${resp.code}"))
-                }
                 val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    return@withContext Result.failure(parseApiError(resp.code, body))
+                }
                 val root = Json.parseToJsonElement(body).jsonObject
                 val items = root["items"]?.jsonArray.orEmpty()
                 val playlists = items.map { el ->
@@ -78,16 +108,16 @@ class YouTubePlaylistsApi(
 
     suspend fun items(playlistId: String): Result<List<YouTubePlaylistItem>> = withContext(Dispatchers.IO) {
         try {
-            val url = "https://www.googleapis.com/youtube/v3/playlistItems" +
+            val url = "$baseUrl/youtube/v3/playlistItems" +
                 "?part=snippet&playlistId=$playlistId&maxResults=50"
             val req = Request.Builder().url(url)
                 .header("Authorization", "Bearer $accessToken")
                 .build()
             http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    return@withContext Result.failure(IllegalStateException("HTTP ${resp.code}"))
-                }
                 val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    return@withContext Result.failure(parseApiError(resp.code, body))
+                }
                 val root = Json.parseToJsonElement(body).jsonObject
                 val items = root["items"]?.jsonArray.orEmpty()
                 val result = items.mapNotNull { el ->
