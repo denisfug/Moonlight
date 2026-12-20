@@ -304,4 +304,122 @@ ainda não decidido, não implementado.
 
 ---
 
+## Auditoria e correção — integração Google/YouTube Music (dez/2026)
+
+A expansão visual (seção acima) foi **pausada a pedido do usuário** para
+investigar por que ele não conseguia conectar o YouTube Music. Resultado
+completo da investigação e das correções abaixo.
+
+### O que existe de fato (nunca é "YouTube Music" de verdade)
+
+Nem Android nem Desktop acessam a biblioteca real do YouTube Music (curtidas,
+playlists do YTMusic, histórico) — **essa API não é pública**. O que existe:
+
+- **Android**: login Google (Google Sign-In) + escopo `youtube.readonly` +
+  **YouTube Data API v3** pública (`playlists.list?mine=true`,
+  `playlistItems.list`) — ou seja, as playlists *regulares* do YouTube do
+  usuário, não a biblioteca do YouTube Music. Isso já estava corretamente
+  documentado em comentários no código e nunca foi anunciado como "YouTube
+  Music" em nenhuma tela.
+- **Desktop/PS4**: Device Authorization Grant (RFC 8628) com as credenciais
+  públicas do "YouTube TV" (as mesmas usadas por Kodi/LibreELEC e outros
+  players open-source) para obter um token OAuth real, usado depois em
+  chamadas ao **InnerTube** (`music.youtube.com/youtubei/v1/search` e
+  `/browse`) — a API interna/não documentada que o site e os apps do YouTube
+  Music usam. É assim que o Desktop consegue buscar e (quando logado) listar
+  curtidas/playlists reais do YouTube Music — mas é um endpoint privado,
+  descoberto por engenharia reversa, fora do que a YouTube Data API v3 cobre.
+
+### ⚠️ Achado que precisa de uma decisão sua (não decidi sozinho)
+
+O recurso de Desktop acima — login Google + biblioteca do YouTube Music via
+InnerTube — é exatamente o tipo de coisa que você pediu para eu **não**
+construir daqui para frente ("não usar endpoints privados obtidos por
+engenharia reversa"). Ele já existia antes desta auditoria (não foi criado
+agora) e tecnicamente funciona bem — mas não é uma API oficialmente suportada
+pelo Google, pode quebrar sem aviso, e é uma zona cinzenta em relação aos
+termos de uso. A busca anônima por metadados (sem login) é bem mais segura:
+é o mesmo tipo de chamada que o próprio site faz para visitantes não
+logados, só para descoberta de músicas.
+
+Não removi nem desliguei nada disso — só corrigi um bug real nele (abaixo).
+Três caminhos possíveis, pra você escolher:
+1. Manter como está, deixando claro na UI que é um método não-oficial.
+2. Manter só a busca anônima (metadados/descoberta) e remover a parte de
+   login + biblioteca pessoal via InnerTube.
+3. Remover todo o InnerTube e, se quiser algo equivalente ao Android, trocar
+   por YouTube Data API v3 (OAuth oficial) — mas aí é só playlists regulares
+   do YouTube, nunca a biblioteca do YouTube Music.
+
+### Causa mais provável do "não consigo conectar" (Android)
+
+Builds de debug (inclusive as geradas pela CI) usam
+`com.moonlight.android.debug` como package name (`applicationIdSuffix =
+".debug"`), mas o Android OAuth Client ID no Google Cloud Console só
+reconhece o app pelo par **(package name + SHA-1 do keystore)**. Se só
+`com.moonlight.android` (release) estiver cadastrado lá, o login com a APK
+de debug falha — normalmente com `ApiException` código 10
+(`DEVELOPER_ERROR`) — antes mesmo de chegar ao escopo do YouTube.
+**Isto depende de uma ação sua no Google Cloud Console** (cadastrar um
+segundo OAuth Client ID Android para `com.moonlight.android.debug` + o
+SHA-1 do keystore de debug, ou assinar a APK de teste com o keystore de
+release) — não inventei nem alterei nenhuma credencial.
+
+### Bugs reais corrigidos (Android)
+
+1. `GoogleAuth.fetchAccessToken` nunca tratava `UserRecoverableAuthException`
+   — a tela de consentimento do escopo YouTube nunca aparecia na primeira
+   vez. Corrigido: o `AccountViewModel` agora detecta essa exceção e expõe
+   um `Intent` que a tela abre num segundo `ActivityResultLauncher`.
+2. Falha ao buscar token/playlists era **totalmente silenciosa** — sem
+   estado de erro, sem log, a lista só ficava vazia para sempre. Corrigido:
+   novo estado `PlaylistsState` (Idle/Loading/Loaded/NeedsConsent/Error) com
+   mensagem legível.
+3. `hasYouTubeScope()` existia mas nunca era chamado — nada distinguia
+   "conta Google logada" de "escopo YouTube concedido". Corrigido: checado
+   antes de tentar a API.
+4. Reiniciar o app restaurava "Connected" mas nunca recarregava as
+   playlists — ficavam vazias até um novo login manual. Corrigido.
+5. Erros HTTP da API mostravam só "HTTP 403" — agora extrai a mensagem
+   estruturada do Google (`error.message`/`error.errors[].reason`).
+6. UI agora mostra, por capacidade: conta Google conectada (ou não),
+   playlists disponíveis (ou erro/precisa autorizar), última sincronização,
+   e um aviso explícito de que **não há reprodução nativa** do YouTube/
+   YouTube Music — só metadados.
+
+### Bugs reais corrigidos (Desktop)
+
+1. Na tela de Configurações, tentar "reconectar" com um token só *expirado*
+   (não revogado) sempre iniciava um Device Flow novo do zero (abrir URL,
+   digitar código de novo) — `ytauth::refresh()` já existia e já era
+   testado, mas nunca era chamado daqui. Corrigido: tenta renovar em
+   silêncio primeiro; só pede autorização nova se o refresh de fato falhar.
+
+### Testes criados
+
+- **Android**: nenhuma dependência de teste existia no módulo. Adicionadas
+  (`junit`, `kotlinx-coroutines-test`, `okhttp3:mockwebserver`) + novo
+  arquivo `YouTubePlaylistsApiTest.kt` (5 casos: parse de sucesso, lista
+  vazia, erro estruturado do Google, fallback sem JSON, itens de playlist
+  ignorando entradas sem videoId) — todos usando `MockWebServer`, sem
+  nenhuma conta Google real. Novo step `testDebugUnitTest` na CI (não
+  existia nenhum antes) — confirmado rodando e verde.
+- **Desktop**: já existiam testes de `ytauth`/`ytmusic`/`youtube`
+  (`tests/test_ytauth.cpp` etc.) cobrindo os estados de sessão e
+  armazenamento — continuam passando após a correção do `googleAction()`.
+
+### O que ainda depende de você
+
+- Cadastrar (ou confirmar) o OAuth Client ID Android para o package de
+  debug `com.moonlight.android.debug` no Google Cloud Console, com o SHA-1
+  do keystore de debug usado pela CI — sem isso, o login Google nunca vai
+  completar na APK de debug.
+- Decidir um dos 3 caminhos acima para o recurso de biblioteca do YouTube
+  Music via InnerTube no Desktop.
+- Você ainda não testou o Moonlight no PC — a CI passando não substitui
+  esse teste manual; as correções acima foram validadas por build + testes
+  automatizados, não por uso real no Windows/Linux.
+
+---
+
 ## Fases 2–5 — não iniciadas
