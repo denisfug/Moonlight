@@ -269,4 +269,39 @@ streaming), conforme pedido.
 
 ---
 
+## Pós-Fase-1 — nova direção visual (a pedido do usuário, em andamento)
+
+Usuário trouxe 6 imagens de referência no chat: um mockup de app estilo
+"Discover/My Courses" (busca em pílula, chips coloridos com ícone circular,
+cards com selo "Featured", fundo creme) e 5 logos/mascotes em estilo badge
+retrô/vintage (STARS Studio, Ikea-style, Authentic Vintage Apparel, Night
+Cat Hamburg, FADEK). Pedido: aplicar essa linguagem visual ao Moonlight já
+existente.
+
+**Interpretação explícita (comunicada ao usuário)**: a base escura/
+cinematográfica definida na Fase 1 item 3 (`MoonlightSpaceBlack`/
+`DeepPurple`/`Lilac`/`RocketRed`) não foi substituída por um tema claro —
+isso contradiria o pedido original de "UI escura e cinematográfica,
+moderna/elegante". O que foi adotado das referências é a *forma* dos
+componentes: busca em pílula, chips bicolor com ícone num círculo sólido,
+cards com selo "Featured"/"Recente" no canto.
+
+**Primeiro passo (Android, implementado e compilado via CI)**: topo do
+`MusicScreen` redesenhado — campo de busca arredondado, nova
+`MusicQuickChipsRow` (Tocar tudo/Embaralhar/Playlists/Biblioteca, todos
+ligados a ações reais que já existiam na TopAppBar) e `MusicDiscoverCard`
+(capa + título/artista + selo, substituindo a fileira de chips de texto
+puro da seção "Reproduzidas recentemente"). Tokens de cor em `Theme.kt`
+passaram de `private` para `internal` para serem reaproveitados fora do
+arquivo do tema.
+
+**Ainda não feito** (próximo, mesma direção): levar o mesmo tratamento para
+o topo de Filmes/Séries (Android) e para o equivalente no Desktop (Canvas
+imperativo — mais trabalhoso, precisa do mesmo cuidado que o resto desta
+fase); e, se o usuário gostar da direção, considerar um mascote próprio do
+Moonlight (nos moldes do "FADEK" mostrado) para estados vazios/onboarding —
+ainda não decidido, não implementado.
+
+---
+
 ## Fases 2–5 — não iniciadas
