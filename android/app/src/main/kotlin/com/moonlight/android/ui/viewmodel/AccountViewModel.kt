@@ -134,7 +134,11 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
             // exatamente o sinal de "mostre a tela de consentimento" — nunca
             // tratado em lugar nenhum do app.
             if (e is UserRecoverableAuthException) {
-                _playlistsState.value = PlaylistsState.NeedsConsent(e.intent)
+                // e.intent é Intent? nesta versão do Play Services — nulo seria raro
+                // (o próprio Android não conseguiu montar a tela de consentimento),
+                // mas precisa de um fallback para não quebrar o build nem crashar.
+                _playlistsState.value = e.intent?.let { PlaylistsState.NeedsConsent(it) }
+                    ?: PlaylistsState.Error("É necessário autorizar o acesso, mas o Android não forneceu a tela de consentimento.")
             } else {
                 val msg = if (e is GoogleAuthException) "Falha de autorização Google: ${e.message}"
                            else "Não foi possível obter token de acesso: ${e.message ?: e.javaClass.simpleName}"
