@@ -40,13 +40,16 @@ private val MoonlightTypography = Typography().let { base ->
 // "Frente C+F: paleta espacial + assinatura sonora original"). Antes deste
 // ajuste o Android usava uma paleta aproximada mais antiga, sem o vermelho de
 // destaque (Rocket Red) — por isso parecia "não ter mudado" comparado ao PS4.
-private val MoonlightSpaceBlack = Color(0xFF0A0A14)   // theme::dark::Bg
-private val MoonlightDeepPurple = Color(0xFF1A0A2E)   // theme::dark::BgCard
-private val MoonlightMidPurple  = Color(0xFF231038)   // theme::dark::BgSurface
-private val MoonlightLilac     = Color(0xFF9B6DFF)    // theme::dark::Highlight / BorderFoc
-private val MoonlightRocketRed = Color(0xFFE8213A)    // theme::dark::Accent
-private val MoonlightLunarWhite = Color(0xFFF0EEF8)   // theme::dark::Text
-private val MoonlightStardust  = Color(0xFFB4AAD2)    // theme::dark::TextSub
+// internal (não mais private): a nova direção visual de UI (chips/cards
+// coloridos em Screens.kt) referencia esses tokens diretamente em vez de
+// duplicar valores hex soltos no meio da tela.
+internal val MoonlightSpaceBlack = Color(0xFF0A0A14)   // theme::dark::Bg
+internal val MoonlightDeepPurple = Color(0xFF1A0A2E)   // theme::dark::BgCard
+internal val MoonlightMidPurple  = Color(0xFF231038)   // theme::dark::BgSurface
+internal val MoonlightLilac     = Color(0xFF9B6DFF)    // theme::dark::Highlight / BorderFoc
+internal val MoonlightRocketRed = Color(0xFFE8213A)    // theme::dark::Accent
+internal val MoonlightLunarWhite = Color(0xFFF0EEF8)   // theme::dark::Text
+internal val MoonlightStardust  = Color(0xFFB4AAD2)    // theme::dark::TextSub
 
 private val DarkColorScheme = darkColorScheme(
     primary = MoonlightRocketRed,

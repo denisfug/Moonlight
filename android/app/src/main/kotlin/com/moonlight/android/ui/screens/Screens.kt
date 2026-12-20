@@ -255,8 +255,17 @@ fun MusicScreen(navController: NavController) {
                 }
             } else {
                 LazyColumn {
+                    // ── Discover-style header (nova direção visual pedida pelo
+                    // usuário, a partir de referências de mockup tipo app de
+                    // cursos + badges/mascotes retrô): busca em pílula + chips
+                    // coloridos de atalho real + cards com capa e badge no
+                    // lugar da fileira de chips de texto plano. Mantém a base
+                    // escura/cinematográfica já definida na identidade visual
+                    // (Fase 1, item 3) — não vira tema claro; o que muda é a
+                    // forma dos componentes (pílulas, chips bicolor, cards com
+                    // selo), não a paleta de fundo do app inteiro.
                     item {
-                        OutlinedTextField(
+                        TextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
                             placeholder = { Text("Buscar por título, artista ou álbum") },
@@ -269,9 +278,35 @@ fun MusicScreen(navController: NavController) {
                                 }
                             },
                             singleLine = true,
+                            shape = RoundedCornerShape(28.dp),
+                            colors = TextFieldDefaults.colors(
+                                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                    if (searchQuery.isBlank()) item {
+                        MusicQuickChipsRow(
+                            onPlayAll = {
+                                if (filteredTracks.isNotEmpty()) {
+                                    pbVm.playQueue(filteredTracks.map { it.toMediaItem() }, startIndex = 0)
+                                    navController.navigate("player")
+                                }
+                            },
+                            onShuffle = {
+                                if (filteredTracks.isNotEmpty()) {
+                                    pbVm.setShuffleEnabled(true)
+                                    pbVm.playQueue(filteredTracks.map { it.toMediaItem() }, startIndex = filteredTracks.indices.random())
+                                    navController.navigate("player")
+                                }
+                            },
+                            onPlaylists = { navController.navigate("playlists") },
+                            onHistory = { navController.navigate("library") }
                         )
                     }
                     if (recentlyPlayed.isNotEmpty() && searchQuery.isBlank()) {
@@ -282,9 +317,8 @@ fun MusicScreen(navController: NavController) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "Reproduzidas recentemente",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    "Em alta agora",
+                                    style = MaterialTheme.typography.titleSmall
                                 )
                                 TextButton(onClick = { scope.launch { historyRepo.clear() } }) {
                                     Text("Limpar")
@@ -294,11 +328,15 @@ fun MusicScreen(navController: NavController) {
                         item {
                             androidx.compose.foundation.lazy.LazyRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 contentPadding = PaddingValues(horizontal = 16.dp)
                             ) {
-                                items(recentlyPlayed, key = { it.rowId }) { entry ->
-                                    AssistChip(
+                                itemsIndexed(recentlyPlayed, key = { _, it -> it.rowId }) { index, entry ->
+                                    MusicDiscoverCard(
+                                        title = entry.title,
+                                        subtitle = entry.artist,
+                                        coverUri = entry.albumArtUri,
+                                        badge = if (index == 0) "Recente" else null,
                                         onClick = {
                                             pbVm.play(
                                                 uri = entry.uri,
@@ -308,13 +346,6 @@ fun MusicScreen(navController: NavController) {
                                                 isRadio = false
                                             )
                                             navController.navigate("player")
-                                        },
-                                        label = {
-                                            Text(
-                                                entry.title,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
                                         }
                                     )
                                 }
@@ -1190,4 +1221,113 @@ private fun formatMs(ms: Long): String {
     val min = total / 60
     val sec = total % 60
     return "%d:%02d".format(min, sec)
+}
+
+// ──────────────────────────────────────────────────────────────
+// Nova direção visual (a pedido do usuário, a partir de referências de
+// mockup estilo app de cursos — busca em pílula, chips coloridos bicolor
+// com ícone, cards com selo "Featured" — e de logos/mascotes em estilo
+// badge retrô). Aplicado por enquanto ao topo do MusicScreen como primeiro
+// exemplo concreto da linguagem antes de levar para Filmes/Séries/Desktop.
+// Mantém a base escura/cinematográfica já definida (Fase 1, item 3): o que
+// muda é a forma dos componentes, não a paleta de fundo do app inteiro.
+// ──────────────────────────────────────────────────────────────
+
+private data class QuickChip(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: androidx.compose.ui.graphics.Color, val onClick: () -> Unit)
+
+@Composable
+private fun MusicQuickChipsRow(
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    onPlaylists: () -> Unit,
+    onHistory: () -> Unit
+) {
+    val chips = listOf(
+        QuickChip("Tocar tudo", Icons.Filled.PlayArrow, com.moonlight.android.ui.theme.MoonlightRocketRed, onPlayAll),
+        QuickChip("Embaralhar", Icons.Filled.Shuffle, com.moonlight.android.ui.theme.MoonlightLilac, onShuffle),
+        QuickChip("Playlists", Icons.Filled.QueueMusic, com.moonlight.android.ui.theme.MoonlightStardust, onPlaylists),
+        QuickChip("Biblioteca", Icons.Filled.History, com.moonlight.android.ui.theme.MoonlightMidPurple, onHistory)
+    )
+    androidx.compose.foundation.lazy.LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(chips) { chip ->
+            Surface(
+                onClick = chip.onClick,
+                shape = RoundedCornerShape(20.dp),
+                color = chip.color.copy(alpha = 0.16f),
+                modifier = Modifier.height(44.dp)
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(chip.color),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(chip.icon, null, Modifier.size(14.dp), tint = androidx.compose.ui.graphics.Color.White)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(chip.label, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MusicDiscoverCard(
+    title: String,
+    subtitle: String,
+    coverUri: String?,
+    badge: String?,
+    onClick: () -> Unit
+) {
+    Column(
+        Modifier
+            .width(150.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Box {
+            if (coverUri != null) {
+                AsyncImage(
+                    model = coverUri,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                )
+            } else {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (badge != null) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = com.moonlight.android.ui.theme.MoonlightRocketRed,
+                    modifier = Modifier.padding(8.dp).align(Alignment.TopStart)
+                ) {
+                    Text(
+                        badge,
+                        Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = androidx.compose.ui.graphics.Color.White
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
