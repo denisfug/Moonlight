@@ -42,6 +42,18 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    testOptions {
+        unitTests.all {
+            // Sem isso, a CI mostra só "BUILD SUCCESSFUL" mesmo se os testes
+            // nunca rodarem de verdade (ex.: 0 testes encontrados também é
+            // "sucesso" para o Gradle) — aqui o log mostra cada teste.
+            it.testLogging {
+                events("passed", "skipped", "failed")
+                showStandardStreams = false
+            }
+        }
+    }
 }
 
 dependencies {
