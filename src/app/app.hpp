@@ -345,8 +345,13 @@ std::unique_ptr<Screen> makeIntroVideo(App &);  // MP4 intro via AvEngine, sem C
 std::unique_ptr<Screen> makeTester(App &);  // light tester — interactive diagnostics (screens_tester.cpp)
 
 // shared drawing helpers (screens_home.cpp)
+// `badge`: selo opcional no canto superior esquerdo do card (ex.: "Continuando",
+// "Favorito") — mesma linguagem visual "Discover/My Courses" ja aplicada no
+// Android (ver docs/PRODUCT_REBUILD.md, secao "Pos-Fase-1"), estendida aqui
+// para os cards de Filmes/Series no Desktop (CatalogScreen).
 void drawPosterCard(App &app, ui::Canvas &c, ui::Rect r, const std::string &seed, const std::string &title,
-                    const std::string &subtitle, bool focused, double progress = -1, const std::string &posterUrl = "");
+                    const std::string &subtitle, bool focused, double progress = -1, const std::string &posterUrl = "",
+                    const std::string &badge = "");
 void drawSectionHeader(App &app, ui::Canvas &c, ui::Rect area, const std::string &title, const std::string &subtitle);
 
 }  // namespace ml

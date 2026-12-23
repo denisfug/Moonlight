@@ -457,6 +457,27 @@ fun CatalogScreen(navController: NavController, type: String) {
     val typedFavorites = favorites.filter { it.type == type }
     val typedContinuing = continuing.filter { it.type == type }
 
+    // Busca local por título — mesmo tratamento da Música (ver MusicScreen).
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredRows = remember(state.rows, searchQuery) {
+        if (searchQuery.isBlank()) state.rows
+        else state.rows.map { row -> row.copy(items = row.items.filter { it.name.contains(searchQuery, ignoreCase = true) }) }
+            .filter { it.items.isNotEmpty() }
+    }
+    val filteredContinuing = remember(typedContinuing, searchQuery) {
+        if (searchQuery.isBlank()) typedContinuing else typedContinuing.filter { it.name.contains(searchQuery, ignoreCase = true) }
+    }
+    val filteredFavorites = remember(typedFavorites, searchQuery) {
+        if (searchQuery.isBlank()) typedFavorites else typedFavorites.filter { it.name.contains(searchQuery, ignoreCase = true) }
+    }
+
+    fun navigateToLibraryItem(item: com.moonlight.android.data.LibraryItem) {
+        val encodedId = java.net.URLEncoder.encode(item.id, "UTF-8")
+        val encodedName = java.net.URLEncoder.encode(item.name, "UTF-8")
+        val encodedPoster = java.net.URLEncoder.encode(item.poster, "UTF-8")
+        navController.navigate("detail/0/$type/$encodedId/$encodedName/$encodedPoster")
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -497,16 +518,64 @@ fun CatalogScreen(navController: NavController, type: String) {
                 }
             }
             else -> LazyColumn(contentPadding = padding) {
-                if (typedContinuing.isNotEmpty()) item {
-                    LibraryShelf(
-                        title = "Continuar assistindo", items = typedContinuing, type = type, navController = navController,
-                        showProgress = true
+                // ── Discover-style header (mesma linguagem visual da Música —
+                // ver docs/PRODUCT_REBUILD.md, seção "Pós-Fase-1"): busca em
+                // pílula + chips bicolor de atalho real + cards com pôster e
+                // selo, no lugar da fileira de pôsteres com nome embaixo.
+                item {
+                    TextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Buscar em $title") },
+                        leadingIcon = { Icon(Icons.Filled.Search, null) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Filled.Close, "Limpar busca")
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(28.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
-                if (typedFavorites.isNotEmpty()) item {
-                    LibraryShelf(
-                        title = "Favoritos", items = typedFavorites, type = type, navController = navController,
-                        showProgress = false
+                if (searchQuery.isBlank()) item {
+                    QuickChipsRow(listOf(
+                        QuickChip("Continuar", Icons.Filled.PlayArrow, com.moonlight.android.ui.theme.MoonlightRocketRed) {
+                            typedContinuing.firstOrNull()?.let { navigateToLibraryItem(it) }
+                        },
+                        QuickChip("Favoritos", Icons.Filled.Favorite, com.moonlight.android.ui.theme.MoonlightLilac) {
+                            typedFavorites.firstOrNull()?.let { navigateToLibraryItem(it) }
+                        },
+                        QuickChip("Fontes", Icons.Filled.Extension, com.moonlight.android.ui.theme.MoonlightStardust) {
+                            navController.navigate("addons")
+                        },
+                        QuickChip("Atualizar", Icons.Filled.Refresh, com.moonlight.android.ui.theme.MoonlightMidPurple) {
+                            vm.reload()
+                        }
+                    ))
+                }
+                if (filteredContinuing.isNotEmpty()) item {
+                    DiscoverShelf(
+                        title = "Continuar assistindo",
+                        items = filteredContinuing.map { DiscoverShelfItem(it.id, it.name, it.poster, "Continuando") },
+                        onClick = { id -> filteredContinuing.firstOrNull { it.id == id }?.let { navigateToLibraryItem(it) } }
+                    )
+                }
+                if (filteredFavorites.isNotEmpty()) item {
+                    DiscoverShelf(
+                        title = "Favoritos",
+                        items = filteredFavorites.map { DiscoverShelfItem(it.id, it.name, it.poster, "Favorito") },
+                        onClick = { id -> filteredFavorites.firstOrNull { it.id == id }?.let { navigateToLibraryItem(it) } }
                     )
                 }
                 if (state.rows.isEmpty()) item {
@@ -516,7 +585,13 @@ fun CatalogScreen(navController: NavController, type: String) {
                         TextButton(onClick = { navController.navigate("addons") }) { Text("Adicionar fonte") }
                     }
                 }
-                items(state.rows, key = { it.sourceId.toString() + it.catalog.id }) { row ->
+                if (searchQuery.isNotBlank() && filteredRows.isEmpty()) item {
+                    Text("Nada encontrado para \"$searchQuery\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp))
+                }
+                items(filteredRows, key = { it.sourceId.toString() + it.catalog.id }) { row ->
                     Column(Modifier.padding(vertical = 8.dp)) {
                         Text(
                             "${row.catalog.name} · ${row.sourceName}",
@@ -525,35 +600,23 @@ fun CatalogScreen(navController: NavController, type: String) {
                         )
                         androidx.compose.foundation.lazy.LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(row.items, key = { it.id }) { meta ->
-                                Column(
-                                    Modifier
-                                        .width(120.dp)
-                                        .clickable {
-                                            val encodedId = java.net.URLEncoder.encode(meta.id, "UTF-8")
-                                            val encodedName = java.net.URLEncoder.encode(meta.name, "UTF-8")
-                                            val encodedPoster = java.net.URLEncoder.encode(meta.poster, "UTF-8")
-                                            navController.navigate("detail/${row.sourceId}/$type/$encodedId/$encodedName/$encodedPoster")
-                                        }
-                                ) {
-                                    AsyncImage(
-                                        model = meta.poster,
-                                        contentDescription = meta.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .aspectRatio(2f / 3f)
-                                            .clip(RoundedCornerShape(8.dp))
-                                    )
-                                    Text(
-                                        meta.name,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                DiscoverCard(
+                                    title = meta.name,
+                                    subtitle = if (type == "movie") "Filme" else "Série",
+                                    coverUri = meta.poster,
+                                    badge = null,
+                                    coverAspectRatio = 2f / 3f,
+                                    placeholderIcon = if (type == "movie") Icons.Filled.Movie else Icons.Filled.Tv,
+                                    onClick = {
+                                        val encodedId = java.net.URLEncoder.encode(meta.id, "UTF-8")
+                                        val encodedName = java.net.URLEncoder.encode(meta.name, "UTF-8")
+                                        val encodedPoster = java.net.URLEncoder.encode(meta.poster, "UTF-8")
+                                        navController.navigate("detail/${row.sourceId}/$type/$encodedId/$encodedName/$encodedPoster")
+                                    }
+                                )
                             }
                         }
                     }
@@ -563,61 +626,32 @@ fun CatalogScreen(navController: NavController, type: String) {
     }
 }
 
-// ──────────────────────────────────────────────────────────────
-// Shelf de Favoritos/Continuar assistindo real (Fase 1, item 5), usado
-// dentro de CatalogScreen (Filmes/Séries). sourceId=0 sinaliza para o
-// MetaDetailViewModel tentar todas as fontes habilitadas (ver
-// AddonSourceManager.fetchMetaById) já que LibraryItem não guarda de
-// qual addon o item veio.
-// ──────────────────────────────────────────────────────────────
+/** Item mínimo exibido num DiscoverShelf (Continuar assistindo/Favoritos em Filmes/Séries). */
+private data class DiscoverShelfItem(val id: String, val name: String, val poster: String, val badge: String)
 
+/**
+ * Fileira "Continuar assistindo"/"Favoritos" no mesmo estilo de card com
+ * selo usado na Música (ver DiscoverCard) — substitui o LibraryShelf antigo
+ * (pôster + nome embaixo, sem selo) nas telas de Filmes/Séries.
+ */
 @Composable
-private fun LibraryShelf(
-    title: String,
-    items: List<com.moonlight.android.data.LibraryItem>,
-    type: String,
-    navController: NavController,
-    showProgress: Boolean
-) {
+private fun DiscoverShelf(title: String, items: List<DiscoverShelfItem>, onClick: (String) -> Unit) {
     Column(Modifier.padding(vertical = 8.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
         androidx.compose.foundation.lazy.LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(items, key = { it.rowId }) { item ->
-                Column(
-                    Modifier
-                        .width(120.dp)
-                        .clickable {
-                            val encodedId = java.net.URLEncoder.encode(item.id, "UTF-8")
-                            val encodedName = java.net.URLEncoder.encode(item.name, "UTF-8")
-                            val encodedPoster = java.net.URLEncoder.encode(item.poster, "UTF-8")
-                            navController.navigate("detail/0/$type/$encodedId/$encodedName/$encodedPoster")
-                        }
-                ) {
-                    Box {
-                        AsyncImage(
-                            model = item.poster,
-                            contentDescription = item.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(2f / 3f)
-                                .clip(RoundedCornerShape(8.dp))
-                        )
-                        if (showProgress && item.durationMs > 0) {
-                            LinearProgressIndicator(
-                                progress = { item.progress.toFloat().coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                            )
-                        }
-                    }
-                    Text(item.name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+            items(items, key = { it.id }) { item ->
+                DiscoverCard(
+                    title = item.name,
+                    subtitle = title,
+                    coverUri = item.poster,
+                    badge = item.badge,
+                    coverAspectRatio = 2f / 3f,
+                    placeholderIcon = Icons.Filled.Movie,
+                    onClick = { onClick(item.id) }
+                )
             }
         }
     }
@@ -1242,12 +1276,22 @@ private fun MusicQuickChipsRow(
     onPlaylists: () -> Unit,
     onHistory: () -> Unit
 ) {
-    val chips = listOf(
+    QuickChipsRow(listOf(
         QuickChip("Tocar tudo", Icons.Filled.PlayArrow, com.moonlight.android.ui.theme.MoonlightRocketRed, onPlayAll),
         QuickChip("Embaralhar", Icons.Filled.Shuffle, com.moonlight.android.ui.theme.MoonlightLilac, onShuffle),
         QuickChip("Playlists", Icons.Filled.QueueMusic, com.moonlight.android.ui.theme.MoonlightStardust, onPlaylists),
         QuickChip("Biblioteca", Icons.Filled.History, com.moonlight.android.ui.theme.MoonlightMidPurple, onHistory)
-    )
+    ))
+}
+
+/**
+ * Fileira de chips bicolor (ícone num círculo sólido) — linguagem visual
+ * "Discover/My Courses" pedida pelo usuário (ver docs/PRODUCT_REBUILD.md,
+ * seção "Pós-Fase-1"). Generalizada a partir do topo da Música para também
+ * ser usada em Filmes/Séries (CatalogScreen) sem duplicar a UI dos chips.
+ */
+@Composable
+private fun QuickChipsRow(chips: List<QuickChip>) {
     androidx.compose.foundation.lazy.LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1284,6 +1328,27 @@ private fun MusicDiscoverCard(
     coverUri: String?,
     badge: String?,
     onClick: () -> Unit
+) = DiscoverCard(
+    title = title, subtitle = subtitle, coverUri = coverUri, badge = badge,
+    coverAspectRatio = 1f, placeholderIcon = Icons.Filled.MusicNote, onClick = onClick
+)
+
+/**
+ * Card com capa + título/subtítulo + selo no canto — linguagem visual
+ * "Discover/My Courses" pedida pelo usuário (ver docs/PRODUCT_REBUILD.md,
+ * seção "Pós-Fase-1"). Generalizado a partir do card de música (capa
+ * quadrada) para também cobrir pôsteres de Filmes/Séries (2:3), usado em
+ * CatalogScreen.
+ */
+@Composable
+private fun DiscoverCard(
+    title: String,
+    subtitle: String,
+    coverUri: String?,
+    badge: String?,
+    coverAspectRatio: Float,
+    placeholderIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
 ) {
     Column(
         Modifier
@@ -1297,18 +1362,18 @@ private fun MusicDiscoverCard(
                     model = coverUri,
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                    modifier = Modifier.fillMaxWidth().aspectRatio(coverAspectRatio).clip(RoundedCornerShape(16.dp))
                 )
             } else {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .aspectRatio(1f)
+                        .aspectRatio(coverAspectRatio)
                         .clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(placeholderIcon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (badge != null) {

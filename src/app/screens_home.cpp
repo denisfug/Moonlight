@@ -22,7 +22,8 @@ void drawSectionHeader(App &app, Canvas &c, Rect area, const std::string &title,
 }
 
 void drawPosterCard(App &app, Canvas &c, Rect r, const std::string &seed, const std::string &title,
-                    const std::string &subtitle, bool focused, double progress, const std::string &posterUrl)
+                    const std::string &subtitle, bool focused, double progress, const std::string &posterUrl,
+                    const std::string &badge)
 {
     if (focused) {
         int g = 10;   // grow
@@ -34,6 +35,13 @@ void drawPosterCard(App &app, Canvas &c, Rect r, const std::string &seed, const 
     else drawGeneratedArt(c, app.fonts, r, theme::Radius, seed, title, true);
     c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 1, theme::Border());
     if (progress >= 0) drawProgress(c, r.x + 14, r.bottom() - 16, r.w - 28, 6, progress, theme::Red, rgba(255, 255, 255, 50));
+    if (!badge.empty()) {
+        int bw = app.fonts.bold->measure(15, badge) + 20;
+        int bh = 24;
+        int bx = r.x + 10, by = r.y + 10;
+        c.fillRoundRect(bx, by, bw, bh, bh / 2, theme::Red);
+        app.fonts.bold->draw(c, bx + 10, by + (bh - app.fonts.bold->lineHeight(15)) / 2, 15, badge, theme::AccentText());
+    }
     if (!subtitle.empty()) {
         Font *f = app.fonts.regular;
         f->draw(c, r.x + 4, r.bottom() + 14, 20, f->ellipsize(20, subtitle, r.w - 8), focused ? theme::Text() : theme::TextMute());

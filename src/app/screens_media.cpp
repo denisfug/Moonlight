@@ -78,11 +78,11 @@ public:
         for (const auto &it : app.library.favorites())
             if (it.type == type_) favs.push_back(toPreview(it));
         if (!cont.empty()) {
-            Row r; r.title = "Continuar assistindo"; r.state = Row::Done; r.items = std::move(cont);
+            Row r; r.title = "Continuar assistindo"; r.state = Row::Done; r.items = std::move(cont); r.badge = "Continuando";
             rows_.push_back(std::move(r));
         }
         if (!favs.empty()) {
-            Row r; r.title = "Favoritos"; r.state = Row::Done; r.items = std::move(favs);
+            Row r; r.title = "Favoritos"; r.state = Row::Done; r.items = std::move(favs); r.badge = "Favorito";
             rows_.push_back(std::move(r));
         }
     }
@@ -323,7 +323,7 @@ public:
                 if (cx > area.right() || cx + kCardW < area.x) continue;
                 const auto &m = r.items[k];
                 std::string s2 = m.releaseInfo + (m.imdbRating.empty() ? "" : "  -  " + m.imdbRating);
-                drawPosterCard(app, c, {cx, cy, kCardW, kCardH}, m.id, m.name, s2, focusRow && int(k) == r.sel, -1, m.poster);
+                drawPosterCard(app, c, {cx, cy, kCardW, kCardH}, m.id, m.name, s2, focusRow && int(k) == r.sel, -1, m.poster, r.badge);
             }
             c.popClip();
         }
@@ -360,6 +360,10 @@ private:
         int ticket = 0, sel = 0;
         float scrollX = 0;
         bool search = false;
+        // Selo no card (ex.: "Continuando", "Favorito") — so preenchido pelas
+        // linhas de Favoritos/Continuar assistindo (ver addLibraryRows()),
+        // mesma linguagem visual ja aplicada no Android (Pos-Fase-1).
+        std::string badge;
     };
     static constexpr int kCardW = 212, kCardH = 318, kStep = 240, kRowH = 440;
     std::string type_;
