@@ -763,7 +763,16 @@ fun SettingsScreen(navController: NavController) {
                 ListItem(
                     headlineContent = { Text("Minha Conta") },
                     supportingContent = { Text("Perfil, conta Google e dispositivo") },
-                    leadingContent = { Icon(Icons.Filled.AccountCircle, null) },
+                    leadingContent = {
+                        Box(
+                            Modifier.size(36.dp).clip(RoundedCornerShape(50))
+                                .background(com.moonlight.android.ui.theme.MoonlightRocketRed),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.AccountCircle, null, Modifier.size(20.dp), tint = androidx.compose.ui.graphics.Color.White)
+                        }
+                    },
+                    trailingContent = { Icon(Icons.Filled.ChevronRight, null) },
                     modifier = Modifier.clickable { navController.navigate("account") }
                 )
                 HorizontalDivider()

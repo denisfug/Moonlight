@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -92,37 +93,64 @@ fun AccountScreen(navController: NavController) {
                         )
                     }
                 }
-                Spacer(Modifier.height(24.dp))
-                HorizontalDivider()
+                Spacer(Modifier.height(20.dp))
             }
 
+            // Card de conexão Google em destaque — antes era uma linha de lista
+            // igual às outras, fácil de passar batido ("não tem onde conectar").
+            // Mesma linguagem visual "Discover" (ícone num círculo colorido,
+            // card com fundo próprio) já usada na Música/Filmes/Séries.
             item {
-                ListItem(
-                    headlineContent = { Text("Conta Google") },
-                    supportingContent = {
-                        Text(
-                            when (val state = linkState) {
-                                is GoogleLinkState.Connected -> state.email
-                                is GoogleLinkState.Connecting -> "Conectando..."
-                                is GoogleLinkState.Error -> state.message
-                                GoogleLinkState.Disconnected -> "Não conectada"
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(20.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(44.dp).clip(CircleShape)
+                                    .background(com.moonlight.android.ui.theme.MoonlightRocketRed),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.AccountCircle, null, tint = androidx.compose.ui.graphics.Color.White)
                             }
-                        )
-                    },
-                    leadingContent = { Icon(Icons.Filled.AccountCircle, null) },
-                    trailingContent = {
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Conta Google", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    when (val state = linkState) {
+                                        is GoogleLinkState.Connected -> state.email
+                                        is GoogleLinkState.Connecting -> "Conectando..."
+                                        is GoogleLinkState.Error -> state.message
+                                        GoogleLinkState.Disconnected -> "Não conectada"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
                         when (linkState) {
-                            is GoogleLinkState.Connected -> OutlinedButton(onClick = { vm.disconnectGoogle() }) {
-                                Text("Desconectar")
+                            is GoogleLinkState.Connected -> OutlinedButton(
+                                onClick = { vm.disconnectGoogle() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Desconectar") }
+                            is GoogleLinkState.Connecting -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(Modifier.size(24.dp))
                             }
-                            is GoogleLinkState.Connecting -> CircularProgressIndicator(Modifier.size(20.dp))
-                            else -> Button(onClick = {
-                                signInLauncher.launch(vm.signInIntent())
-                            }) { Text("Conectar") }
+                            else -> Button(
+                                onClick = { signInLauncher.launch(vm.signInIntent()) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Filled.Login, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Conectar com o Google")
+                            }
                         }
                     }
-                )
-                HorizontalDivider()
+                }
+                Spacer(Modifier.height(16.dp))
             }
 
             // Capacidade separada da conta Google (brief "auditoria YouTube Music"):
