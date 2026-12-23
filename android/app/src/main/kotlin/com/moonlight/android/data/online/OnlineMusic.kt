@@ -1,0 +1,108 @@
+package com.moonlight.android.data.online
+
+import android.net.Uri
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.ResolvingDataSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+
+data class OnlineTrack(
+    val title: String,
+    val artist: String,
+    val uri: String,
+    val coverUrl: String?,
+    val durationMs: Long = 0
+)
+
+data class OnlinePlaylist(val name: String, val tracks: List<OnlineTrack>)
+
+/**
+ * Música online. Duas formas de URI, resolvidas só na hora de tocar:
+ *   youtube:<id>        → vídeo/faixa exata do YouTube Music
+ *   ytmatch:<busca>     → faixa vinda do Spotify: acha a equivalente no YT Music
+ */
+object OnlineMusic {
+    const val YT = "youtube"
+    const val MATCH = "ytmatch"
+
+    fun isOnline(uri: String) = uri.startsWith("$YT:") || uri.startsWith("$MATCH:")
+    fun matchUri(title: String, artist: String) = "$MATCH:" + Uri.encode("$title $artist".trim())
+
+    suspend fun search(query: String): List<OnlineTrack> = withContext(Dispatchers.IO) {
+        YtBridge.searchSongs(query).map { it.toOnline() }
+    }
+
+    suspend fun playlist(url: String): OnlinePlaylist = withContext(Dispatchers.IO) {
+        val p = YtBridge.playlist(normalizePlaylistUrl(url))
+        OnlinePlaylist(p.name, p.tracks.map { it.toOnline() })
+    }
+
+    private fun YtBridge.Track.toOnline() = OnlineTrack(
+        title = title, artist = artist, uri = "$YT:$id",
+        coverUrl = thumb.ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" },
+        durationMs = durationSec.coerceAtLeast(0) * 1000
+    )
+
+    private class Cached(val audio: YtBridge.Audio, val at: Long)
+    private val audioCache = ConcurrentHashMap<String, Cached>()
+    private val matchCache = ConcurrentHashMap<String, String>()
+    private const val TTL_MS = 3 * 60 * 60 * 1000L   // os links do YouTube vencem em ~6 h
+
+    /** Esquece o link guardado (ex.: venceu ou deu 403) para buscar um novo. */
+    fun invalidate(uri: String) {
+        videoIdOf(uri)?.let { audioCache.remove(it) }
+    }
+
+    private fun videoIdOf(uri: String): String? {
+        val u = Uri.parse(uri)
+        return if (u.scheme == MATCH) matchCache[u.schemeSpecificPart] else u.schemeSpecificPart
+    }
+
+    /** Roda na thread de carregamento do ExoPlayer, por isso pode bloquear. */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    val resolver = ResolvingDataSource.Resolver { spec: DataSpec ->
+        val uri = spec.uri
+        if (uri.scheme != YT && uri.scheme != MATCH) return@Resolver spec
+        try {
+            val key = uri.schemeSpecificPart
+            val id = if (uri.scheme == YT) key else matchCache.getOrPut(key) {
+                YtBridge.searchSongs(key).firstOrNull()?.id
+                    ?: throw IOException("Não achei \"$key\" no YouTube Music")
+            }
+            val cached = audioCache[id]?.takeIf { System.currentTimeMillis() - it.at < TTL_MS }
+            val audio = cached?.audio ?: YtBridge.audio(id).also {
+                audioCache[id] = Cached(it, System.currentTimeMillis())
+            }
+            val headers = buildMap {
+                put("User-Agent", audio.userAgent)
+                if (audio.web) {
+                    put("Origin", "https://www.youtube.com")
+                    put("Referer", "https://www.youtube.com")
+                }
+            }
+            spec.buildUpon()
+                .setUri(audio.url)
+                .setHttpMethod(DataSpec.HTTP_METHOD_POST)
+                .setHttpBody(byteArrayOf(0x78, 0))
+                .setHttpRequestHeaders(headers)
+                .build()
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw IOException(e.message ?: "Falha ao abrir a faixa no YouTube Music", e)
+        }
+    }
+}
+
+private val LIST_ID = Regex("""[?&]list=([A-Za-z0-9_-]+)""")
+
+fun isYouTubePlaylistLink(text: String): Boolean =
+    (text.contains("youtube.com") || text.contains("youtu.be")) && LIST_ID.containsMatchIn(text)
+
+fun normalizePlaylistUrl(text: String): String {
+    val id = LIST_ID.find(text)?.groupValues?.get(1) ?: text.trim()
+    return "https://www.youtube.com/playlist?list=" + id.removePrefix("VL")
+}

@@ -1,91 +1,81 @@
 package com.moonlight.android.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.moonlight.android.R
 
-// Outfit — a mesma fonte do Desktop/PS4 (assets/fonts/Outfit-*.ttf), copiada
-// para res/font/ para bater com a identidade visual do app de TV.
+// Títulos em Alfa Slab One (OFL), corpo em Outfit.
+val SlabFamily = FontFamily(Font(R.font.alfa_slab_one, FontWeight.Normal))
 private val OutfitFamily = FontFamily(
     Font(R.font.outfit_regular, FontWeight.Normal),
     Font(R.font.outfit_bold, FontWeight.Bold)
 )
 
-private val MoonlightTypography = Typography().let { base ->
+private val MoonlightTypography = Typography().let { b ->
+    fun androidx.compose.ui.text.TextStyle.slab() = copy(fontFamily = SlabFamily, fontWeight = FontWeight.Normal)
+    fun androidx.compose.ui.text.TextStyle.body() = copy(fontFamily = OutfitFamily)
+    fun androidx.compose.ui.text.TextStyle.bold() = copy(fontFamily = OutfitFamily, fontWeight = FontWeight.Bold)
     Typography(
-        displayLarge = base.displayLarge.copy(fontFamily = OutfitFamily),
-        displayMedium = base.displayMedium.copy(fontFamily = OutfitFamily),
-        displaySmall = base.displaySmall.copy(fontFamily = OutfitFamily),
-        headlineLarge = base.headlineLarge.copy(fontFamily = OutfitFamily),
-        headlineMedium = base.headlineMedium.copy(fontFamily = OutfitFamily),
-        headlineSmall = base.headlineSmall.copy(fontFamily = OutfitFamily),
-        titleLarge = base.titleLarge.copy(fontFamily = OutfitFamily),
-        titleMedium = base.titleMedium.copy(fontFamily = OutfitFamily),
-        titleSmall = base.titleSmall.copy(fontFamily = OutfitFamily),
-        bodyLarge = base.bodyLarge.copy(fontFamily = OutfitFamily),
-        bodyMedium = base.bodyMedium.copy(fontFamily = OutfitFamily),
-        bodySmall = base.bodySmall.copy(fontFamily = OutfitFamily),
-        labelLarge = base.labelLarge.copy(fontFamily = OutfitFamily),
-        labelMedium = base.labelMedium.copy(fontFamily = OutfitFamily),
-        labelSmall = base.labelSmall.copy(fontFamily = OutfitFamily)
+        displayLarge = b.displayLarge.slab(), displayMedium = b.displayMedium.slab(), displaySmall = b.displaySmall.slab(),
+        headlineLarge = b.headlineLarge.slab(), headlineMedium = b.headlineMedium.slab(), headlineSmall = b.headlineSmall.slab(),
+        titleLarge = b.titleLarge.slab(), titleMedium = b.titleMedium.bold(), titleSmall = b.titleSmall.bold(),
+        bodyLarge = b.bodyLarge.body(), bodyMedium = b.bodyMedium.body(), bodySmall = b.bodySmall.body(),
+        labelLarge = b.labelLarge.bold(), labelMedium = b.labelMedium.body(), labelSmall = b.labelSmall.body()
     )
 }
 
-// Paleta espacial — EXATAMENTE os mesmos hex de src/ui/theme.hpp (Desktop/PS4,
-// "Frente C+F: paleta espacial + assinatura sonora original"). Antes deste
-// ajuste o Android usava uma paleta aproximada mais antiga, sem o vermelho de
-// destaque (Rocket Red) — por isso parecia "não ter mudado" comparado ao PS4.
-// internal (não mais private): a nova direção visual de UI (chips/cards
-// coloridos em Screens.kt) referencia esses tokens diretamente em vez de
-// duplicar valores hex soltos no meio da tela.
-internal val MoonlightSpaceBlack = Color(0xFF0A0A14)   // theme::dark::Bg
-internal val MoonlightDeepPurple = Color(0xFF1A0A2E)   // theme::dark::BgCard
-internal val MoonlightMidPurple  = Color(0xFF231038)   // theme::dark::BgSurface
-internal val MoonlightLilac     = Color(0xFF9B6DFF)    // theme::dark::Highlight / BorderFoc
-internal val MoonlightRocketRed = Color(0xFFE8213A)    // theme::dark::Accent
-internal val MoonlightLunarWhite = Color(0xFFF0EEF8)   // theme::dark::Text
-internal val MoonlightStardust  = Color(0xFFB4AAD2)    // theme::dark::TextSub
+private val Navy = Color(0xFF14284B)
+private val Cream = Color(0xFFFDF0D5)
+val Yellow = Color(0xFFF9C04E)
+val Periwinkle = Color(0xFFB4C6F5)
+val Pink = Color(0xFFF9AFC3)
 
-private val DarkColorScheme = darkColorScheme(
-    primary = MoonlightRocketRed,
-    secondary = MoonlightLilac,
-    background = MoonlightSpaceBlack,
-    surface = MoonlightDeepPurple,
-    surfaceVariant = MoonlightMidPurple,
-    onPrimary = MoonlightLunarWhite,
-    onSecondary = MoonlightSpaceBlack,
-    onBackground = MoonlightLunarWhite,
-    onSurface = MoonlightLunarWhite,
-    outline = MoonlightLilac.copy(alpha = 0.3f),
-    onSurfaceVariant = MoonlightStardust,
+/** Cores da linguagem visual: papel creme, contorno marinho e sombra dura. */
+@Immutable
+data class RetroColors(
+    val paper: Color,      // fundo da tela
+    val card: Color,       // fundo dos cards
+    val ink: Color,        // contorno e texto
+    val inkSoft: Color,    // texto secundário
+    val shadow: Color,     // sombra dura
+    val glass: Color,      // tinta por cima do blur
+    val dark: Boolean
 )
 
-// Tema claro: mesmos tokens de src/ui/theme.hpp (namespace light).
-private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFFE8213A),
-    secondary = Color(0xFF9B6DFF),
-    background = Color(0xFFF5F3FF),
-    surface = Color(0xFFFFFFFF),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onBackground = Color(0xFF0F0C1E),
-    onSurface = Color(0xFF0F0C1E),
-)
+private val LightRetro = RetroColors(Cream, Color(0xFFFFFBF1), Navy, Color(0xFF52617F), Navy, Color(0xB3FFFBF1), false)
+private val DarkRetro = RetroColors(Color(0xFF0F1D36), Color(0xFF1A2D51), Cream, Color(0xFFB6C2DC), Color(0xFF060D1B), Color(0xA6182A4C), true)
+
+val LocalRetro = staticCompositionLocalOf { LightRetro }
+/** Tinta sempre marinho, para usar por cima de amarelo, azul e rosa nos dois temas. */
+val OnColor = Navy
 
 @Composable
-fun MoonlightTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
-) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = MoonlightTypography,
-        content = content
+fun MoonlightTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
+    val r = if (darkTheme) DarkRetro else LightRetro
+    val base = if (darkTheme) darkColorScheme() else lightColorScheme()
+    val scheme = base.copy(
+        primary = if (darkTheme) Yellow else Navy,
+        onPrimary = if (darkTheme) Navy else Cream,
+        primaryContainer = Yellow, onPrimaryContainer = Navy,
+        secondary = Periwinkle, onSecondary = Navy,
+        secondaryContainer = Periwinkle, onSecondaryContainer = Navy,
+        tertiary = Pink, onTertiary = Navy,
+        background = r.paper, onBackground = r.ink,
+        surface = r.paper, onSurface = r.ink,
+        surfaceVariant = r.card, onSurfaceVariant = r.inkSoft,
+        surfaceTint = Color.Transparent,
+        surfaceContainer = r.card, surfaceContainerLow = r.card, surfaceContainerHigh = r.card,
+        surfaceContainerHighest = r.card, surfaceContainerLowest = r.paper,
+        outline = r.ink.copy(alpha = 0.6f), outlineVariant = r.ink.copy(alpha = 0.18f)
     )
+    CompositionLocalProvider(LocalRetro provides r) {
+        MaterialTheme(colorScheme = scheme, typography = MoonlightTypography, content = content)
+    }
 }

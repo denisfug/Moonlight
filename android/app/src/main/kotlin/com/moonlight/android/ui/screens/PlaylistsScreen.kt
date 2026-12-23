@@ -11,16 +11,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.navigation.NavController
-import com.moonlight.android.ui.viewmodel.PlaybackViewModel
+import com.moonlight.android.ui.components.*
+import com.moonlight.android.ui.viewmodel.playableItem
 import com.moonlight.android.ui.viewmodel.PlaylistViewModel
-import kotlinx.coroutines.launch
 
 /**
  * Playlists de usuário — gap do Mochy Music resolvido localmente (Room),
@@ -35,7 +35,17 @@ fun PlaylistsScreen(navController: NavController) {
     val lastMessage by vm.lastMessage.collectAsStateWithLifecycle()
     var showCreateDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var deleteTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+    deleteTarget?.let { (id, plName) ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Excluir \"$plName\"?") },
+            text = { Text("A playlist some deste aparelho. As músicas não são apagadas.") },
+            confirmButton = { TextButton(onClick = { vm.delete(id); deleteTarget = null }) { Text("Excluir") } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancelar") } }
+        )
+    }
 
     LaunchedEffect(lastMessage) {
         lastMessage?.let {
@@ -77,6 +87,7 @@ fun PlaylistsScreen(navController: NavController) {
                 }
             )
         },
+        bottomBar = { ChromeSpacer() },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(onClick = { showCreateDialog = true }) {
@@ -102,25 +113,22 @@ fun PlaylistsScreen(navController: NavController) {
         } else {
             LazyColumn(contentPadding = padding) {
                 items(playlists, key = { it.id }) { pl ->
-                    ListItem(
-                        headlineContent = { Text(pl.name) },
-                        supportingContent = {
-                            Text("${pl.trackCount} faixa${if (pl.trackCount != 1) "s" else ""}")
-                        },
-                        leadingContent = { Icon(Icons.Filled.QueueMusic, null) },
-                        trailingContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { renameTarget = pl.id to pl.name }) {
-                                    Icon(Icons.Filled.Edit, "Renomear playlist")
-                                }
-                                IconButton(onClick = { vm.delete(pl.id) }) {
-                                    Icon(Icons.Filled.Delete, "Excluir playlist")
-                                }
+                    RetroCard(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+                        onClick = { navController.navigate("playlist/${pl.id}") }
+                    ) {
+                        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PlanetArt(pl.name, Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(pl.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${pl.trackCount} música${if (pl.trackCount != 1) "s" else ""}",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        },
-                        modifier = Modifier.clickable { navController.navigate("playlist/${pl.id}") }
-                    )
-                    HorizontalDivider()
+                            IconButton(onClick = { renameTarget = pl.id to pl.name }) { Icon(Icons.Filled.Edit, "Renomear playlist") }
+                            IconButton(onClick = { deleteTarget = pl.id to pl.name }) { Icon(Icons.Filled.Delete, "Excluir playlist") }
+                        }
+                    }
                 }
             }
         }
@@ -152,14 +160,16 @@ private fun PlaylistNameDialog(title: String, initialValue: String, onDismiss: (
 @Composable
 fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
     val vm: PlaylistViewModel = viewModel()
-    val pbVm: PlaybackViewModel = viewModel()
+    val pbVm = playbackViewModel()
+    val playback by pbVm.state.collectAsStateWithLifecycle()
     val items by vm.itemsOf(playlistId).collectAsStateWithLifecycle(initialValue = emptyList())
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val name = playlists.firstOrNull { it.id == playlistId }?.name ?: "Playlist"
     var showRenameDialog by remember { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val noPlaybackMessage = "Faixa importada (só metadados) — sem reprodução direta disponível"
+    fun playFrom(index: Int) {
+        pbVm.playQueue(items.map { playableItem(it.uri, it.title, it.artist, it.albumArtUri) }, index)
+        navController.navigate("player")
+    }
 
     if (showRenameDialog) {
         PlaylistNameDialog(
@@ -186,33 +196,9 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
                 }
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = { ChromeSpacer() },
         floatingActionButton = {
-            if (items.isNotEmpty()) {
-                FloatingActionButton(onClick = {
-                    val playable = items.filterNot { it.uri.startsWith("youtube:") }
-                    if (playable.isEmpty()) {
-                        scope.launch { snackbarHostState.showSnackbar(noPlaybackMessage) }
-                        return@FloatingActionButton
-                    }
-                    val mediaItems = playable.map { entry ->
-                        MediaItem.Builder()
-                            .setUri(entry.uri)
-                            .setMediaMetadata(
-                                MediaMetadata.Builder()
-                                    .setTitle(entry.title)
-                                    .setArtist(entry.artist)
-                                    .setArtworkUri(entry.albumArtUri?.let { android.net.Uri.parse(it) })
-                                    .build()
-                            )
-                            .build()
-                    }
-                    pbVm.playQueue(mediaItems, startIndex = 0)
-                    navController.navigate("player")
-                }) {
-                    Icon(Icons.Filled.PlayArrow, "Tocar tudo")
-                }
-            }
+            if (items.isNotEmpty()) RetroButton("Tocar tudo", { playFrom(0) }, icon = Icons.Filled.PlayArrow)
         }
     ) { padding ->
         if (items.isEmpty()) {
@@ -230,11 +216,11 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
         } else {
             LazyColumn(contentPadding = padding) {
                 itemsIndexed(items, key = { _, item -> item.id }) { index, entry ->
-                    ListItem(
-                        headlineContent = { Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(entry.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { Icon(Icons.Filled.MusicNote, null) },
-                        trailingContent = {
+                    TrackRow(
+                        entry.title, entry.artist, entry.albumArtUri, active = playback.uri == entry.uri,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        onClick = { playFrom(index) },
+                        trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
                                     onClick = { vm.moveItem(items, index, -1) },
@@ -254,18 +240,8 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
                                     Icon(Icons.Filled.Close, "Remover")
                                 }
                             }
-                        },
-                        modifier = Modifier.clickable {
-                            if (entry.uri.startsWith("youtube:")) {
-                                scope.launch { snackbarHostState.showSnackbar(noPlaybackMessage) }
-                            } else {
-                                pbVm.play(uri = entry.uri, title = entry.title, artist = entry.artist,
-                                    albumArtUri = entry.albumArtUri, isRadio = false)
-                                navController.navigate("player")
-                            }
                         }
                     )
-                    HorizontalDivider()
                 }
             }
         }

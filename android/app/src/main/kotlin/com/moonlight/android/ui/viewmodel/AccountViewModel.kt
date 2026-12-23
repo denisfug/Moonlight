@@ -11,6 +11,8 @@ import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.moonlight.android.data.AccountRepository
 import com.moonlight.android.data.GoogleAuth
 import com.moonlight.android.data.MoonlightAccountEntity
+import com.moonlight.android.data.MoonlightDatabase
+import com.moonlight.android.data.PlaylistRepository
 import com.moonlight.android.data.YouTubePlaylist
 import com.moonlight.android.data.YouTubePlaylistsApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,7 +99,14 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                 _linkState.value = GoogleLinkState.Connected(email)
                 loadPlaylists(account)
             } catch (e: com.google.android.gms.common.api.ApiException) {
-                _linkState.value = GoogleLinkState.Error("Falha no login Google (código ${e.statusCode})")
+                _linkState.value = GoogleLinkState.Error(
+                    when (e.statusCode) {
+                        10 -> "O Google ainda não conhece este app. Falta cadastrar no Google Cloud (passo a passo abaixo)."
+                        7 -> "Sem internet."
+                        12501 -> "Login cancelado."
+                        else -> "Falha no login Google (código ${e.statusCode})"
+                    }
+                )
             }
         }
     }
@@ -155,6 +164,24 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
                         e.message ?: "Falha ao carregar playlists do YouTube"
                     )
                 }
+        }
+    }
+
+    private val _importMessage = MutableStateFlow<String?>(null)
+    val importMessage: StateFlow<String?> = _importMessage
+
+    /** Copia uma playlist da conta (inclusive privada) para as playlists do app. */
+    fun importPlaylist(pl: YouTubePlaylist) {
+        val acc = GoogleAuth.lastSignedInAccount(app) ?: return
+        viewModelScope.launch {
+            _importMessage.value = "Importando \"${pl.title}\"..."
+            val result = GoogleAuth.fetchAccessToken(app, acc).mapCatching { YouTubePlaylistsApi(it).items(pl.id).getOrThrow() }
+            result.onSuccess { list ->
+                val repo = PlaylistRepository(MoonlightDatabase.get(app).playlistDao())
+                val id = repo.findOrCreate(pl.title)
+                val added = list.count { repo.addTrack(id, it.title, "", it.metadataRef, it.thumbnailUrl) }
+                _importMessage.value = "\"${pl.title}\": $added faixas adicionadas em Playlists"
+            }.onFailure { _importMessage.value = "Não deu para importar: ${it.message}" }
         }
     }
 

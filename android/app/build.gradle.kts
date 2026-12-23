@@ -13,8 +13,21 @@ android {
         applicationId = "com.moonlight.android"
         minSdk = 26          // Android 8.0 — ExoPlayer, MediaSession, Picture-in-Picture
         targetSdk = 34
-        versionCode = 150
-        versionName = "01.50"
+        versionCode = 160
+        versionName = "01.60"
+    }
+
+    // Assinatura de debug FIXA (versionada). Sem isto cada build da CI gerava uma
+    // chave aleatória: o SHA-1 mudava sempre, então o login Google (que
+    // identifica o app por pacote + SHA-1) nunca podia funcionar, e o Android
+    // recusava instalar uma versão por cima da outra.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
@@ -38,9 +51,17 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true   // exigido pelo NewPipeExtractor
     }
     kotlinOptions {
         jvmTarget = "17"
+        // O NewPipeExtractor sai compilado com um Kotlin mais novo; só usamos ele
+        // via Java (data/online/YtBridge.java), então o metadata não importa.
+        freeCompilerArgs += "-Xskip-metadata-version-check"
+    }
+    packaging {
+        resources.excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/DEPENDENCIES",
+            "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST")
     }
 
     testOptions {
@@ -56,7 +77,22 @@ android {
     }
 }
 
+configurations.all {
+    resolutionStrategy.force(
+        "org.jetbrains.kotlin:kotlin-stdlib:1.9.22",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.22",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.22"
+    )
+}
+
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.0.4")
+
+    // YouTube Music (busca + áudio via InnerTube), GPL-3.0 — ver NOTICE.md
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.2")
+    // Blur de vidro na barra/mini-player, Apache-2.0
+    implementation("dev.chrisbanes.haze:haze:0.6.2")
+
     // AndroidX core
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.appcompat:appcompat:1.6.1")

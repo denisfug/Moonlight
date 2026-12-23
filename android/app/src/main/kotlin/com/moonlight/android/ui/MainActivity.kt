@@ -1,53 +1,127 @@
 package com.moonlight.android.ui
 
+import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.moonlight.android.data.ThemeMode
+import com.moonlight.android.ui.components.BottomChrome
+import com.moonlight.android.ui.components.LocalChromeHeight
+import com.moonlight.android.ui.components.playbackViewModel
 import com.moonlight.android.ui.screens.*
 import com.moonlight.android.ui.theme.MoonlightTheme
+import com.moonlight.android.ui.viewmodel.OnlineViewModel
+import com.moonlight.android.ui.viewmodel.PrefsViewModel
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
 
 class MainActivity : ComponentActivity() {
+    private val online: OnlineViewModel by viewModels()
+    private val prefs: PrefsViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) handleLink(intent)
         setContent {
-            MoonlightTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    MoonlightApp()
-                }
+            val mode by prefs.theme.collectAsStateWithLifecycle()
+            val dark = when (mode) {
+                ThemeMode.DARK -> true
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                else -> false
             }
+            LaunchedEffect(dark) {
+                val style = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                            else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            if (mode != null) MoonlightTheme(dark) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MoonlightApp() }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    private fun handleLink(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme == "moonlight" && uri.host == "spotify") online.onSpotifyRedirect(uri)
+    }
+}
+
+private val chromeRoutes = setOf("music", "search", "movies", "series", "account", "playlists", "playlist/{id}", "library")
+
+@Composable
+fun MoonlightApp() {
+    val navController = rememberNavController()
+    val pbVm = playbackViewModel()
+    val playback by pbVm.state.collectAsStateWithLifecycle()
+    val entry by navController.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val showChrome = route in chromeRoutes
+    val haze = remember { HazeState() }
+    val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val chrome = if (showChrome) navInset + 66.dp + 22.dp + (if (playback.hasTrack) 68.dp else 0.dp) else navInset + 16.dp
+
+    CompositionLocalProvider(LocalChromeHeight provides chrome) {
+        Box(Modifier.fillMaxSize()) {
+            // O fundo entra no haze junto com o conteúdo, senão o vidro ficaria transparente nas áreas vazias.
+            Surface(Modifier.fillMaxSize().haze(haze), color = MaterialTheme.colorScheme.background) {
+                AppNavHost(navController)
+            }
+            if (showChrome) BottomChrome(
+                haze, route, playback, Modifier.align(Alignment.BottomCenter),
+                onTab = { r ->
+                    if (r != route) navController.navigate(r) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                onOpenPlayer = { navController.navigate("player") { launchSingleTop = true } },
+                onToggle = { if (playback.error != null) pbVm.retry() else pbVm.togglePause() },
+                onNext = { pbVm.skipNext() }
+            )
         }
     }
 }
 
 @Composable
-fun MoonlightApp() {
-    val navController = rememberNavController()
-    // "home" saiu da barra de navegacao principal (Fase 1, item 4 — nav reduzida
-    // a Musica/Filmes/Series); o app agora abre direto na primeira aba real.
+private fun AppNavHost(navController: androidx.navigation.NavHostController) {
     NavHost(navController = navController, startDestination = "music") {
-        composable("home")     { HomeScreen(navController) }
         composable("music")    { MusicScreen(navController) }
         composable("movies")   { CatalogScreen(navController, "movie") }
         composable("series")   { CatalogScreen(navController, "series") }
         composable("library")  { LibraryScreen(navController) }
-        composable("settings") { SettingsScreen(navController) }
         composable("sources") { SourcesScreen(navController) }
-        composable("account") { AccountScreen(navController) }
+        composable("account") { AccountHubScreen(navController) }
+        composable("search") { SearchScreen(navController) }
+        composable("youtube") { YouTubeScreen(navController) }
+        composable("spotify") { SpotifyScreen(navController) }
+        composable("sound") { SoundScreen(navController) }
         composable("addons") { AddonsScreen(navController) }
         composable("scrobble") { ScrobbleScreen(navController) }
         composable("playlists") { PlaylistsScreen(navController) }

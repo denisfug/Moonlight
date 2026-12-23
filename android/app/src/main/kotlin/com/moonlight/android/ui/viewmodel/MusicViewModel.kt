@@ -8,7 +8,7 @@ import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
+import com.moonlight.android.data.TrackMeta
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,16 +24,8 @@ data class LocalTrack(
     val albumArtUri: Uri?
 )
 
-fun LocalTrack.toMediaItem(): MediaItem = MediaItem.Builder()
-    .setUri(uri)
-    .setMediaMetadata(
-        MediaMetadata.Builder()
-            .setTitle(title)
-            .setArtist(artist)
-            .setArtworkUri(albumArtUri)
-            .build()
-    )
-    .build()
+fun LocalTrack.toMediaItem(): MediaItem =
+    playableItem(uri.toString(), title, artist, albumArtUri?.toString())
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -84,11 +76,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 val albumArtUri = ContentUris.withAppendedId(
                     Uri.parse("content://media/external/audio/albumart"), albumId
                 )
+                val (title, artist) = TrackMeta.clean(c.getString(titleCol) ?: "Sem título", c.getString(artistCol))
                 list.add(
                     LocalTrack(
                         id = id,
-                        title = c.getString(titleCol) ?: "Sem título",
-                        artist = c.getString(artistCol) ?: "Artista desconhecido",
+                        title = title,
+                        artist = artist,
                         album = c.getString(albumCol) ?: "Álbum desconhecido",
                         durationMs = c.getLong(durCol),
                         uri = ContentUris.withAppendedId(collection, id),

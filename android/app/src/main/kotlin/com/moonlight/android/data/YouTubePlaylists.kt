@@ -108,8 +108,13 @@ class YouTubePlaylistsApi(
 
     suspend fun items(playlistId: String): Result<List<YouTubePlaylistItem>> = withContext(Dispatchers.IO) {
         try {
+            val all = mutableListOf<YouTubePlaylistItem>()
+            var pageToken: String? = null
+            var pages = 0
+            do {
             val url = "$baseUrl/youtube/v3/playlistItems" +
-                "?part=snippet&playlistId=$playlistId&maxResults=50"
+                "?part=snippet&playlistId=$playlistId&maxResults=50" +
+                (pageToken?.let { "&pageToken=$it" } ?: "")
             val req = Request.Builder().url(url)
                 .header("Authorization", "Bearer $accessToken")
                 .build()
@@ -130,8 +135,11 @@ class YouTubePlaylistsApi(
                         ?.jsonObject?.get("url")?.jsonPrimitive?.content ?: ""
                     YouTubePlaylistItem(videoId, title, thumb)
                 }
-                Result.success(result)
+                all += result
+                pageToken = root["nextPageToken"]?.jsonPrimitive?.content
             }
+            } while (pageToken != null && ++pages < 100)
+            Result.success(all)
         } catch (e: Exception) {
             Result.failure(e)
         }

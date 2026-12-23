@@ -6,19 +6,18 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
-import com.moonlight.android.data.EqualizerController
-import com.moonlight.android.data.EqualizerPrefs
-import com.moonlight.android.data.EqualizerSettings
 import com.moonlight.android.data.LastFmApi
 import com.moonlight.android.data.ListenBrainzApi
 import com.moonlight.android.data.MoonlightDatabase
 import com.moonlight.android.data.MusicHistoryRepository
 import com.moonlight.android.data.ScrobbleConfig
 import com.moonlight.android.data.ScrobbleSettings
+import com.moonlight.android.data.online.OnlineTrack
 import com.moonlight.android.service.MoonlightPlaybackService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -37,7 +36,27 @@ data class PlaybackState(
     val isLoading: Boolean = false,
     val shuffleEnabled: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,  // OFF, ONE ou ALL
-)
+    val uri: String = "",
+    val error: String? = null,
+) {
+    val hasTrack: Boolean get() = uri.isNotBlank() || title.isNotBlank()
+}
+
+/** Item de fila. O mediaId carrega a URI, porque o MediaController pode descartá-la no caminho até o serviço. */
+fun playableItem(uri: String, title: String, artist: String, artworkUri: String?): MediaItem =
+    MediaItem.Builder()
+        .setMediaId(uri)
+        .setUri(uri)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artist)
+                .setArtworkUri(artworkUri?.takeIf { it.isNotBlank() }?.let { android.net.Uri.parse(it) })
+                .build()
+        )
+        .build()
+
+fun OnlineTrack.toMediaItem(): MediaItem = playableItem(uri, title, artist, coverUrl)
 
 /**
  * Singleton-like ViewModel que mantém o MediaController conectado ao MoonlightPlaybackService.
@@ -56,31 +75,26 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         MusicHistoryRepository(MoonlightDatabase.get(getApplication<Application>().applicationContext).musicHistoryDao())
     }
 
-    // Persistência do equalizador e configuração de scrobble (DataStore).
-    private val equalizerSettings: EqualizerSettings by lazy {
-        EqualizerSettings(getApplication<Application>().applicationContext)
-    }
     private val scrobbleSettings: ScrobbleSettings by lazy {
         ScrobbleSettings(getApplication<Application>().applicationContext)
     }
-    private var cachedEqPrefs: EqualizerPrefs = EqualizerPrefs()
     private var cachedScrobbleConfig: ScrobbleConfig = ScrobbleConfig()
 
     init {
         connectController()
-        viewModelScope.launch { equalizerSettings.prefs.collect { cachedEqPrefs = it } }
         viewModelScope.launch { scrobbleSettings.config.collect { cachedScrobbleConfig = it } }
-        // Poll position a cada segundo enquanto tocando
+        // Posição 4x por segundo (letra sincronizada precisa); scrobble conta 1x por segundo.
         viewModelScope.launch {
+            var ticks = 0
             while (true) {
-                delay(1000)
+                delay(250)
                 val c = controller ?: continue
                 if (c.isPlaying) {
                     _state.value = _state.value.copy(
                         positionMs = c.currentPosition,
                         durationMs = c.duration.coerceAtLeast(0)
                     )
-                    advanceScrobbleTracker(_state.value)
+                    if (++ticks % 4 == 0) advanceScrobbleTracker(_state.value)
                 }
             }
         }
@@ -95,17 +109,54 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             controller = controllerFuture!!.get()
             controller?.addListener(playerListener)
             controller?.let { c ->
+                val m = c.mediaMetadata
                 _state.value = _state.value.copy(
                     shuffleEnabled = c.shuffleModeEnabled,
-                    repeatMode = c.repeatMode
+                    repeatMode = c.repeatMode,
+                    title = m.title?.toString() ?: "",
+                    artist = m.artist?.toString() ?: "",
+                    albumArtUri = m.artworkUri?.toString(),
+                    uri = c.currentMediaItem?.mediaId ?: "",
+                    isPlaying = c.isPlaying,
+                    positionMs = c.currentPosition,
+                    durationMs = c.duration.coerceAtLeast(0)
                 )
+                pending?.invoke(c)
+                pending = null
             }
         }, ctx.mainExecutor)
     }
 
+    // Toque dado antes de o serviço terminar de conectar: guarda e executa quando conectar.
+    private var pending: ((MediaController) -> Unit)? = null
+    private fun withController(action: (MediaController) -> Unit) {
+        controller?.let(action) ?: run { pending = action }
+    }
+
     private val playerListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val item = mediaItem ?: return
+            _state.value = _state.value.copy(uri = item.mediaId, positionMs = 0, durationMs = 0, error = null)
+            val m = item.mediaMetadata
+            if (!_state.value.isRadio && item.mediaId.isNotBlank()) viewModelScope.launch {
+                historyRepo.record(
+                    title = m.title?.toString() ?: "", artist = m.artist?.toString() ?: "",
+                    uri = item.mediaId, albumArtUri = m.artworkUri?.toString()
+                )
+            }
+        }
+        override fun onPlayerError(error: PlaybackException) {
+            val cause = generateSequence<Throwable>(error) { it.cause }.last()
+            _state.value = _state.value.copy(
+                isLoading = false, isPlaying = false,
+                error = cause.message?.take(140) ?: "Não consegui tocar esta faixa"
+            )
+        }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            _state.value = _state.value.copy(isPlaying = isPlaying, isLoading = false)
+            _state.value = _state.value.copy(
+                isPlaying = isPlaying, isLoading = _state.value.isLoading && !isPlaying,
+                error = if (isPlaying) null else _state.value.error
+            )
         }
         override fun onPlaybackStateChanged(state: Int) {
             _state.value = _state.value.copy(
@@ -135,46 +186,36 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Toca uma faixa local ou URL de rádio/stream. */
+    /** Toca uma faixa só (local, stream, rádio ou YouTube Music). */
     fun play(uri: String, title: String, artist: String = "", albumArtUri: String? = null, isRadio: Boolean = false) {
-        val c = controller ?: return
-        val mediaItem = MediaItem.Builder()
-            .setUri(uri)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setArtist(artist)
-                    .setArtworkUri(albumArtUri?.let { android.net.Uri.parse(it) })
-                    .build()
-            )
-            .build()
-        c.setMediaItem(mediaItem)
-        c.prepare()
-        c.play()
-        _state.value = PlaybackState(
-            title = title,
-            artist = artist,
-            albumArtUri = albumArtUri,
-            isPlaying = true,
-            isRadio = isRadio,
-            isLoading = true
-        )
-        if (!isRadio) {
-            viewModelScope.launch {
-                historyRepo.record(title = title, artist = artist, uri = uri, albumArtUri = albumArtUri)
-            }
-        }
+        _state.value = _state.value.copy(isRadio = isRadio)
+        start(listOf(playableItem(uri, title, artist, albumArtUri)), 0)
         resetScrobbleTrackerIfNewTrack(title = title, artist = artist, album = null, isRadio = isRadio)
     }
 
-    /** Toca uma lista de faixas (álbum / playlist). */
+    /** Toca uma fila a partir de [startIndex]; o fade entre faixas depende de haver próxima. */
     fun playQueue(items: List<MediaItem>, startIndex: Int = 0) {
-        val c = controller ?: return
-        c.setMediaItems(items, startIndex, 0L)
-        c.prepare()
-        c.play()
-        _state.value = _state.value.copy(isPlaying = true, isLoading = true)
+        if (items.isEmpty()) return
+        _state.value = _state.value.copy(isRadio = false)
+        start(items, startIndex)
     }
+
+    private fun start(items: List<MediaItem>, index: Int) {
+        val first = items[index]
+        _state.value = _state.value.copy(
+            title = first.mediaMetadata.title?.toString() ?: "",
+            artist = first.mediaMetadata.artist?.toString() ?: "",
+            albumArtUri = first.mediaMetadata.artworkUri?.toString(),
+            uri = first.mediaId, isLoading = true, error = null, positionMs = 0, durationMs = 0
+        )
+        withController { c ->
+            c.setMediaItems(items, index, 0L)
+            c.prepare()
+            c.play()
+        }
+    }
+
+    fun retry() = withController { it.prepare(); it.play() }
 
     fun togglePause() {
         val c = controller ?: return
@@ -198,7 +239,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setShuffleEnabled(enabled: Boolean) {
-        controller?.shuffleModeEnabled = enabled
+        withController { it.shuffleModeEnabled = enabled }
     }
 
     /** Alterna entre OFF -> ALL -> ONE -> OFF (recurso nativo do ExoPlayer/MediaController). */
@@ -209,68 +250,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
             else -> Player.REPEAT_MODE_OFF
         }
-    }
-
-    // ── Equalizador nativo (android.media.audiofx.Equalizer) ──────────
-    // Ver data/EqualizerController.kt e docs/MOCHY_MUSIC_COMPARISON.md.
-    // Sem persistência entre reinícios do app ainda (próximo passo).
-
-    private var equalizer: EqualizerController? = null
-
-    private val _eqBands = MutableStateFlow<List<EqualizerController.Band>>(emptyList())
-    val eqBands: StateFlow<List<EqualizerController.Band>> = _eqBands
-
-    private val _eqEnabled = MutableStateFlow(false)
-    val eqEnabled: StateFlow<Boolean> = _eqEnabled
-
-    var eqLevelRangeMb: Pair<Int, Int> = 0 to 0
-        private set
-
-    /** Garante um EqualizerController válido para o audioSessionId atual (recria se mudou). */
-    private fun ensureEqualizer(): EqualizerController? {
-        // MediaController (Media3 session) não expõe audioSessionId — o id vem do
-        // ExoPlayer real dentro do MoonlightPlaybackService, no mesmo processo.
-        val sessionId = MoonlightPlaybackService.audioSessionId.value
-        if (sessionId == 0 || sessionId == androidx.media3.common.C.AUDIO_SESSION_ID_UNSET) return null
-        if (equalizer == null || equalizer?.sessionId != sessionId) {
-            equalizer?.release()
-            equalizer = runCatching { EqualizerController(sessionId) }.getOrNull()
-            // Reaplica as configurações salvas (DataStore) ao criar um novo controller.
-            equalizer?.let { eq ->
-                eq.enabled = cachedEqPrefs.enabled
-                cachedEqPrefs.levels.forEach { (idx, lvl) ->
-                    runCatching { eq.setBandLevel(idx, lvl) }
-                }
-            }
-        }
-        return equalizer
-    }
-
-    /** Chamar ao abrir a UI do equalizador — popula o estado atual (ou vazio se indisponível). */
-    fun refreshEqualizer() {
-        val eq = ensureEqualizer()
-        if (eq == null) {
-            _eqBands.value = emptyList()
-            return
-        }
-        eqLevelRangeMb = eq.levelRangeMb
-        _eqBands.value = eq.bands()
-        _eqEnabled.value = eq.enabled
-    }
-
-    fun setEqualizerBand(index: Int, levelMb: Int) {
-        val eq = ensureEqualizer() ?: return
-        eq.setBandLevel(index, levelMb)
-        _eqBands.value = eq.bands()
-        val snapshot = cachedEqPrefs.levels
-        viewModelScope.launch { equalizerSettings.setBandLevel(index, levelMb, snapshot) }
-    }
-
-    fun setEqualizerEnabled(enabled: Boolean) {
-        val eq = ensureEqualizer() ?: return
-        eq.enabled = enabled
-        _eqEnabled.value = enabled
-        viewModelScope.launch { equalizerSettings.setEnabled(enabled) }
     }
 
     // ── Scrobble (Last.fm + ListenBrainz) ──────────────────────────────
@@ -354,7 +333,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
-        equalizer?.release()
         controller?.removeListener(playerListener)
         MediaController.releaseFuture(controllerFuture ?: return)
     }
