@@ -295,12 +295,33 @@ puro da seção "Reproduzidas recentemente"). Tokens de cor em `Theme.kt`
 passaram de `private` para `internal` para serem reaproveitados fora do
 arquivo do tema.
 
-**Ainda não feito** (próximo, mesma direção): levar o mesmo tratamento para
-o topo de Filmes/Séries (Android) e para o equivalente no Desktop (Canvas
-imperativo — mais trabalhoso, precisa do mesmo cuidado que o resto desta
-fase); e, se o usuário gostar da direção, considerar um mascote próprio do
-Moonlight (nos moldes do "FADEK" mostrado) para estados vazios/onboarding —
-ainda não decidido, não implementado.
+**Segundo passo (Android + Desktop, implementado e compilado via CI,
+dez/2026)** — retomado após a pausa para a auditoria do YouTube Music e a
+análise de gaps do Mochy Music, a pedido explícito do usuário ("Sim,
+estender pra Filmes/Séries e Desktop"):
+
+- **Android (`CatalogScreen`, Filmes/Séries)**: mesmo busca em pílula +
+  fileira de chips bicolor (generalizada de `MusicQuickChipsRow` para
+  `QuickChipsRow`, reutilizável, não duplicada) com ações reais
+  (Continuar/Favoritos/Fontes/Atualizar); os cards de pôster passaram a
+  usar `DiscoverCard` (generalizado de `MusicDiscoverCard`, aspecto 2:3
+  em vez de quadrado) com selo "Continuando"/"Favorito" nas prateleiras de
+  Continuar assistindo/Favoritos — essas prateleiras antes usavam
+  `LibraryShelf` (pôster + nome, sem selo), removido por ficar sem uso.
+- **Desktop (`CatalogScreen`, Filmes/Séries)**: `drawPosterCard` ganhou um
+  parâmetro `badge` opcional (selo arredondado no canto superior esquerdo,
+  mesmo estilo do selo "DEMONSTRACAO" já usado em `DetailScreen`); as
+  linhas de Continuar assistindo/Favoritos (já existentes desde a Fase 1,
+  item 6) agora desenham esse selo. A Música no Desktop já tinha seu
+  próprio mecanismo de selo (fonte YouTube/JioSaavn em `screens_music.cpp`)
+  de uma sessão anterior, então não foi alterada aqui.
+
+**Ainda não feito** (se o usuário quiser ir além): o campo de busca em
+pílula e a fileira de chips coloridos no Desktop (mudança maior na UI
+imperativa em Canvas, mais arriscada — avaliada mas não feita nesta
+passada); e, se o usuário gostar da direção, considerar um mascote próprio
+do Moonlight (nos moldes do "FADEK" mostrado) para estados vazios/
+onboarding — ainda não decidido, não implementado.
 
 ---
 
