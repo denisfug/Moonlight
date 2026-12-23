@@ -61,6 +61,9 @@ interface PlaylistDao {
     @Query("SELECT name FROM playlist WHERE id = :playlistId LIMIT 1")
     suspend fun nameOf(playlistId: Long): String?
 
+    @Query("SELECT id FROM playlist WHERE name = :name LIMIT 1")
+    suspend fun idByName(name: String): Long?
+
     @Insert
     suspend fun insertPlaylist(playlist: PlaylistEntity): Long
 
@@ -101,6 +104,10 @@ class PlaylistRepository(private val dao: PlaylistDao) {
     fun itemsOf(playlistId: Long): Flow<List<PlaylistItemEntity>> = dao.itemsOf(playlistId)
 
     suspend fun create(name: String): Long = dao.insertPlaylist(PlaylistEntity(name = name))
+
+    /** Usa a playlist existente com esse nome exato, ou cria uma nova. Usado pela importação
+     * (ver [MochyImport]) para ser seguro rodar mais de uma vez sem duplicar playlists. */
+    suspend fun findOrCreate(name: String): Long = dao.idByName(name) ?: dao.insertPlaylist(PlaylistEntity(name = name))
 
     suspend fun delete(playlistId: Long) = dao.deletePlaylistWithItems(playlistId)
 

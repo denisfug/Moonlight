@@ -20,6 +20,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.navigation.NavController
 import com.moonlight.android.ui.viewmodel.PlaybackViewModel
 import com.moonlight.android.ui.viewmodel.PlaylistViewModel
+import kotlinx.coroutines.launch
 
 /**
  * Playlists de usuário — gap do Mochy Music resolvido localmente (Room),
@@ -31,8 +32,17 @@ import com.moonlight.android.ui.viewmodel.PlaylistViewModel
 fun PlaylistsScreen(navController: NavController) {
     val vm: PlaylistViewModel = viewModel()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val lastMessage by vm.lastMessage.collectAsStateWithLifecycle()
     var showCreateDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(lastMessage) {
+        lastMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            vm.consumeMessage()
+        }
+    }
 
     if (showCreateDialog) {
         PlaylistNameDialog(
@@ -59,9 +69,15 @@ fun PlaylistsScreen(navController: NavController) {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Filled.ArrowBack, "Voltar")
                     }
+                },
+                actions = {
+                    IconButton(onClick = { vm.importFromMochy() }) {
+                        Icon(Icons.Filled.Download, "Importar do Mochy Music")
+                    }
                 }
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(onClick = { showCreateDialog = true }) {
                 Icon(Icons.Filled.Add, "Nova playlist")
@@ -141,6 +157,9 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val name = playlists.firstOrNull { it.id == playlistId }?.name ?: "Playlist"
     var showRenameDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val noPlaybackMessage = "Faixa importada (só metadados) — sem reprodução direta disponível"
 
     if (showRenameDialog) {
         PlaylistNameDialog(
@@ -167,10 +186,16 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
                 }
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (items.isNotEmpty()) {
                 FloatingActionButton(onClick = {
-                    val mediaItems = items.map { entry ->
+                    val playable = items.filterNot { it.uri.startsWith("youtube:") }
+                    if (playable.isEmpty()) {
+                        scope.launch { snackbarHostState.showSnackbar(noPlaybackMessage) }
+                        return@FloatingActionButton
+                    }
+                    val mediaItems = playable.map { entry ->
                         MediaItem.Builder()
                             .setUri(entry.uri)
                             .setMediaMetadata(
@@ -231,9 +256,13 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
                             }
                         },
                         modifier = Modifier.clickable {
-                            pbVm.play(uri = entry.uri, title = entry.title, artist = entry.artist,
-                                albumArtUri = entry.albumArtUri, isRadio = false)
-                            navController.navigate("player")
+                            if (entry.uri.startsWith("youtube:")) {
+                                scope.launch { snackbarHostState.showSnackbar(noPlaybackMessage) }
+                            } else {
+                                pbVm.play(uri = entry.uri, title = entry.title, artist = entry.artist,
+                                    albumArtUri = entry.albumArtUri, isRadio = false)
+                                navController.navigate("player")
+                            }
                         }
                     )
                     HorizontalDivider()

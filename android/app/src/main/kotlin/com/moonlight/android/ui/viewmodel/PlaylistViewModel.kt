@@ -3,6 +3,7 @@ package com.moonlight.android.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.moonlight.android.data.MochyImport
 import com.moonlight.android.data.MoonlightDatabase
 import com.moonlight.android.data.PlaylistItemEntity
 import com.moonlight.android.data.PlaylistRepository
@@ -61,5 +62,20 @@ class PlaylistViewModel(application: Application) : AndroidViewModel(application
 
     fun consumeMessage() {
         _lastMessage.value = null
+    }
+
+    /** Importa a biblioteca pessoal do Mochy Music empacotada em assets/import/
+     * (ver MochyImport.kt). Seguro chamar mais de uma vez. */
+    fun importFromMochy() {
+        viewModelScope.launch {
+            val playlists = MochyImport.loadBundled(getApplication())
+            if (playlists.isEmpty()) {
+                _lastMessage.value = "Nenhum dado do Mochy Music encontrado para importar"
+                return@launch
+            }
+            val result = MochyImport.importInto(repo, playlists)
+            _lastMessage.value = "Importado: ${result.tracksAdded} faixas novas em ${result.playlistsCreated} playlists" +
+                if (result.tracksSkipped > 0) " (${result.tracksSkipped} já existiam)" else ""
+        }
     }
 }
