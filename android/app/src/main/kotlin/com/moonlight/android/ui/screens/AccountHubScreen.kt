@@ -119,7 +119,7 @@ private fun HubRow(title: String, subtitle: String, icon: ImageVector, color: Co
 @Composable
 fun Choice(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val r = LocalRetro.current
-    RetroCard(modifier, PillShape, if (on) Yellow else r.card, 3.dp, onClick) {
+    RetroCard(modifier, PillShape, if (on) Yellow else r.card, 3.dp, onClick = onClick) {
         Text(
             label, Modifier.align(Alignment.Center).padding(horizontal = 14.dp, vertical = 13.dp),
             style = MaterialTheme.typography.labelLarge, color = if (on) OnColor else r.ink, maxLines = 1

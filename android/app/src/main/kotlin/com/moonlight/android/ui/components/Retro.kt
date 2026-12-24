@@ -119,7 +119,7 @@ fun RetroButton(
     enabled: Boolean = true
 ) {
     val ink = if (enabled) OnColor else LocalRetro.current.inkSoft
-    RetroCard(modifier, PillShape, if (enabled) fill else fill.copy(alpha = 0.35f).compositeOver(LocalRetro.current.card), 3.dp, if (enabled) onClick else null) {
+    RetroCard(modifier, PillShape, if (enabled) fill else fill.copy(alpha = 0.35f).compositeOver(LocalRetro.current.card), 3.dp, onClick = if (enabled) onClick else null) {
         Row(
             Modifier.heightIn(min = 48.dp).padding(horizontal = 20.dp).align(Alignment.Center),
             verticalAlignment = Alignment.CenterVertically
@@ -136,7 +136,7 @@ fun RetroButton(
 @Composable
 fun RoundIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, fill: Color = LocalRetro.current.card) {
     val tint = if (fill == LocalRetro.current.card) LocalRetro.current.ink else OnColor
-    RetroCard(modifier.size(51.dp), CircleShape, fill, 3.dp, onClick) {
+    RetroCard(modifier.size(51.dp), CircleShape, fill, 3.dp, onClick = onClick) {
         Icon(icon, label, Modifier.size(22.dp).align(Alignment.Center), tint = tint)
     }
 }
