@@ -23,3 +23,6 @@
 -dontwarn org.mozilla.javascript.tools.**
 -dontwarn java.beans.**
 -dontwarn javax.script.**
+# Só existem na JVM de desktop; no Android o Rhino usa o modo interpretado
+-dontwarn jdk.dynalink.**
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
