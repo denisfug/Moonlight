@@ -8,6 +8,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -28,6 +34,7 @@ import com.moonlight.android.data.ThemeMode
 import com.moonlight.android.ui.components.BottomChrome
 import com.moonlight.android.ui.components.LocalChromeHeight
 import com.moonlight.android.ui.components.playbackViewModel
+import com.moonlight.android.ui.components.prefsViewModel
 import com.moonlight.android.ui.screens.*
 import com.moonlight.android.ui.theme.MoonlightTheme
 import com.moonlight.android.ui.viewmodel.OnlineViewModel
@@ -72,7 +79,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val chromeRoutes = setOf("music", "search", "movies", "series", "account", "playlists", "playlist/{id}", "library")
+private val chromeRoutes = setOf("music", "search", "movies", "series", "account", "playlists", "playlist/{id}", "library",
+    "artist/{id}?name={name}", "collection/{id}?p={p}", "discography/{id}?p={p}&t={t}")
 
 @Composable
 fun MoonlightApp() {
@@ -82,18 +90,22 @@ fun MoonlightApp() {
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val showChrome = route in chromeRoutes
+    val wantsGlass by prefsViewModel().glass.collectAsStateWithLifecycle()
+    // Só existe desfoque em tempo real do Android 12 em diante; em aparelho com pouca memória fica desligado.
+    val lowRam = (LocalContext.current.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
+    val glass = wantsGlass && android.os.Build.VERSION.SDK_INT >= 31 && !lowRam
     val haze = remember { HazeState() }
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val chrome = if (showChrome) navInset + 66.dp + 22.dp + (if (playback.hasTrack) 68.dp else 0.dp) else navInset + 16.dp
+    val chrome = if (showChrome) navInset + 66.dp + 22.dp + (if (playback.hasTrack) 62.dp else 0.dp) else navInset + 16.dp
 
     CompositionLocalProvider(LocalChromeHeight provides chrome) {
         Box(Modifier.fillMaxSize()) {
             // O fundo entra no haze junto com o conteúdo, senão o vidro ficaria transparente nas áreas vazias.
-            Surface(Modifier.fillMaxSize().haze(haze), color = MaterialTheme.colorScheme.background) {
+            Surface(if (glass && showChrome) Modifier.fillMaxSize().haze(haze) else Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 AppNavHost(navController)
             }
             if (showChrome) BottomChrome(
-                haze, route, playback, Modifier.align(Alignment.BottomCenter),
+                if (glass) haze else null, route, playback, pbVm.position, Modifier.align(Alignment.BottomCenter),
                 onTab = { r ->
                     if (r != route) navController.navigate(r) {
                         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -111,7 +123,20 @@ fun MoonlightApp() {
 
 @Composable
 private fun AppNavHost(navController: androidx.navigation.NavHostController) {
-    NavHost(navController = navController, startDestination = "music") {
+    NavHost(navController = navController, startDestination = "music",
+        enterTransition = { fadeIn(tween(130)) }, exitTransition = { fadeOut(tween(80)) },
+        popEnterTransition = { fadeIn(tween(130)) }, popExitTransition = { fadeOut(tween(80)) }
+    ) {
+        composable("artist/{id}?name={name}", arguments = listOf(
+            navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null }
+        )) { e -> ArtistScreen(navController, e.arguments?.getString("id")?.takeIf { it != "_" }, e.arguments?.getString("name")) }
+        composable("collection/{id}?p={p}", arguments = listOf(
+            navArgument("p") { type = NavType.StringType; nullable = true; defaultValue = null }
+        )) { e -> CollectionScreen(navController, e.arguments?.getString("id").orEmpty(), e.arguments?.getString("p")) }
+        composable("discography/{id}?p={p}&t={t}", arguments = listOf(
+            navArgument("p") { type = NavType.StringType; nullable = true; defaultValue = null },
+            navArgument("t") { type = NavType.StringType; nullable = true; defaultValue = null }
+        )) { e -> DiscographyScreen(navController, e.arguments?.getString("id").orEmpty(), e.arguments?.getString("p"), e.arguments?.getString("t") ?: "Discografia") }
         composable("music")    { MusicScreen(navController) }
         composable("movies")   { CatalogScreen(navController, "movie") }
         composable("series")   { CatalogScreen(navController, "series") }
@@ -122,6 +147,7 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
         composable("youtube") { YouTubeScreen(navController) }
         composable("spotify") { SpotifyScreen(navController) }
         composable("sound") { SoundScreen(navController) }
+        composable("playerstyle") { PlayerStyleScreen(navController) }
         composable("addons") { AddonsScreen(navController) }
         composable("scrobble") { ScrobbleScreen(navController) }
         composable("playlists") { PlaylistsScreen(navController) }
@@ -132,7 +158,10 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
             val id = backStackEntry.arguments?.getLong("id") ?: 0L
             PlaylistDetailScreen(navController, id)
         }
-        composable("player") { PlayerScreen(navController) }
+        composable("player",
+            enterTransition = { slideInVertically(tween(240)) { it } }, exitTransition = { fadeOut(tween(80)) },
+            popEnterTransition = { fadeIn(tween(130)) }, popExitTransition = { slideOutVertically(tween(200)) { it } }
+        ) { PlayerScreen(navController) }
         // Detalhe de filme/série (Fase 1, item 5) — sourceId=0 sinaliza para
         // MetaDetailViewModel/AddonSourceManager tentar todas as fontes
         // habilitadas (usado quando se chega aqui por um item de

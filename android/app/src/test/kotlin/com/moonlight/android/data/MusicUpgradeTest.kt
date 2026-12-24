@@ -4,7 +4,6 @@ import com.moonlight.android.data.online.SpotifyParser
 import com.moonlight.android.data.online.isYouTubePlaylistLink
 import com.moonlight.android.data.online.normalizePlaylistUrl
 import com.moonlight.android.service.crossfadeVolumes
-import com.moonlight.android.service.effectiveFadeMs
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -26,12 +25,6 @@ class MusicUpgradeTest {
         assertEquals(0f, crossfadeVolumes(1f).first, 0.001f)
         assertEquals(1f, crossfadeVolumes(1f).second, 0.001f)
         for (i in 0..10) { val (a, b) = crossfadeVolumes(i / 10f); assertEquals(1f, a * a + b * b, 0.001f) }
-    }
-
-    @Test fun `fade nunca passa de um quarto da faixa`() {
-        assertEquals(5000, effectiveFadeMs(5000, 180_000))
-        assertEquals(2500, effectiveFadeMs(5000, 10_000))
-        assertEquals(0, effectiveFadeMs(5000, -1))
     }
 
     @Test fun `presets do equalizador interpolam entre frequencias`() {

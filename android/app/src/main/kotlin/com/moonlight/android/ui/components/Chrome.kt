@@ -13,12 +13,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moonlight.android.ui.theme.LocalRetro
 import com.moonlight.android.ui.theme.OnColor
 import com.moonlight.android.ui.theme.Yellow
@@ -26,6 +29,7 @@ import com.moonlight.android.ui.viewmodel.PlaybackState
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeChild
+import kotlinx.coroutines.flow.StateFlow
 
 private data class Tab(val label: String, val icon: ImageVector, val route: String)
 
@@ -43,29 +47,28 @@ val LocalChromeHeight = compositionLocalOf { 0.dp }
 @Composable
 fun ChromeSpacer(extra: Dp = 0.dp) = Spacer(Modifier.height(LocalChromeHeight.current + extra))
 
-@Composable
-private fun Modifier.glass(haze: HazeState, shape: androidx.compose.ui.graphics.Shape): Modifier {
-    val r = LocalRetro.current
-    return clip(shape)
-        .hazeChild(haze, shape, HazeStyle(tint = r.glass, blurRadius = 24.dp, noiseFactor = 0.04f))
-        .border(2.dp, r.ink, shape)
-}
-
-/** Barra e mini-player de vidro: o conteúdo passa por trás desfocado. */
+/** Barra e mini-player num vidro só: o conteúdo passa por trás desfocado. [haze] nulo = vidro desligado. */
 @Composable
 fun BottomChrome(
-    haze: HazeState, route: String?, state: PlaybackState, modifier: Modifier = Modifier,
+    haze: HazeState?, route: String?, state: PlaybackState, position: StateFlow<Long>, modifier: Modifier = Modifier,
     onTab: (String) -> Unit, onOpenPlayer: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit
 ) {
+    val r = LocalRetro.current
+    val shape = RoundedCornerShape(26.dp)
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier.padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 10.dp).fillMaxWidth()
+            .clip(shape)
+            .then(
+                if (haze != null) Modifier.hazeChild(haze, shape, HazeStyle(tint = r.glass, blurRadius = 18.dp, noiseFactor = 0f))
+                else Modifier.background(r.card)
+            )
+            .border(2.dp, r.ink, shape)
     ) {
-        if (state.hasTrack) MiniPlayer(haze, state, onOpenPlayer, onToggle, onNext)
-        Row(
-            Modifier.fillMaxWidth().height(66.dp).glass(haze, RoundedCornerShape(24.dp)).padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        if (state.hasTrack) {
+            MiniPlayer(state, position, onOpenPlayer, onToggle, onNext)
+            HorizontalDivider(thickness = 2.dp, color = r.ink)
+        }
+        Row(Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { t ->
                 val on = t.route == route
                 Column(
@@ -78,8 +81,8 @@ fun BottomChrome(
                             .background(if (on) Yellow else Color.Transparent)
                             .then(if (on) Modifier.border(2.dp, OnColor, PillShape) else Modifier),
                         contentAlignment = Alignment.Center
-                    ) { Icon(t.icon, null, Modifier.size(19.dp), tint = if (on) OnColor else LocalRetro.current.ink) }
-                    Text(t.label, style = MaterialTheme.typography.labelSmall, color = LocalRetro.current.ink, maxLines = 1)
+                    ) { Icon(t.icon, null, Modifier.size(19.dp), tint = if (on) OnColor else r.ink) }
+                    Text(t.label, style = MaterialTheme.typography.labelSmall, color = r.ink, maxLines = 1)
                 }
             }
         }
@@ -87,9 +90,9 @@ fun BottomChrome(
 }
 
 @Composable
-private fun MiniPlayer(haze: HazeState, s: PlaybackState, onOpen: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit) {
+private fun MiniPlayer(s: PlaybackState, position: StateFlow<Long>, onOpen: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit) {
     val r = LocalRetro.current
-    Box(Modifier.fillMaxWidth().height(60.dp).glass(haze, RoundedCornerShape(20.dp)).clickable(onClick = onOpen)) {
+    Box(Modifier.fillMaxWidth().height(60.dp).clickable(onClick = onOpen)) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(s.albumArtUri, s.title, Modifier.size(42.dp).clip(CircleShape).border(2.dp, r.ink, CircleShape))
             Spacer(Modifier.width(10.dp))
@@ -103,9 +106,10 @@ private fun MiniPlayer(haze: HazeState, s: PlaybackState, onOpen: () -> Unit, on
             }
             IconButton(onClick = onNext) { Icon(Icons.Filled.SkipNext, "Próxima", tint = r.ink) }
         }
-        if (s.durationMs > 0) Box(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth(s.positionMs.toFloat().div(s.durationMs).coerceIn(0f, 1f))
-                .height(4.dp).background(Yellow)
-        )
+        val now = position.collectAsStateWithLifecycle()
+        // Lê a posição só ao desenhar: a barra anda sem refazer a tela.
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).drawBehind {
+            if (s.durationMs > 0) drawRect(Yellow, size = Size(size.width * (now.value.toFloat() / s.durationMs).coerceIn(0f, 1f), size.height))
+        })
     }
 }

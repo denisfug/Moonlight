@@ -7,8 +7,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.moonlight.android.data.AppPrefs
 import com.moonlight.android.data.MoonlightDatabase
+import com.moonlight.android.data.PlayerLook
+import com.moonlight.android.data.PlayerStyle
 import com.moonlight.android.data.PlaylistRepository
 import com.moonlight.android.data.ThemeMode
+import com.moonlight.android.data.online.CatalogCard
+import com.moonlight.android.data.online.MusicCatalog
 import com.moonlight.android.data.online.OnlineMusic
 import com.moonlight.android.data.online.OnlinePlaylist
 import com.moonlight.android.data.online.OnlineTrack
@@ -19,6 +23,7 @@ import com.moonlight.android.data.online.SpotifyRepository
 import com.moonlight.android.data.online.isYouTubePlaylistLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +34,8 @@ data class SearchState(
     val loading: Boolean = false,
     val results: List<OnlineTrack> = emptyList(),
     val error: String? = null,
-    val searched: String = ""
+    val searched: String = "",
+    val artists: List<CatalogCard> = emptyList()
 )
 
 /** Busca no YouTube Music, importação por link e conta Spotify. Vive na Activity. */
@@ -60,7 +66,8 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
         _search.value = SearchState(loading = true, searched = q)
         searchJob = viewModelScope.launch {
             _search.value = try {
-                SearchState(results = OnlineMusic.search(q), searched = q)
+                val artists = async { runCatching { MusicCatalog.searchArtists(q) }.getOrDefault(emptyList()) }
+                SearchState(results = OnlineMusic.search(q), searched = q, artists = artists.await().take(3))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -97,6 +104,9 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
         spotify.disconnect(); _spotifyPlaylists.value = emptyList(); "Spotify desconectado"
     }
 
+    /** Guarda um álbum ou playlist do catálogo nas playlists do app. */
+    fun saveCollection(name: String, tracks: List<OnlineTrack>) = work("Salvando...") { save(OnlinePlaylist(name, tracks)) }
+
     fun consumeMessage() { _message.value = null }
 
     private suspend fun save(pl: OnlinePlaylist): String {
@@ -126,7 +136,11 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
 class PrefsViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = AppPrefs(app)
     val theme: StateFlow<ThemeMode?> = prefs.theme.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val fade: StateFlow<Int> = prefs.fadeSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, AppPrefs.DEFAULT_FADE)
+    val autoMix = prefs.autoMix.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val glass = prefs.glass.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val look = prefs.look.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerLook.of(PlayerStyle.RETRO))
     fun setTheme(m: ThemeMode) { viewModelScope.launch { prefs.setTheme(m) } }
-    fun setFade(s: Int) { viewModelScope.launch { prefs.setFadeSeconds(s) } }
+    fun setAutoMix(on: Boolean) { viewModelScope.launch { prefs.setAutoMix(on) } }
+    fun setGlass(on: Boolean) { viewModelScope.launch { prefs.setGlass(on) } }
+    fun setLook(l: PlayerLook) { viewModelScope.launch { prefs.setLook(l) } }
 }

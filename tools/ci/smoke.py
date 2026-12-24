@@ -1,7 +1,8 @@
-"""Percorre o app no emulador e salva prints em /tmp/out."""
+"""Percorre o app no emulador, mede fluidez contra o APK anterior e salva prints em /tmp/out."""
 import os, re, subprocess, time, xml.etree.ElementTree as ET
 
 PKG = "com.moonlight.android.debug"
+NEW = "android/app/build/outputs/apk/release/app-release.apk"
 OUT = "/tmp/out"
 os.makedirs(OUT, exist_ok=True)
 log = open(f"{OUT}/steps.txt", "w")
@@ -9,86 +10,103 @@ log = open(f"{OUT}/steps.txt", "w")
 def note(*a):
     print(*a, flush=True); print(*a, file=log, flush=True)
 
-def adb(*a, **k):
-    return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=90, **k).stdout
+def adb(*a):
+    try: return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=120).stdout
+    except subprocess.TimeoutExpired: note("timeout", a[:3]); return ""
+
+def sh(*a): return adb("shell", *map(str, a))
 
 def shot(name):
     with open(f"{OUT}/{name}.png", "wb") as f:
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, timeout=60)
 
 def nodes():
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-    try:
-        return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml")).iter("node"))
-    except ET.ParseError:
-        return []
+    sh("rm", "-f", "/sdcard/ui.xml"); sh("uiautomator", "dump", "/sdcard/ui.xml")
+    try: return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml")).iter("node"))
+    except ET.ParseError: return []
 
-def tap(text, last=False):
-    for _ in range(4):
+def tap(text, last=False, tries=4, wait=1.5):
+    for _ in range(tries):
         hit = [n for n in nodes() if text in (n.get("text") or "") or text == (n.get("content-desc") or "")]
         if hit:
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[-1 if last else 0].get("bounds")))
-            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
-            time.sleep(1.5)
+            sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); time.sleep(wait)
             return True
         time.sleep(1)
-    note("NAO ACHEI:", text)
+    note("NAO ACHEI:", text); return False
+
+def swipe(y1, y2, ms=300, wait=0.6): sh("input", "swipe", 540, y1, 540, y2, ms); time.sleep(wait)
+def find(text, n=8):
+    for _ in range(n):
+        if any(text in (x.get("text") or "") for x in nodes()): return True
+        swipe(1500, 700)
     return False
+def back(): sh("input", "keyevent", 4); time.sleep(1.2)
+def texts(n=8): return [x.get("text") for x in nodes() if x.get("text")][:n]
 
-def back():
-    adb("shell", "input", "keyevent", "4"); time.sleep(1.2)
+def launch():
+    sh("am", "force-stop", PKG); sh("am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); time.sleep(7)
 
-def playing():
-    d = adb("shell", "dumpsys", "media_session")
-    m = re.findall(r"state=PlaybackState \{state=(\w+)[^,]*, position=(\d+)", d)
-    t = re.findall(r"description=(.*)", d)
-    return m[:1], t[:1]
+def install(apk):
+    adb("uninstall", PKG); note(apk, adb("install", "-r", apk).split()[-1:])
+    for p in ("READ_MEDIA_AUDIO", "POST_NOTIFICATIONS"): sh("pm", "grant", PKG, f"android.permission.{p}")
 
-adb("logcat", "-c")
-adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
-adb("shell", "mkdir", "-p", "/sdcard/Music")
-for f in os.listdir("/tmp/mp3"):
-    adb("push", f"/tmp/mp3/{f}", "/sdcard/Music/")
-adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
-note(adb("install", "-r", "android/app/build/outputs/apk/debug/app-debug.apk"))
-for p in ("READ_MEDIA_AUDIO", "POST_NOTIFICATIONS"):
-    adb("shell", "pm", "grant", PKG, f"android.permission.{p}")
-time.sleep(3)
-adb("shell", "am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity")
-time.sleep(9)
-shot("01_musica")
+def frames(label):
+    d = sh("dumpsys", "gfxinfo", PKG)
+    g = lambda k: (re.search(k + r"[^\d]*([\d.]+)", d) or [0, "?"])[1]
+    note(f"  {label}: quadros={g('Total frames rendered')} engasgos={g('Janky frames')} p50={g('50th percentile')}ms p90={g('90th percentile')}ms p95={g('95th percentile')}ms")
 
-tap("Primeira Volta"); time.sleep(3); shot("02_player"); note("tocando", playing())
-time.sleep(17); note("depois do fade", playing()); shot("03_apos_fade")
-back(); shot("04_musica_mini")
-adb("shell", "input", "swipe", "500", "1700", "500", "900", "300"); time.sleep(1); shot("05_blur")
-tap("Conta", last=True); shot("06_conta")
-tap("Equalizador e fade"); tap("Trap"); shot("07_som"); back()
-tap("Spotify"); shot("08_spotify"); tap("open.spotify.com")
-adb("shell", "input", "text", "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"); time.sleep(2)
-adb("shell", "input", "keyevent", "111"); time.sleep(1)
-tap("Importar playlist"); time.sleep(10); shot("16b_spotify_link")
-note("spotify:", [n.get("text") for n in nodes() if n.get("text")][:5]); back()
-tap("YouTube Music"); shot("09_youtube"); back()
-tap("Biblioteca do Mochy") or (adb("shell", "input", "swipe", "500", "1700", "500", "600", "300"), time.sleep(1), tap("Biblioteca do Mochy"))
-time.sleep(4); shot("10_conta_fim")
-tap("Filmes", last=True); shot("11_filmes")
-tap("Buscar", last=True); shot("12_buscar")
-tap("Música, artista ou link"); adb("shell", "input", "text", "coldplay%ssparks"); adb("shell", "input", "keyevent", "66")
-time.sleep(14); shot("13_resultados")
-hit = [n for n in nodes() if (n.get("text") or "").startswith("Sparks")]
-if hit:
-    tap("Sparks"); time.sleep(14); shot("14_player_online"); note("online", playing()); time.sleep(4); note("online+4s", playing()); back()
-else:
-    note("busca online sem resultado")
-tap("Música", last=True); tap("Playlists"); shot("15_playlists"); tap("(Mochy)"); shot("16_playlist"); back(); back()
-adb("shell", "am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); time.sleep(2)
-tap("Conta", last=True)
-adb("shell", "input", "swipe", "500", "1500", "500", "300", "400"); time.sleep(1)
-tap("Escuro"); time.sleep(1); shot("17_escuro_conta")
-tap("Música", last=True); time.sleep(1); shot("18_escuro_musica")
-adb("shell", "input", "swipe", "500", "1500", "500", "500", "400"); time.sleep(1); tap("Rastro", last=True); time.sleep(3); shot("19_escuro_player")
+def perf(name):
+    note("FLUIDEZ", name); launch()
+    tap("Conta", last=True); find("Biblioteca do Mochy"); tap("Biblioteca do Mochy"); time.sleep(5)
+    tap("Música", last=True); tap("Tocar tudo"); time.sleep(3); back()
+    tap("Playlists"); tap("Magic"); time.sleep(3)
+    sh("dumpsys", "gfxinfo", PKG, "reset")
+    for _ in range(8): swipe(1500, 500, 120, 0.7)
+    for _ in range(4): swipe(600, 1600, 120, 0.7)
+    frames("rolar playlist com capas, tocando")
+    back(); back(); time.sleep(1)
+    xs = [130, 335, 540, 745, 950]
+    sh("dumpsys", "gfxinfo", PKG, "reset")
+    for i in range(15): sh("input", "tap", xs[i % 5], 2210); time.sleep(0.8)
+    frames("trocar de aba")
+
+sh("settings", "put", "global", "hide_error_dialogs", 1)
+note("tela", sh("wm", "size").strip())
+sh("mkdir", "-p", "/sdcard/Music")
+for f in os.listdir("/tmp/mp3"): adb("push", f"/tmp/mp3/{f}", "/sdcard/Music/")
+sh("content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
+if os.path.exists("/tmp/old.apk"):
+    install("/tmp/old.apk"); perf("ANTES (01.60)")
+install(NEW); perf("AGORA")
+
+adb("logcat", "-c"); launch(); shot("01_musica")
+tap("Primeira Volta"); time.sleep(4); shot("02_player_retro")
+sh("cmd", "media_session", "dispatch", "play") if "state=PLAYING" not in sh("dumpsys", "media_session") and "state=3" not in sh("dumpsys", "media_session") else None
+swipe(1700, 500); swipe(1700, 500); time.sleep(3); shot("03_player_rolado"); note("rolado:", texts(14))
+swipe(1700, 500); shot("04_player_artista")
+swipe(400, 1900, 200); swipe(400, 1900, 200); swipe(400, 1900, 200)
+time.sleep(14); shot("05_passagem")
+time.sleep(14); note("transicao:", [l.split("Crossfade: ")[-1] for l in adb("logcat", "-d", "-s", "Crossfade").splitlines() if "Crossfade: " in l])
+tap("Estilo do player"); shot("06_estilos")
+for i, st in enumerate(["Vidro", "Tonal", "Vinil", "Pôster", "Letra"]):
+    if not any(st == (n.get("text") or "") for n in nodes()): sh("input", "swipe", 900, 700, 350, 700, 300); time.sleep(1)
+    hit = [n for n in nodes() if n.get("text") == st]
+    if hit:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", max(60, min(1020, (x1 + x2) // 2)), y1 - 300); time.sleep(1)
+    else: note("sem estilo", st)
+    if st == "Tonal": shot("06b_estilos")
+    if not any("Ver no player" in (n.get("text") or "") for n in nodes()): swipe(1600, 700)
+    tap("Ver no player"); time.sleep(2); shot(f"07_{i}_{st}"); tap("Estilo do player")
+back(); back()
+launch(); tap("Buscar", last=True); tap("Música, artista ou link"); sh("input", "text", "coldplay"); sh("input", "keyevent", 66); time.sleep(9); shot("08_busca")
+tap("Ver artista"); time.sleep(7); shot("09_artista"); note("artista:", texts())
+swipe(1700, 600); swipe(1700, 600); time.sleep(2); shot("10_discografia")
+if tap("Ver tudo"): time.sleep(5); shot("11_grade"); tap("Parachutes") or tap("Ghost Stories"); time.sleep(6); shot("12_album"); note("album:", texts()); back(); back()
+for _ in range(9): swipe(1800, 300, 150, 0.4)
+time.sleep(1); shot("13_historia")
+launch(); tap("Conta", last=True); find("Escuro"); tap("Escuro"); tap("Música", last=True); shot("14_escuro")
 raw = adb("logcat", "-d")
 with open(f"{OUT}/log.txt", "w") as f:
-    f.write("\n".join(l for l in raw.splitlines() if re.search(r"Crossfade|AndroidRuntime|FATAL|ExoPlayerImpl|moonlight|newpipe", l))[-60000:])
+    f.write("\n".join(l for l in raw.splitlines() if re.search(r"Crossfade|FATAL|E AndroidRuntime|ExoPlayerImpl|newpipe", l))[-60000:])
 note("CRASH" if "FATAL EXCEPTION" in raw else "sem crash")

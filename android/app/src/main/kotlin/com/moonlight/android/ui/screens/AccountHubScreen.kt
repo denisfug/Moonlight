@@ -26,7 +26,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.moonlight.android.data.AudioFx
-import com.moonlight.android.data.AppPrefs
 import com.moonlight.android.data.EqPreset
 import com.moonlight.android.data.ThemeMode
 import com.moonlight.android.data.online.SpotifyRepository
@@ -50,9 +49,11 @@ private const val GOOGLE_SHA1 = "E6:10:A1:17:F4:AD:9F:54:33:F0:E7:DF:D9:3A:C4:25
 fun AccountHubScreen(navController: NavController) {
     val prefs = prefsViewModel()
     val theme by prefs.theme.collectAsStateWithLifecycle()
-    val fade by prefs.fade.collectAsStateWithLifecycle()
+    val mix by prefs.autoMix.collectAsStateWithLifecycle()
+    val glass by prefs.glass.collectAsStateWithLifecycle()
+    val look by prefs.look.collectAsStateWithLifecycle()
     val fx by AudioFx.state.collectAsStateWithLifecycle()
-    val google by viewModel<AccountViewModel>().linkState.collectAsStateWithLifecycle()
+    val google by appViewModel<AccountViewModel>().linkState.collectAsStateWithLifecycle()
     val spotify by onlineViewModel().spotifyAccount.collectAsStateWithLifecycle()
     val playlistsVm: PlaylistViewModel = viewModel()
     val imported by playlistsVm.lastMessage.collectAsStateWithLifecycle()
@@ -71,14 +72,26 @@ fun AccountHubScreen(navController: NavController) {
         HubRow("Fontes de filmes e séries", "Addons de catálogo", Icons.Filled.Extension, Pink) { navController.navigate("addons") }
         SectionTitle("Som")
         HubRow(
-            "Equalizador e fade",
-            (if (fx.enabled) "EQ ${fx.preset?.label ?: "personalizado"}" else "EQ desligado") + if (fade > 0) " · fade de $fade s" else " · sem fade",
+            "Equalizador e transição",
+            (if (fx.enabled) "EQ ${fx.preset?.label ?: "personalizado"}" else "EQ desligado") + if (mix) " · transição automática" else " · sem transição",
             Icons.Filled.GraphicEq, Yellow
         ) { navController.navigate("sound") }
         SectionTitle("Aparência")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ThemeMode.entries.forEach { m ->
                 Choice(m.label, theme == m, Modifier.weight(1f)) { prefs.setTheme(m) }
+            }
+        }
+        HubRow("Estilo do player", look.style.label, Icons.Filled.Palette, Pink) { navController.navigate("playerstyle") }
+        RetroCard(Modifier.fillMaxWidth(), lift = 3.dp, onClick = { prefs.setGlass(!glass) }) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconDot(Icons.Filled.BlurOn, Periwinkle, 44.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Barra de vidro", style = MaterialTheme.typography.titleMedium)
+                    Text("Se a rolagem pesar no seu celular, desligue", style = MaterialTheme.typography.bodySmall, color = LocalRetro.current.inkSoft)
+                }
+                Switch(glass, { prefs.setGlass(it) })
             }
         }
         SectionTitle("Seus dados")
@@ -104,7 +117,7 @@ private fun HubRow(title: String, subtitle: String, icon: ImageVector, color: Co
 }
 
 @Composable
-private fun Choice(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun Choice(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val r = LocalRetro.current
     RetroCard(modifier, PillShape, if (on) Yellow else r.card, 3.dp, onClick) {
         Text(
@@ -166,7 +179,7 @@ private fun CopyLine(label: String, value: String) {
 
 @Composable
 fun YouTubeScreen(navController: NavController) {
-    val vm: AccountViewModel = viewModel()
+    val vm: AccountViewModel = appViewModel()
     val link by vm.linkState.collectAsStateWithLifecycle()
     val playlists by vm.playlistsState.collectAsStateWithLifecycle()
     val note by vm.importMessage.collectAsStateWithLifecycle()
@@ -276,16 +289,17 @@ fun SpotifyScreen(navController: NavController) {
 fun SoundScreen(navController: NavController) {
     playbackViewModel()   // garante o serviço de áudio ligado, que é o dono do equalizador
     val prefs = prefsViewModel()
-    val fade by prefs.fade.collectAsStateWithLifecycle()
+    val mix by prefs.autoMix.collectAsStateWithLifecycle()
     val fx by AudioFx.state.collectAsStateWithLifecycle()
     val r = LocalRetro.current
     val colors = SliderDefaults.colors(thumbColor = r.ink, activeTrackColor = r.ink, inactiveTrackColor = r.ink.copy(alpha = 0.2f))
 
     Page("Som", navController) {
-        Panel("Fade entre músicas", "Uma abaixa enquanto a outra sobe. Ao pular, a próxima também entra suave.") {
-            var v by remember(fade) { mutableFloatStateOf(fade.toFloat()) }
-            Text(if (v.roundToInt() == 0) "Desligado" else "${v.roundToInt()} segundos", style = MaterialTheme.typography.titleMedium)
-            Slider(v, { v = it }, valueRange = 0f..AppPrefs.MAX_FADE.toFloat(), steps = AppPrefs.MAX_FADE - 1, onValueChangeFinished = { prefs.setFade(v.roundToInt()) }, colors = colors)
+        Panel("Transição automática", "No finzinho da música, ela abaixa enquanto a próxima sobe. O app escuta as duas e escolhe o momento e a duração sozinho, pulando silêncios.") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (mix) "Ligada" else "Desligada", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Switch(mix, { prefs.setAutoMix(it) })
+            }
         }
         Panel("Equalizador") {
             if (!fx.available) Text("O equalizador deste aparelho ainda não respondeu. Toque uma música e volte aqui.", style = MaterialTheme.typography.bodyMedium)

@@ -56,7 +56,8 @@ object OnlineMusic {
         videoIdOf(uri)?.let { audioCache.remove(it) }
     }
 
-    private fun videoIdOf(uri: String): String? {
+    /** ID do vídeo por trás da URI; nulo se a busca do Spotify ainda não foi resolvida. */
+    fun videoIdOf(uri: String): String? {
         val u = Uri.parse(uri)
         return if (u.scheme == MATCH) matchCache[u.schemeSpecificPart] else u.schemeSpecificPart
     }

@@ -70,9 +70,9 @@ jobs:
           path: android/app/build/reports/tests/testDebugUnitTest
           retention-days: 14
 
-      - name: Build APK debug
+      - name: Build APK otimizado
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Get version
         id: version
@@ -82,14 +82,14 @@ jobs:
 
       - name: Rename APK
         run: |
-          mv android/app/build/outputs/apk/debug/app-debug.apk \
-             android/app/build/outputs/apk/debug/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
+          mv android/app/build/outputs/apk/release/app-release.apk \
+             android/app/build/outputs/apk/release/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
 
       - name: Upload APK artifact (Actions — download temporário)
         uses: actions/upload-artifact@v4
         with:
           name: Moonlight-HB-${{ steps.version.outputs.version }}-android
-          path: android/app/build/outputs/apk/debug/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
+          path: android/app/build/outputs/apk/release/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
           retention-days: 30
 
       - name: Criar GitHub Release (apenas em tags v*)
@@ -112,12 +112,11 @@ jobs:
             2. No celular: **Configurações → Segurança → Instalar apps desconhecidos** → ativar para o seu navegador/gerenciador de arquivos
             3. Abra o arquivo APK e toque em **Instalar**
 
-            > ⚠️ Esta é uma build de **debug** para testes. Build de release assinada em breve.
-          files: android/app/build/outputs/apk/debug/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
+          files: android/app/build/outputs/apk/release/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
           draft: false
           prerelease: true
 
       - name: APK info
         run: |
           echo "✅ APK gerado:"
-          ls -lh android/app/build/outputs/apk/debug/*.apk
+          ls -lh android/app/build/outputs/apk/release/*.apk

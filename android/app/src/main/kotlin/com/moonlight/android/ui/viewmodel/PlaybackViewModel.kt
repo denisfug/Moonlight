@@ -30,7 +30,6 @@ data class PlaybackState(
     val artist: String = "",
     val albumArtUri: String? = null,
     val isPlaying: Boolean = false,
-    val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val isRadio: Boolean = false,       // rádio = live, sem seek
     val isLoading: Boolean = false,
@@ -67,6 +66,14 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state
 
+    /** Separada de [state] de propósito: muda 4x por segundo e só a barra e a letra precisam dela. */
+    private val _position = MutableStateFlow(0L)
+    val position: StateFlow<Long> = _position
+
+    /** Próximas da fila, para a seção "A seguir". */
+    private val _upNext = MutableStateFlow<List<MediaItem>>(emptyList())
+    val upNext: StateFlow<List<MediaItem>> = _upNext
+
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
 
@@ -90,10 +97,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 delay(250)
                 val c = controller ?: continue
                 if (c.isPlaying) {
-                    _state.value = _state.value.copy(
-                        positionMs = c.currentPosition,
-                        durationMs = c.duration.coerceAtLeast(0)
-                    )
+                    _position.value = c.currentPosition
+                    val d = c.duration.coerceAtLeast(0)
+                    if (d != _state.value.durationMs) _state.value = _state.value.copy(durationMs = d)
                     if (++ticks % 4 == 0) advanceScrobbleTracker(_state.value)
                 }
             }
@@ -118,9 +124,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                     albumArtUri = m.artworkUri?.toString(),
                     uri = c.currentMediaItem?.mediaId ?: "",
                     isPlaying = c.isPlaying,
-                    positionMs = c.currentPosition,
                     durationMs = c.duration.coerceAtLeast(0)
                 )
+                _position.value = c.currentPosition
+                refreshQueue()
                 pending?.invoke(c)
                 pending = null
             }
@@ -133,10 +140,33 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         controller?.let(action) ?: run { pending = action }
     }
 
+    private fun refreshQueue() {
+        val c = controller ?: return
+        val out = mutableListOf<MediaItem>()
+        val t = c.currentTimeline
+        var i = c.currentMediaItemIndex
+        while (out.size < 20 && !t.isEmpty) {
+            i = t.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
+            if (i == androidx.media3.common.C.INDEX_UNSET) break
+            out += c.getMediaItemAt(i)
+        }
+        _upNext.value = out
+    }
+
+    /** Pula para uma faixa mostrada em "A seguir". */
+    fun playFromQueue(item: MediaItem) = withController { c ->
+        val i = (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it) == item }
+            ?: (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == item.mediaId } ?: return@withController
+        c.seekTo(i, 0L); c.play()
+    }
+
     private val playerListener = object : Player.Listener {
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = refreshQueue()
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val item = mediaItem ?: return
-            _state.value = _state.value.copy(uri = item.mediaId, positionMs = 0, durationMs = 0, error = null)
+            _state.value = _state.value.copy(uri = item.mediaId, durationMs = 0, error = null)
+            _position.value = 0
+            refreshQueue()
             val m = item.mediaMetadata
             if (!_state.value.isRadio && item.mediaId.isNotBlank()) viewModelScope.launch {
                 historyRepo.record(
@@ -165,6 +195,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             _state.value = _state.value.copy(shuffleEnabled = shuffleModeEnabled)
+            refreshQueue()
         }
         override fun onRepeatModeChanged(repeatMode: Int) {
             _state.value = _state.value.copy(repeatMode = repeatMode)
@@ -206,8 +237,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             title = first.mediaMetadata.title?.toString() ?: "",
             artist = first.mediaMetadata.artist?.toString() ?: "",
             albumArtUri = first.mediaMetadata.artworkUri?.toString(),
-            uri = first.mediaId, isLoading = true, error = null, positionMs = 0, durationMs = 0
+            uri = first.mediaId, isLoading = true, error = null, durationMs = 0
         )
+        _position.value = 0
         withController { c ->
             c.setMediaItems(items, index, 0L)
             c.prepare()
@@ -224,6 +256,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun seekTo(positionMs: Long) {
+        _position.value = positionMs
         controller?.seekTo(positionMs)
     }
 

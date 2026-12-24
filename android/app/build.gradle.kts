@@ -13,8 +13,8 @@ android {
         applicationId = "com.moonlight.android"
         minSdk = 26          // Android 8.0 — ExoPlayer, MediaSession, Picture-in-Picture
         targetSdk = 34
-        versionCode = 160
-        versionName = "01.60"
+        versionCode = 170
+        versionName = "01.70"
     }
 
     // Assinatura de debug FIXA (versionada). Sem isto cada build da CI gerava uma
@@ -33,6 +33,11 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            // É a versão que vai para o celular: otimizada pelo R8 e sem o modo de
+            // depuração, que deixa o Compose várias vezes mais lento. Mantém o mesmo
+            // pacote e assinatura do APK de testes para instalar por cima.
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {

@@ -20,7 +20,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.moonlight.android.data.MoonlightDatabase
 import com.moonlight.android.data.MusicHistoryRepository
@@ -31,12 +30,13 @@ import com.moonlight.android.ui.theme.Pink
 import com.moonlight.android.ui.theme.Yellow
 import com.moonlight.android.ui.viewmodel.LocalTrack
 import com.moonlight.android.ui.viewmodel.MusicViewModel
+import com.moonlight.android.ui.viewmodel.playableItem
 import com.moonlight.android.ui.viewmodel.toMediaItem
 import kotlinx.coroutines.launch
 
 @Composable
 fun MusicScreen(navController: NavController) {
-    val vm: MusicViewModel = viewModel()
+    val vm: MusicViewModel = appViewModel()
     val pbVm = playbackViewModel()
     val tracks by vm.tracks.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
@@ -88,7 +88,7 @@ fun MusicScreen(navController: NavController) {
                     QuickChip("Tocar tudo", Icons.Filled.PlayArrow, Yellow) { playFrom(0) },
                     QuickChip("Embaralhar", Icons.Filled.Shuffle, Periwinkle) { if (shown.isNotEmpty()) playFrom(shown.indices.random(), true) },
                     QuickChip("Playlists", Icons.Filled.QueueMusic, Pink) { navController.navigate("playlists") },
-                    QuickChip("Som e fade", Icons.Filled.GraphicEq, Yellow) { navController.navigate("sound") }
+                    QuickChip("Som", Icons.Filled.GraphicEq, Yellow) { navController.navigate("sound") }
                 ),
                 side.padding(vertical = 8.dp)
             )
@@ -99,7 +99,8 @@ fun MusicScreen(navController: NavController) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(recent.take(20), key = { _, e -> e.rowId }) { i, e ->
                         DiscoverCard(e.title, e.artist, e.albumArtUri, if (i == 0) "Última" else null) {
-                            pbVm.play(e.uri, e.title, e.artist, e.albumArtUri)
+                            // Fila com as recentes: música sozinha não teria para onde passar.
+                            pbVm.playQueue(recent.map { playableItem(it.uri, it.title, it.artist, it.albumArtUri) }, i)
                             navController.navigate("player")
                         }
                     }
@@ -126,7 +127,7 @@ fun MusicScreen(navController: NavController) {
                     "Buscar online", Icons.Filled.Search) { navController.navigate("search") }
             }
         }
-        itemsIndexed(shown, key = { _, t -> t.id }) { i, t ->
+        itemsIndexed(shown, key = { _, t -> t.id }, contentType = { _, _ -> "track" }) { i, t ->
             TrackRow(
                 t.title, if (TrackMeta.isUnknown(t.artist)) "Artista desconhecido" else t.artist, t.albumArtUri?.toString(),
                 active = playback.uri == t.uri.toString(), meta = formatMs(t.durationMs),

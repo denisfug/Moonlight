@@ -62,7 +62,12 @@ fun SearchScreen(navController: NavController) {
         if (!s.loading && s.error == null && s.searched.isNotBlank() && s.results.isEmpty()) item {
             Text("Nenhuma música com \"${s.searched}\".", side.padding(vertical = 24.dp), style = MaterialTheme.typography.bodyLarge)
         }
-        itemsIndexed(s.results) { i, t ->
+        if (s.artists.isNotEmpty()) item {
+            androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(s.artists.size) { i -> ArtistChip(s.artists[i]) { navController.openCard(s.artists[i]) } }
+            }
+        }
+        itemsIndexed(s.results, contentType = { _, _ -> "track" }) { i, t ->
             TrackRow(
                 t.title, t.artist, t.coverUrl, active = playback.uri == t.uri,
                 meta = if (t.durationMs > 0) formatMs(t.durationMs) else null,

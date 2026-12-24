@@ -1,29 +1,63 @@
 package com.moonlight.android.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 enum class ThemeMode(val label: String) { LIGHT("Claro"), DARK("Escuro"), SYSTEM("Do sistema") }
 
-/** Preferências gerais: tema e duração do fade entre músicas. */
+/** Preferências gerais: tema, transição automática, vidro e visual do player. */
 class AppPrefs(private val context: Context) {
     private val kTheme = stringPreferencesKey("theme_mode")
-    private val kFade = intPreferencesKey("crossfade_seconds")
+    private val kMix = booleanPreferencesKey("auto_mix")
+    private val kGlass = booleanPreferencesKey("glass_blur")
+    private val kStyle = stringPreferencesKey("player_style")
+    private val kCover = stringPreferencesKey("player_cover")
+    private val kBar = stringPreferencesKey("player_bar")
+    private val kBack = stringPreferencesKey("player_back")
 
     val theme: Flow<ThemeMode> = context.moonlightSettingsDataStore.data.map { p ->
         ThemeMode.entries.firstOrNull { it.name == p[kTheme] } ?: ThemeMode.LIGHT
     }
-    val fadeSeconds: Flow<Int> = context.moonlightSettingsDataStore.data.map { it[kFade] ?: DEFAULT_FADE }
+    val autoMix: Flow<Boolean> = context.moonlightSettingsDataStore.data.map { it[kMix] ?: true }
+    val glass: Flow<Boolean> = context.moonlightSettingsDataStore.data.map { it[kGlass] ?: true }
+    val look: Flow<PlayerLook> = context.moonlightSettingsDataStore.data.map { p ->
+        val style = PlayerStyle.entries.firstOrNull { it.name == p[kStyle] } ?: PlayerStyle.RETRO
+        PlayerLook(
+            style,
+            CoverShape.entries.firstOrNull { it.name == p[kCover] } ?: style.cover,
+            BarShape.entries.firstOrNull { it.name == p[kBar] } ?: style.bar,
+            BackdropKind.entries.firstOrNull { it.name == p[kBack] } ?: style.backdrop
+        )
+    }
 
     suspend fun setTheme(m: ThemeMode) { context.moonlightSettingsDataStore.edit { it[kTheme] = m.name } }
-    suspend fun setFadeSeconds(s: Int) { context.moonlightSettingsDataStore.edit { it[kFade] = s.coerceIn(0, MAX_FADE) } }
-
-    companion object {
-        const val DEFAULT_FADE = 5
-        const val MAX_FADE = 12
+    suspend fun setAutoMix(on: Boolean) { context.moonlightSettingsDataStore.edit { it[kMix] = on } }
+    suspend fun setGlass(on: Boolean) { context.moonlightSettingsDataStore.edit { it[kGlass] = on } }
+    /** Trocar de estilo volta capa, barra e fundo para o padrão dele. */
+    suspend fun setLook(l: PlayerLook) {
+        context.moonlightSettingsDataStore.edit {
+            it[kStyle] = l.style.name; it[kCover] = l.cover.name; it[kBar] = l.bar.name; it[kBack] = l.backdrop.name
+        }
     }
+}
+
+enum class CoverShape(val label: String) { SQUARE("Reta"), ROUND("Arredondada"), CIRCLE("Redonda"), DISC("Disco girando") }
+enum class BarShape(val label: String) { THIN("Fina"), THICK("Grossa"), WAVE("Onda") }
+enum class BackdropKind(val label: String) { BLUR("Capa desfocada"), COLOR("Cor da capa"), PLAIN("Cor do app") }
+
+enum class PlayerStyle(val label: String, val hint: String, val cover: CoverShape, val bar: BarShape, val backdrop: BackdropKind) {
+    RETRO("Moonlight", "O visual do app", CoverShape.ROUND, BarShape.THIN, BackdropKind.BLUR),
+    GLASS("Vidro", "Na linha do Apple Music", CoverShape.ROUND, BarShape.THICK, BackdropKind.BLUR),
+    TONAL("Tonal", "Na linha do Google", CoverShape.ROUND, BarShape.WAVE, BackdropKind.COLOR),
+    VINYL("Vinil", "Disco girando", CoverShape.DISC, BarShape.THIN, BackdropKind.COLOR),
+    POSTER("Pôster", "Capa na tela toda", CoverShape.SQUARE, BarShape.THIN, BackdropKind.BLUR),
+    LYRICS("Letra", "A letra em destaque", CoverShape.ROUND, BarShape.THIN, BackdropKind.BLUR)
+}
+
+data class PlayerLook(val style: PlayerStyle, val cover: CoverShape, val bar: BarShape, val backdrop: BackdropKind) {
+    companion object { fun of(s: PlayerStyle) = PlayerLook(s, s.cover, s.bar, s.backdrop) }
 }

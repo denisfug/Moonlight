@@ -21,7 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -36,24 +36,22 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.SubcomposeAsyncImage
 import com.moonlight.android.ui.theme.*
 import com.moonlight.android.ui.viewmodel.OnlineViewModel
 import com.moonlight.android.ui.viewmodel.PlaybackViewModel
 import com.moonlight.android.ui.viewmodel.PrefsViewModel
-import kotlin.math.absoluteValue
 
-// ViewModels únicos da Activity: todas as telas veem o mesmo estado do player.
+// ViewModels únicos da Activity: todas as telas veem o mesmo estado e nada é recarregado ao trocar de aba.
 @Composable
-private fun activity() = LocalContext.current as ComponentActivity
+fun activity() = LocalContext.current as ComponentActivity
 @Composable
 fun playbackViewModel(): PlaybackViewModel = viewModel(viewModelStoreOwner = activity())
 @Composable
@@ -61,40 +59,55 @@ fun onlineViewModel(): OnlineViewModel = viewModel(viewModelStoreOwner = activit
 @Composable
 fun prefsViewModel(): PrefsViewModel = viewModel(viewModelStoreOwner = activity())
 
+@Composable
+inline fun <reified T : androidx.lifecycle.ViewModel> appViewModel(): T = viewModel(viewModelStoreOwner = activity())
+
 val CardShape = RoundedCornerShape(16.dp)
 val PillShape = RoundedCornerShape(50)
 
-/** Card com contorno e sombra dura; afunda ao ser pressionado. */
+/**
+ * Card com contorno e sombra dura; afunda ao ser pressionado.
+ * Sombra, fundo e contorno saem de um desenho só, com o contorno calculado uma
+ * vez. [clip] só é preciso quando o conteúdo encosta na borda (capas).
+ */
 @Composable
 fun RetroCard(
     modifier: Modifier = Modifier,
     shape: Shape = CardShape,
     fill: Color = LocalRetro.current.card,
     lift: Dp = 4.dp,
+    clip: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val r = LocalRetro.current
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val push = if (pressed) lift else 0.dp
+    val pressed = if (onClick != null) source.collectIsPressedAsState() else null
     Box(
         modifier
-            .drawBehind {
-                val outline = shape.createOutline(Size(size.width - lift.toPx(), size.height - lift.toPx()), layoutDirection, this)
-                translate(lift.toPx(), lift.toPx()) { drawOutline(outline, r.shadow) }
+            .drawWithCache {
+                val l = lift.toPx()
+                val outline = shape.createOutline(Size(size.width - l, size.height - l), layoutDirection, this)
+                onDrawBehind { translate(l, l) { drawOutline(outline, r.shadow) } }
             }
             .padding(end = lift, bottom = lift)
-            .offset(push, push)
-            .clip(shape)
-            .background(fill)
-            .border(2.dp, r.ink, shape)
-            .then(if (onClick != null) Modifier.clickable(source, LocalIndication.current, onClick = onClick) else Modifier),
+            .offset { val d = if (pressed?.value == true) lift.roundToPx() else 0; IntOffset(d, d) }
+            .drawWithCache {
+                val w = 2.dp.toPx()
+                val face = shape.createOutline(size, layoutDirection, this)
+                val line = shape.createOutline(Size(size.width - w, size.height - w), layoutDirection, this)
+                val stroke = Stroke(w)
+                onDrawWithContent {
+                    drawOutline(face, fill)
+                    drawContent()
+                    translate(w / 2, w / 2) { drawOutline(line, r.ink, style = stroke) }
+                }
+            }
+            .then(if (clip) Modifier.clip(shape) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(source, indication = null, onClick = onClick) else Modifier),
         content = content
     )
 }
-
-private val LocalIndication get() = androidx.compose.foundation.LocalIndication
 
 @Composable
 fun RetroButton(
@@ -213,27 +226,16 @@ fun Badge(text: String, modifier: Modifier = Modifier, color: Color = Pink) {
     )
 }
 
-/** Capa. Sem imagem, desenha um planeta com cores fixas para aquela faixa. */
-@Composable
-fun Cover(url: String?, seed: String, modifier: Modifier = Modifier) {
-    if (url.isNullOrBlank()) PlanetArt(seed, modifier)
-    else SubcomposeAsyncImage(
-        model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier,
-        loading = { PlanetArt(seed, Modifier.fillMaxSize()) },
-        error = { PlanetArt(seed, Modifier.fillMaxSize()) }
-    )
-}
-
 /** Card de capa com selo e legenda dentro da moldura. */
 @Composable
 fun DiscoverCard(
     title: String, subtitle: String, coverUri: String?, badge: String?,
     aspect: Float = 1f, width: Dp = 158.dp, onClick: () -> Unit
 ) {
-    RetroCard(Modifier.width(width), onClick = onClick) {
+    RetroCard(Modifier.width(width), clip = true, onClick = onClick) {
         Column {
             Box {
-                Cover(coverUri, title, Modifier.fillMaxWidth().aspectRatio(aspect))
+                Cover(coverUri, title, Modifier.fillMaxWidth().aspectRatio(aspect), CARD)
                 if (badge != null) Badge(badge, Modifier.padding(8.dp))
             }
             HorizontalDivider(thickness = 2.dp, color = LocalRetro.current.ink)
@@ -304,22 +306,8 @@ fun DrawScope.planet(c: Offset, r: Float, body: Color, shade: Color, ring: Color
     half(0f)     // parte da frente
 }
 
-private val artFills = listOf(Periwinkle, Yellow, Pink, Color(0xFF9ED8C6), Color(0xFFFDF0D5))
-
 @Composable
-fun PlanetArt(seed: String, modifier: Modifier = Modifier) {
-    val h = seed.hashCode().absoluteValue
-    val bg = artFills[h % artFills.size]
-    val ring = artFills[(h / 7 + 1 + h % artFills.size).let { if (it % artFills.size == h % artFills.size) it + 1 else it } % artFills.size]
-    Canvas(modifier.clip(androidx.compose.ui.graphics.RectangleShape)) {
-        val m = size.minDimension
-        val s = (m * 0.022f).coerceAtLeast(2f)
-        drawRect(bg)
-        planet(Offset(size.width * 0.5f, size.height * 0.54f), m * 0.23f, Color(0xFFFDF0D5), OnColor, ring, OnColor, s, -14f - h % 16)
-        star(Offset(size.width * 0.2f, size.height * 0.2f), m * 0.09f, Color(0xFFFFFBF1), OnColor, s * 0.7f)
-        star(Offset(size.width * 0.83f, size.height * 0.83f), m * 0.065f, Color(0xFFFFFBF1), OnColor, s * 0.7f)
-    }
-}
+fun PlanetArt(seed: String, modifier: Modifier = Modifier) = Cover(null, seed, modifier, CARD)
 
 /** Faixas onduladas e planeta atrás do título das abas. */
 @Composable

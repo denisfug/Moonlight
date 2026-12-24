@@ -143,6 +143,16 @@ public final class YtBridge {
                 YoutubeParsingHelper.isWebStreamingUrl(url));
     }
 
+    /** Versão atual do cliente web do YouTube Music, exigida pelas chamadas de catálogo. */
+    public static String musicClientVersion() {
+        service();
+        try {
+            return YoutubeParsingHelper.getYoutubeMusicClientVersion();
+        } catch (final Exception e) {
+            return "1.20261201.01.00";
+        }
+    }
+
     private static void addTrack(final StreamingService yt, final InfoItem item, final List<Track> out) {
         if (!(item instanceof StreamInfoItem)) {
             return;

@@ -19,7 +19,9 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.moonlight.android.data.AppPrefs
 import com.moonlight.android.data.AudioFx
+import com.moonlight.android.data.online.MusicCatalog
 import com.moonlight.android.data.online.OnlineMusic
+import com.moonlight.android.ui.viewmodel.toMediaItem
 import com.moonlight.android.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,8 +50,8 @@ class MoonlightPlaybackService : MediaSessionService() {
         tail.audioSessionId = player.audioSessionId
         AudioFx.attach(this, player.audioSessionId)
 
-        crossfade = CrossfadeEngine(player, tail).also { it.start() }
-        scope.launch { AppPrefs(this@MoonlightPlaybackService).fadeSeconds.collect { crossfade.fadeMs = it * 1000L } }
+        crossfade = CrossfadeEngine(player, tail, LoudnessReader(applicationContext, dataSource()), scope).also { it.start() }
+        scope.launch { AppPrefs(this@MoonlightPlaybackService).autoMix.collect { crossfade.enabled = it } }
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -62,7 +64,7 @@ class MoonlightPlaybackService : MediaSessionService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying) retriedUri = null
+                if (isPlaying) { retriedUri = null; keepQueueGoing() }
             }
         })
 
@@ -87,11 +89,28 @@ class MoonlightPlaybackService : MediaSessionService() {
             .build()
     }
 
+    /** Última música online da fila: acrescenta parecidas, para o som (e a transição) não acabar. */
+    private var radioFor: String? = null
+    private fun keepQueueGoing() {
+        val uri = player.currentMediaItem?.mediaId ?: return
+        if (player.hasNextMediaItem() || player.repeatMode != Player.REPEAT_MODE_OFF || !OnlineMusic.isOnline(uri) || radioFor == uri) return
+        val id = OnlineMusic.videoIdOf(uri) ?: return
+        radioFor = uri
+        scope.launch {
+            val more = runCatching { MusicCatalog.radio(id) }.getOrNull().orEmpty()
+            val have = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
+            if (player.currentMediaItem?.mediaId == uri)
+                player.addMediaItems(more.filter { it.uri !in have }.take(25).map { it.toMediaItem() })
+        }
+    }
+
+    private fun dataSource() = ResolvingDataSource.Factory(
+        DefaultDataSource.Factory(this, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)), OnlineMusic.resolver
+    )
+
     private fun buildPlayer(primary: Boolean): ExoPlayer {
-        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
-        val data = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http), OnlineMusic.resolver)
         return ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(data))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource()))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
