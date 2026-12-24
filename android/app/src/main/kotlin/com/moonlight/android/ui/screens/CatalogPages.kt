@@ -147,7 +147,7 @@ fun ArtistScreen(nav: NavController, id: String?, name: String?) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalChromeHeight.current)) {
         item {
             Box(Modifier.fillMaxWidth().height(340.dp)) {
-                Cover(a.photo, a.name, Modifier.fillMaxSize(), LARGE)
+                Cover(a.photo, a.name, Modifier.fillMaxSize().padding(bottom = 3.dp), LARGE)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.25f), 0.35f to Color.Transparent, 0.62f to r.paper.copy(alpha = 0.55f), 1f to r.paper)))
                 RoundIconButton(Icons.Filled.ArrowBack, "Voltar", { nav.popBackStack() }, Modifier.statusBarsPadding().padding(start = 16.dp, top = 8.dp))
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp)) {
