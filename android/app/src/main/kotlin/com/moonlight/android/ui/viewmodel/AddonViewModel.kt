@@ -14,6 +14,7 @@ import com.moonlight.android.data.addon.Stremio
 import com.moonlight.android.data.addon.AddResult
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -111,10 +112,10 @@ class CatalogViewModel(application: Application, private val type: String) : And
         }
     }
 
-    fun reload() {
+    fun reload(fresh: Boolean = false) {
         job?.cancel()
         job = viewModelScope.launch {
-            _state.value = CatalogUiState(loading = true)
+            _state.value = _state.value.copy(loading = _state.value.rows.isEmpty() || fresh)
             val catalogs = manager.browsableCatalogs(type)
             if (catalogs.isEmpty()) {
                 _state.value = CatalogUiState(loading = false, rows = emptyList())
@@ -123,15 +124,22 @@ class CatalogViewModel(application: Application, private val type: String) : And
             // Todas as fontes ao mesmo tempo; cada prateleira aparece assim que chega, na ordem certa.
             val got = arrayOfNulls<CatalogRow>(catalogs.size)
             val gate = Semaphore(6)
+            // Junta o que chegou e desenha no máximo 3 vezes por segundo, não uma vez por prateleira.
+            val painter = launch {
+                var shown = 0
+                while (true) {
+                    delay(330)
+                    val rows = got.filterNotNull()
+                    if (rows.size > shown) { shown = rows.size; _state.value = CatalogUiState(loading = false, rows = rows) }
+                }
+            }
             catalogs.mapIndexed { i, (source, decl) ->
                 launch {
-                    val items = gate.withPermit { withTimeoutOrNull(20_000) { manager.fetchCatalog(source, decl).getOrNull() } }
-                    if (!items.isNullOrEmpty()) {
-                        got[i] = CatalogRow(source.id, source.name, decl, items.distinctBy { it.id })
-                        _state.value = CatalogUiState(loading = false, rows = got.filterNotNull())
-                    }
+                    val items = gate.withPermit { withTimeoutOrNull(20_000) { manager.fetchCatalog(source, decl, fresh).getOrNull() } }
+                    if (!items.isNullOrEmpty()) got[i] = CatalogRow(source.id, source.name, decl, items.distinctBy { it.id })
                 }
             }.joinAll()
+            painter.cancel()
             _state.value = CatalogUiState(loading = false, rows = got.filterNotNull())
         }
     }

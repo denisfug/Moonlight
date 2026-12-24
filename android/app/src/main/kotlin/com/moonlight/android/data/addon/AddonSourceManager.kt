@@ -148,13 +148,14 @@ class AddonSourceManager(
             }
         }
 
+    /** Guarda a resposta no aparelho por 6 h: a aba abre com os pôsteres na hora. [fresh] busca de novo. */
     suspend fun fetchCatalog(
-        source: AddonSourceEntity, catalog: Stremio.CatalogDecl
+        source: AddonSourceEntity, catalog: Stremio.CatalogDecl, fresh: Boolean = false
     ): Result<List<Stremio.MetaPreview>> = withContext(Dispatchers.IO) {
         try {
             val base = Stremio.baseFromManifestUrl(source.manifestUrl)
             val url = base + Stremio.resourcePath("catalog", catalog.type, catalog.id)
-            val req = Request.Builder().url(url).build()
+            val req = Request.Builder().url(url).header(KEEP, "1").apply { if (fresh) cacheControl(okhttp3.CacheControl.FORCE_NETWORK) }.build()
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext Result.failure(IllegalStateException("HTTP ${resp.code}"))
                 val body = resp.body?.string().orEmpty()
@@ -236,14 +237,25 @@ class AddonSourceManager(
 
     companion object {
         // Um cliente só. Alguns sites barram quem não se identifica como navegador; servidor grátis demora a acordar.
-        private val HTTP = OkHttpClient.Builder()
+        private const val KEEP = "X-Moonlight-Keep"
+        private var HTTP = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS).readTimeout(35, TimeUnit.SECONDS)
             .addInterceptor { c ->
                 c.proceed(c.request().newBuilder().header("Accept", "application/json, text/html;q=0.9, */*;q=0.8")
                     .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 Moonlight").build())
+            }
+            .addNetworkInterceptor { c ->
+                val keep = c.request().header(KEEP) != null
+                val resp = c.proceed(c.request().newBuilder().removeHeader(KEEP).build())
+                if (keep && resp.isSuccessful) resp.newBuilder().removeHeader("Pragma").removeHeader("Vary").header("Cache-Control", "public, max-age=21600").build()
+                else resp
             }.build()
 
-        fun get(context: Context): AddonSourceManager =
-            AddonSourceManager(MoonlightDatabase.get(context).addonSourceDao())
+        @Synchronized
+        fun get(context: Context): AddonSourceManager {
+            if (HTTP.cache == null) HTTP = HTTP.newBuilder()
+                .cache(okhttp3.Cache(context.cacheDir.resolve("catalogs"), 40L * 1024 * 1024)).build()
+            return AddonSourceManager(MoonlightDatabase.get(context).addonSourceDao(), HTTP)
+        }
     }
 }

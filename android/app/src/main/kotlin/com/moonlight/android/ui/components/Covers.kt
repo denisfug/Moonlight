@@ -12,7 +12,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -52,7 +56,7 @@ private val withoutCover: MutableSet<String> = Collections.synchronizedSet(HashS
 
 @Composable
 fun Cover(url: String?, seed: String, modifier: Modifier = Modifier, px: Int = THUMB) {
-    val fallback = remember(seed, px >= CARD) { BitmapPainter(planetBitmap(seed, if (px >= CARD) 512 else 144)) }
+    val fallback = remember(seed, px >= CARD) { PlanetPainter(seed, if (px >= CARD) 320 else 144) }
     if (url.isNullOrBlank() || url in withoutCover) {
         Image(fallback, null, modifier, contentScale = ContentScale.Crop)
         return
@@ -63,7 +67,15 @@ fun Cover(url: String?, seed: String, modifier: Modifier = Modifier, px: Int = T
             .listener(onError = { _, _ -> if (url.startsWith("content://")) withoutCover += url })
             .build()
     }
-    AsyncImage(request, null, modifier, placeholder = fallback, error = fallback, contentScale = ContentScale.Crop)
+    AsyncImage(request, null, modifier, placeholder = remember(seed) { ColorPainter(artFills[seed.hashCode().absoluteValue % artFills.size]) }, error = fallback, contentScale = ContentScale.Crop)
+}
+
+/** O planeta só é desenhado se aparecer: antes cada capa que rolava desenhava um à toa. */
+private class PlanetPainter(private val seed: String, private val px: Int) : Painter() {
+    override val intrinsicSize = Size(px.toFloat(), px.toFloat())
+    override fun DrawScope.onDraw() {
+        drawImage(planetBitmap(seed, px), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+    }
 }
 
 // ── Capa padrão: um planeta desenhado uma vez e guardado como imagem ────

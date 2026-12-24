@@ -86,6 +86,8 @@ fun AccountHubScreen(navController: NavController) {
         HubRow("Estilo do player", look.style.label, Icons.Filled.Palette, Pink) { navController.navigate("playerstyle") }
         SwitchRow("Barra de vidro", "Desliga sozinha se pesar no seu celular", Icons.Filled.BlurOn, Periwinkle, glass) { prefs.setGlass(it) }
         SwitchRow("Abertura animada", "Toque nela para pular", Icons.Filled.RocketLaunch, Yellow, intro != false) { prefs.setIntro(it) }
+        SectionTitle("Aplicativo")
+        UpdateRow()
         SectionTitle("Seus dados")
         HubRow("Biblioteca do Mochy", imported ?: "Trazer suas playlists e curtidas", Icons.Filled.Download, Pink) { playlistsVm.importFromMochy() }
         HubRow("Biblioteca de filmes", "Favoritos e histórico", Icons.Filled.VideoLibrary, Periwinkle) { navController.navigate("library") }

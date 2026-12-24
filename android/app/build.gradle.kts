@@ -13,8 +13,8 @@ android {
         applicationId = "com.moonlight.android"
         minSdk = 26          // Android 8.0 — ExoPlayer, MediaSession, Picture-in-Picture
         targetSdk = 34
-        versionCode = 182
-        versionName = "01.82"
+        versionCode = 190
+        versionName = "01.90"
     }
 
     // Assinatura de debug FIXA (versionada). Sem isto cada build da CI gerava uma
@@ -63,6 +63,8 @@ android {
         // O NewPipeExtractor sai compilado com um Kotlin mais novo; só usamos ele
         // via Java (data/online/YtBridge.java), então o metadata não importa.
         freeCompilerArgs += "-Xskip-metadata-version-check"
+        // Compose só redesenha o que mudou de verdade, mesmo em telas que recebem listas.
+        freeCompilerArgs += listOf("-P", "plugin:androidx.compose.compiler.plugins.kotlin:experimentalStrongSkipping=true")
     }
     packaging {
         resources.excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/DEPENDENCIES",
@@ -91,6 +93,8 @@ configurations.all {
 }
 
 dependencies {
+    // Pré-compila as telas (src/main/baseline-prof.txt) em vez de interpretar no primeiro uso.
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.0.4")
 
     // YouTube Music (busca + áudio via InnerTube), GPL-3.0 — ver NOTICE.md

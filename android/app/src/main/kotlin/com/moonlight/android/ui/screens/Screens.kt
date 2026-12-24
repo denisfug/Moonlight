@@ -66,8 +66,9 @@ fun CatalogScreen(navController: NavController, type: String) {
     val libVm: LibraryViewModel = viewModel(key = "library_shared")
     val favorites by libVm.favorites.collectAsStateWithLifecycle(emptyList())
     val continuing by libVm.continueWatching.collectAsStateWithLifecycle(emptyList())
-    val typedFavorites = favorites.filter { it.type == type }
-    val typedContinuing = continuing.filter { it.type == type }
+    // Um cartão por título: vários episódios começados da mesma série contam como um.
+    val typedFavorites = remember(favorites) { favorites.filter { it.type == type }.distinctBy { it.id } }
+    val typedContinuing = remember(continuing) { continuing.filter { it.type == type }.distinctBy { it.id } }
 
     // Busca local por título — mesmo tratamento da Música (ver MusicScreen).
     var searchQuery by remember { mutableStateOf("") }
@@ -120,7 +121,7 @@ fun CatalogScreen(navController: NavController, type: String) {
                         typedContinuing.firstOrNull()?.let { add(QuickChip("Continuar", Icons.Filled.PlayArrow, Yellow) { navigateToLibraryItem(it) }) }
                         typedFavorites.firstOrNull()?.let { add(QuickChip("Favorito", Icons.Filled.Favorite, Pink) { navigateToLibraryItem(it) }) }
                         add(QuickChip("Fontes", Icons.Filled.Extension, Periwinkle) { navController.navigate("addons") })
-                        add(QuickChip("Atualizar", Icons.Filled.Refresh, Yellow) { vm.reload() })
+                        add(QuickChip("Atualizar", Icons.Filled.Refresh, Yellow) { vm.reload(fresh = true) })
                     }
                     QuickChipsGrid(chips, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
@@ -144,7 +145,7 @@ fun CatalogScreen(navController: NavController, type: String) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp))
                 }
-                items(filteredRows) { row ->
+                items(filteredRows, contentType = { "row" }) { row ->
                     Column(Modifier.padding(vertical = 8.dp)) {
                         SectionTitle(row.catalog.name, Modifier.padding(horizontal = 16.dp))
                         androidx.compose.foundation.lazy.LazyRow(
@@ -246,7 +247,7 @@ fun LibraryScreen(navController: NavController) {
             }
         } else {
             LazyColumn(contentPadding = padding) {
-                items(list, key = { "${it.id}_${it.videoId}" }) { item ->
+                items(list, key = { it.rowId }) { item ->
                     ListItem(
                         headlineContent = {
                             Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis)

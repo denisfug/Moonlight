@@ -6,6 +6,7 @@ NEW = "android/app/build/outputs/apk/release/app-release.apk"
 OUT = "/tmp/out"
 os.makedirs(OUT, exist_ok=True)
 ONLY_ADDONS = "[addons]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout
+COMPARE = "[comparar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout
 # Links como as pessoas colam: a página do addon no site, não o manifest.
 LINKS = [f"https://stremio-addons.net/addons/{a}" for a in ("fenixflix", "torrentio", "streaming-catalogs", "imdb-catalogs", "mico-leao-dublado", "tvvio", "torrentsdb", "peerflix", "cinetorrent")]
 log = open(f"{OUT}/steps.txt", "w")
@@ -87,8 +88,32 @@ for i in range(12):
     q = sh("content", "query", "--uri", "content://media/external/audio/media", "--projection", "title:duration:is_music")
     if q.count("Row:") >= 3: break
 note("midia:", i, q.strip()[:300], sh("ls", "/sdcard/Music").split("\n"))
+def films(name):
+    """Filmes: fluidez com capas e o defeito das cópias em "Continuar assistindo"."""
+    launch()
+    sh("am", "start", "-a", "android.intent.action.VIEW", "-d", "stremio://v3-cinemeta.strem.io/manifest.json", PKG); time.sleep(3)
+    tap("Adicionar"); time.sleep(8); launch(); tap("Filmes", last=True); time.sleep(8)
+    sh("dumpsys", "gfxinfo", PKG, "reset")
+    for _ in range(5):
+        for y in (1200, 1900): sh("input", "swipe", 900, y, 150, y, 120); time.sleep(.6)
+        swipe(1600, 900, 150, .6)
+    for _ in range(5): swipe(800, 1600, 150, .5)
+    frames("rolar pôsteres")
+    xs = [130, 335, 540, 745, 950]; sh("dumpsys", "gfxinfo", PKG, "reset")
+    for i in range(15): sh("input", "tap", xs[i % 5], 2210); time.sleep(0.8)
+    frames("trocar de aba, com catálogos")
+    sh("am", "force-stop", PKG); adb("root"); time.sleep(4); adb("wait-for-device")
+    db = f"/data/data/{PKG}/databases/moonlight.db"
+    for n in (1, 2, 3):
+        note("  sqlite:", sh("sqlite3", db, f"'insert into library_item(id,type,name,poster,videoId,season,episode,positionMs,durationMs,updatedAt,isFavorite) values(\"tt9\",\"movie\",\"Teste\",\"\",\"\",0,0,{n}000,90000,{n},0)'").strip() or "ok")
+    sh(f"chown $(stat -c %u:%g {db}) {db}*; restorecon {db}*")
+    adb("logcat", "-c"); launch(); tap("Filmes", last=True); time.sleep(5)
+    note(f"  CRASH DO FILME em {name}:", "SIM" if "FATAL EXCEPTION" in adb("logcat", "-d") else "nao", texts(12))
+    adb("logcat", "-c")
+
+if COMPARE and os.path.exists("/tmp/old.apk"): install("/tmp/old.apk"); perf("ANTES"); films("ANTES")
 install(NEW)
-if not ONLY_ADDONS: perf("AGORA")
+if not ONLY_ADDONS: perf("AGORA"); films("AGORA"); shot("19_filmes_continuar"); install(NEW)
 if not ONLY_ADDONS:
 
     sh("input", "keyevent", 3); time.sleep(2); swipe(1700, 500); time.sleep(2); shot("00_icone"); sh("input", "keyevent", 3)
@@ -97,7 +122,7 @@ if not ONLY_ADDONS:
     adb("logcat", "-c"); note(sh("am", "start", "-W", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity").split("\n")[2:6]); rec.wait(); time.sleep(1); adb("pull", "/sdcard/i.mp4", f"{OUT}/intro.mp4")
     with open(f"{OUT}/intro.txt", "w") as f: f.write(adb("logcat", "-d", "-v", "time")[-150000:])
     adb("logcat", "-c"); launch(); shot("01_musica")
-    tap("Primeira Volta"); time.sleep(4); shot("02_player_retro")
+    tap("Primeira Volta"); time.sleep(4); shot("02_player_retro"); sh("cmd", "statusbar", "expand-notifications"); time.sleep(2); shot("02b_notificacao"); sh("cmd", "statusbar", "collapse"); time.sleep(1)
     sh("cmd", "media_session", "dispatch", "play") if "state=PLAYING" not in sh("dumpsys", "media_session") and "state=3" not in sh("dumpsys", "media_session") else None
     swipe(1700, 500); swipe(1700, 500); time.sleep(3); shot("03_player_rolado"); note("rolado:", texts(14))
     swipe(1700, 500); shot("04_player_artista")

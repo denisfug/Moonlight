@@ -8,6 +8,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -34,6 +38,7 @@ import androidx.navigation.navArgument
 import com.moonlight.android.data.ThemeMode
 import com.moonlight.android.ui.components.BottomChrome
 import com.moonlight.android.ui.components.Intro
+import com.moonlight.android.ui.components.UpdatePrompt
 import com.moonlight.android.ui.components.LocalChromeHeight
 import com.moonlight.android.ui.components.playbackViewModel
 import com.moonlight.android.ui.components.prefsViewModel
@@ -74,6 +79,7 @@ class MainActivity : ComponentActivity() {
             if (mode != null && intro != null) MoonlightTheme(dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     MoonlightApp()
+                    UpdatePrompt()
                     Intro(playing = intro == true && !introOver) { introOver = true }
                 }
             }
@@ -159,11 +165,18 @@ fun MoonlightApp() {
     }
 }
 
+private val tabRoutes = setOf("music", "search", "movies", "series", "account")
+/** Trocar de aba é na hora: esmaecer desenharia as duas telas inteiras, uma sobre a outra. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs() =
+    initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
+
 @Composable
 private fun AppNavHost(navController: androidx.navigation.NavHostController) {
     NavHost(navController = navController, startDestination = "music",
-        enterTransition = { fadeIn(tween(130)) }, exitTransition = { fadeOut(tween(80)) },
-        popEnterTransition = { fadeIn(tween(130)) }, popExitTransition = { fadeOut(tween(80)) }
+        enterTransition = { if (betweenTabs()) EnterTransition.None else fadeIn(tween(130)) },
+        exitTransition = { if (betweenTabs()) ExitTransition.None else fadeOut(tween(80)) },
+        popEnterTransition = { if (betweenTabs()) EnterTransition.None else fadeIn(tween(130)) },
+        popExitTransition = { if (betweenTabs()) ExitTransition.None else fadeOut(tween(80)) }
     ) {
         composable("artist/{id}?name={name}", arguments = listOf(
             navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null }

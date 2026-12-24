@@ -24,6 +24,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val dao = db.libraryDao()
     private val repo = LibraryRepository(dao)
 
+    init { viewModelScope.launch { dao.dropCopies() } }
+
     val favorites: Flow<List<LibraryItem>> = repo.favorites
     val continueWatching: Flow<List<LibraryItem>> = repo.continueWatching
     val history: Flow<List<LibraryItem>> = repo.history

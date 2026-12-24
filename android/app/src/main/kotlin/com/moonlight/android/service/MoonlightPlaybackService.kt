@@ -14,10 +14,12 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.moonlight.android.R
 import com.moonlight.android.data.AppPrefs
 import com.moonlight.android.data.AudioFx
 import com.moonlight.android.data.online.MusicCatalog
@@ -67,6 +69,8 @@ class MoonlightPlaybackService : MediaSessionService() {
             }
         })
 
+        // A luazinha do app na barra do celular, no lugar do ícone padrão.
+        setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) })
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT

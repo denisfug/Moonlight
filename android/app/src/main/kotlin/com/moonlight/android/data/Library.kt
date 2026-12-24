@@ -48,7 +48,7 @@ interface LibraryDao {
     @Query("SELECT * FROM library_item WHERE id = :id AND isFavorite = 1 LIMIT 1")
     suspend fun findFavorite(id: String): LibraryItem?
 
-    @Query("SELECT * FROM library_item WHERE id = :id AND videoId = :videoId LIMIT 1")
+    @Query("SELECT * FROM library_item WHERE id = :id AND videoId = :videoId ORDER BY (positionMs > 0) DESC, updatedAt DESC LIMIT 1")
     suspend fun findProgress(id: String, videoId: String): LibraryItem?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -56,6 +56,10 @@ interface LibraryDao {
 
     @Query("UPDATE library_item SET isFavorite = 0 WHERE id = :id")
     suspend fun removeFavorite(id: String)
+
+    /** Versões até a 01.82 criavam uma linha nova a cada 5 s de vídeo: sobra só a mais recente de cada. */
+    @Query("DELETE FROM library_item WHERE isFavorite = 0 AND rowId NOT IN (SELECT MAX(rowId) FROM library_item WHERE isFavorite = 0 GROUP BY id, videoId)")
+    suspend fun dropCopies()
 
     @Query("SELECT * FROM library_item")
     suspend fun all(): List<LibraryItem>
@@ -122,7 +126,8 @@ class LibraryRepository(private val dao: LibraryDao) {
     suspend fun updateProgress(item: LibraryItem, now: Long = System.currentTimeMillis()) {
         val existing = dao.findProgress(item.id, item.videoId)
         if (existing == null || now > existing.updatedAt) {
-            dao.upsert(item.copy(updatedAt = now))
+            // Mesma linha, não uma nova: repetido em "Continuar assistindo" derrubava a aba Filmes.
+            dao.upsert(item.copy(rowId = existing?.rowId ?: 0, isFavorite = existing?.isFavorite ?: false, updatedAt = now))
         }
     }
 
