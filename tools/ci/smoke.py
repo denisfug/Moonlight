@@ -139,7 +139,7 @@ def films(name):
 def dexopt(label): note(f"  {label}:", [l.strip() for l in sh("dumpsys", "package", "dexopt").split(f"[{PKG}]")[-1].splitlines()[:6] if "status" in l or "path" in l])
 
 if PROFILE:
-    os.makedirs("/tmp/dm", exist_ok=True); note(subprocess.run(["python3", "tools/ci/profiles.py", NEW, "/tmp/dm"], capture_output=True, text=True))
+    note(os.listdir("/tmp/dm"))
     install(NEW); launch(); dexopt("instalado do jeito comum"); profile()
     adb("uninstall", PKG); import shutil; shutil.copy(NEW, "/tmp/dm/base.apk"); dm = "/tmp/dm/Moonlight-31.dm"
     if os.path.exists(dm): shutil.copy(dm, "/tmp/dm/base.dm")
