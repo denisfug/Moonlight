@@ -149,6 +149,16 @@ def films(name):
 
 def dexopt(label): note(f"  {label}:", [l.strip() for l in sh("dumpsys", "package", "dexopt").split(f"[{PKG}]")[-1].splitlines()[:6] if "status" in l or "path" in l])
 
+if "[otimizar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    # Caminho de quem baixou pelo navegador: APK publicado, aviso do app, reinstalação já compilada.
+    subprocess.run(["curl", "-sL", "-o", "/tmp/pub.apk", "https://github.com/denisfug/Moonlight/releases/latest/download/Moonlight.apk"])
+    install("/tmp/pub.apk"); dexopt("baixado pelo navegador"); sh("appops", "set", PKG, "REQUEST_INSTALL_PACKAGES", "allow")
+    launch(); time.sleep(8); shot("30_aviso"); note("aviso:", texts(12)); tap("Otimizar"); time.sleep(12); shot("31_instalar"); note("sistema:", texts(12))
+    for t in ("Update", "Install"):
+        if any(t == (n.get("text") or "") for n in nodes()): tap(t); break
+    time.sleep(25); shot("32_depois"); dexopt("depois de otimizar"); launch(); time.sleep(8); shot("33_reaberto"); note("reaberto:", texts(12))
+    note(adb("logcat", "-d", "-s", "AppUpdate")[-1500:]); raise SystemExit
+
 if PROFILE:
     adb("root"); time.sleep(4); adb("wait-for-device")
     if os.path.exists("/tmp/old.apk"):
