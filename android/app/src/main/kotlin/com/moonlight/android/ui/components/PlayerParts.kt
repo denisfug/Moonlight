@@ -61,7 +61,11 @@ fun playerPalette(look: PlayerLook, mood: Color, retro: RetroColors): PlayerPale
         PlayerPalette(lerp(mood, Color.White, 0.80f), lerp(mood, Color.White, 0.80f).copy(alpha = 0.72f), deep, deep.copy(alpha = 0.78f), deep, lerp(mood, Color.White, 0.85f), deep.copy(alpha = 0.08f))
     }
     else -> PlayerPalette(
-        base = if (look.backdrop == BackdropKind.COLOR) lerp(mood, Color.Black, 0.60f) else Color(0xFF101218),
+        base = when {
+            look.backdrop == BackdropKind.COLOR -> lerp(mood, Color.Black, 0.60f)
+            look.style == PlayerStyle.POSTER && look.backdrop == BackdropKind.BLUR -> lerp(mood, Color.Black, 0.74f)
+            else -> Color(0xFF101218)
+        },
         scrim = Color.Black.copy(alpha = 0.52f), ink = Color.White, soft = Color.White.copy(alpha = 0.76f),
         accent = Color.White, onAccent = Color(0xFF101218), panel = Color.White.copy(alpha = 0.12f)
     )

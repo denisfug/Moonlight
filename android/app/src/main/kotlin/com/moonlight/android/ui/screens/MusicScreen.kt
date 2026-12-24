@@ -99,8 +99,12 @@ fun MusicScreen(navController: NavController) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(recent.take(20), key = { _, e -> e.rowId }) { i, e ->
                         DiscoverCard(e.title, e.artist, e.albumArtUri, if (i == 0) "Última" else null) {
-                            // Fila com as recentes: música sozinha não teria para onde passar.
-                            pbVm.playQueue(recent.map { playableItem(it.uri, it.title, it.artist, it.albumArtUri) }, i)
+                            // Recentes a partir desta e, depois, o resto do aparelho embaralhado:
+                            // música sozinha na fila não teria para onde passar no final.
+                            val now = recent.drop(i).map { playableItem(it.uri, it.title, it.artist, it.albumArtUri) }
+                            val known = now.map { it.mediaId }.toSet()
+                            pbVm.setShuffleEnabled(false)
+                            pbVm.playQueue(now + tracks.filter { it.uri.toString() !in known }.shuffled().map { it.toMediaItem() })
                             navController.navigate("player")
                         }
                     }

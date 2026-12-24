@@ -70,6 +70,14 @@ def perf(name):
     sh("dumpsys", "gfxinfo", PKG, "reset")
     for i in range(15): sh("input", "tap", xs[i % 5], 2210); time.sleep(0.8)
     frames("trocar de aba")
+    if name == "AGORA":
+        tap("Conta", last=True); find("Barra de vidro"); tap("Barra de vidro"); tap("Música", last=True)
+        tap("Playlists"); tap("Magic"); time.sleep(2)
+        sh("dumpsys", "gfxinfo", PKG, "reset")
+        for _ in range(8): swipe(1500, 500, 120, 0.7)
+        for _ in range(4): swipe(600, 1600, 120, 0.7)
+        frames("rolar com a barra de vidro desligada")
+        back(); tap("Conta", last=True); find("Barra de vidro"); tap("Barra de vidro")
 
 sh("settings", "put", "global", "hide_error_dialogs", 1)
 note("tela", sh("wm", "size").strip())
@@ -91,8 +99,10 @@ sh("cmd", "media_session", "dispatch", "play") if "state=PLAYING" not in sh("dum
 swipe(1700, 500); swipe(1700, 500); time.sleep(3); shot("03_player_rolado"); note("rolado:", texts(14))
 swipe(1700, 500); shot("04_player_artista")
 swipe(400, 1900, 200); swipe(400, 1900, 200); swipe(400, 1900, 200)
-time.sleep(14); shot("05_passagem")
-time.sleep(14); note("transicao:", [l.split("Crossfade: ")[-1] for l in adb("logcat", "-d", "-s", "Crossfade").splitlines() if "Crossfade: " in l])
+for _ in range(20):
+    if "passagem em" in adb("logcat", "-d", "-s", "Crossfade"): break
+    time.sleep(1.5)
+shot("05_passagem"); time.sleep(14); note("transicao:", [l.split("Crossfade: ")[-1] for l in adb("logcat", "-d", "-s", "Crossfade").splitlines() if "Crossfade: " in l])
 tap("Estilo do player"); shot("06_estilos")
 for i, st in enumerate(["Vidro", "Tonal", "Vinil", "Pôster", "Letra"]):
     if not any(st == (n.get("text") or "") for n in nodes()): sh("input", "swipe", 900, 700, 350, 700, 300); time.sleep(1)

@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +62,15 @@ fun PlayerScreen(navController: NavController) {
     val mixing by CrossfadeEngine.mixing.collectAsStateWithLifecycle()
     val mood = rememberCoverMood(s.albumArtUri, s.title)
     val p = playerPalette(look, mood.color, LocalRetro.current)
+    // Relógio e bateria claros sobre player escuro, e o contrário.
+    val window = activity().window
+    val lightIcons = p.ink.luminance() > 0.5f
+    val appDark = LocalRetro.current.dark
+    DisposableEffect(lightIcons, appDark) {
+        val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = !lightIcons
+        onDispose { bars.isAppearanceLightStatusBars = !appDark }
+    }
     val scroll = rememberScrollState()
     var adding by remember { mutableStateOf(false) }
     if (adding) AddToPlaylistSheet(s.title, s.artist, s.uri, s.albumArtUri) { adding = false }
