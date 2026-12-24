@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleLink(intent)
+        watchFrames()
         setContent {
             val mode by prefs.theme.collectAsStateWithLifecycle()
             val dark = when (mode) {
@@ -73,11 +74,31 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
     }
 
+    /**
+     * Mede os quadros enquanto o vidro está ligado. Se metade deles passar de
+     * 22 ms (abaixo de uns 45 por segundo), troca o vidro por uma barra lisa.
+     */
+    private fun watchFrames() {
+        if (android.os.Build.VERSION.SDK_INT < 31) return
+        val times = ArrayList<Long>(WINDOW)
+        window.addOnFrameMetricsAvailableListener({ _, m, _ ->
+            if (!prefs.glass.value || m.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@addOnFrameMetricsAvailableListener
+            times += m.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000
+            if (times.size >= WINDOW) {
+                times.sort()
+                if (times[WINDOW / 2] > 22) prefs.glassTooSlow()
+                times.clear()
+            }
+        }, android.os.Handler(mainLooper))
+    }
+
     private fun handleLink(intent: Intent?) {
         val uri = intent?.data ?: return
         if (uri.scheme == "moonlight" && uri.host == "spotify") online.onSpotifyRedirect(uri)
     }
 }
+
+private const val WINDOW = 180
 
 private val chromeRoutes = setOf("music", "search", "movies", "series", "account", "playlists", "playlist/{id}", "library",
     "artist/{id}?name={name}", "collection/{id}?p={p}", "discography/{id}?p={p}&t={t}")

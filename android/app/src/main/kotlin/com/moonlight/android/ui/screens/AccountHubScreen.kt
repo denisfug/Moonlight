@@ -89,7 +89,7 @@ fun AccountHubScreen(navController: NavController) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Barra de vidro", style = MaterialTheme.typography.titleMedium)
-                    Text("Se a rolagem pesar no seu celular, desligue", style = MaterialTheme.typography.bodySmall, color = LocalRetro.current.inkSoft)
+                    Text("Desliga sozinha se pesar no seu celular", style = MaterialTheme.typography.bodySmall, color = LocalRetro.current.inkSoft)
                 }
                 Switch(glass, { prefs.setGlass(it) })
             }

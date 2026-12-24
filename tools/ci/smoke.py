@@ -70,14 +70,6 @@ def perf(name):
     sh("dumpsys", "gfxinfo", PKG, "reset")
     for i in range(15): sh("input", "tap", xs[i % 5], 2210); time.sleep(0.8)
     frames("trocar de aba")
-    if name == "AGORA":
-        tap("Conta", last=True); find("Barra de vidro"); tap("Barra de vidro"); tap("Música", last=True)
-        tap("Playlists"); tap("Magic"); time.sleep(2)
-        sh("dumpsys", "gfxinfo", PKG, "reset")
-        for _ in range(8): swipe(1500, 500, 120, 0.7)
-        for _ in range(4): swipe(600, 1600, 120, 0.7)
-        frames("rolar com a barra de vidro desligada")
-        back(); tap("Conta", last=True); find("Barra de vidro"); tap("Barra de vidro")
 
 sh("settings", "put", "global", "hide_error_dialogs", 1)
 note("tela", sh("wm", "size").strip())

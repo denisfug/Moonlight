@@ -142,5 +142,6 @@ class PrefsViewModel(app: Application) : AndroidViewModel(app) {
     fun setTheme(m: ThemeMode) { viewModelScope.launch { prefs.setTheme(m) } }
     fun setAutoMix(on: Boolean) { viewModelScope.launch { prefs.setAutoMix(on) } }
     fun setGlass(on: Boolean) { viewModelScope.launch { prefs.setGlass(on) } }
+    fun glassTooSlow() { viewModelScope.launch { prefs.glassTooSlow() } }
     fun setLook(l: PlayerLook) { viewModelScope.launch { prefs.setLook(l) } }
 }
