@@ -6,6 +6,7 @@ NEW = "android/app/build/outputs/apk/release/app-release.apk"
 OUT = "/tmp/out"
 os.makedirs(OUT, exist_ok=True)
 ONLY_ADDONS = "[addons]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout
+PROFILE = "[perfil]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout
 COMPARE = "[comparar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout
 # Links como as pessoas colam: a página do addon no site, não o manifest.
 LINKS = [f"https://stremio-addons.net/addons/{a}" for a in ("fenixflix", "torrentio", "streaming-catalogs", "imdb-catalogs", "mico-leao-dublado", "tvvio", "torrentsdb", "peerflix", "cinetorrent")]
@@ -60,6 +61,30 @@ def frames(label):
     g = lambda k: (re.search(k + r"[^\d]*([\d.]+)", d) or [0, "?"])[1]
     note(f"  {label}: quadros={g('Total frames rendered')} engasgos={g('Janky frames')} p50={g('50th percentile')}ms p90={g('90th percentile')}ms p95={g('95th percentile')}ms")
 
+def ui_time(label):
+    """Tempo só da parte do app em cada quadro (entrada até entregar o desenho), sem a GPU simulada."""
+    ms = []
+    for l in sh("dumpsys", "gfxinfo", PKG, "framestats").splitlines():
+        c = l.split(",")
+        if len(c) > 15 and c[0] == "0":
+            v = list(map(int, c[:-1])); ms.append((v[13] - v[5]) / 1e6)      # HandleInputStart -> SyncQueued
+    ms = sorted(m for m in ms if 0 < m < 5000)
+    if ms: note(f"  {label}: tela n={len(ms)} p50={ms[len(ms)//2]:.1f} p90={ms[int(len(ms)*.9)]:.1f} max={ms[-1]:.1f} soma={sum(ms):.0f}ms")
+
+def trace(name, action):
+    sh("am", "profile", "start", "--sampling", "500", PKG, f"/data/local/tmp/{name}.trace"); time.sleep(1); action()
+    sh("am", "profile", "stop", PKG); time.sleep(4); adb("pull", f"/data/local/tmp/{name}.trace", f"{OUT}/{name}.trace")
+
+def profile():
+    tabs = lambda n=10, w=1.2: [(sh("input", "tap", [130, 335, 540, 745, 950][i % 5], 2210), time.sleep(w)) for i in range(n)]
+    launch(); sh("am", "start", "-a", "android.intent.action.VIEW", "-d", "stremio://v3-cinemeta.strem.io/manifest.json", PKG); time.sleep(3)
+    tap("Adicionar"); time.sleep(8); launch(); tabs()
+    for rep in range(2):
+        sh("dumpsys", "gfxinfo", PKG, "reset"); tabs(5); ui_time(f"abas {rep}")
+    tap("Filmes", last=True); time.sleep(4); sh("dumpsys", "gfxinfo", PKG, "reset")
+    for _ in range(4): swipe(1600, 900, 150, .5); swipe(900, 1600, 150, .5)
+    ui_time("rolar filmes")
+
 def perf(name):
     note("FLUIDEZ", name); launch()
     tap("Conta", last=True); find("Biblioteca do Mochy"); tap("Biblioteca do Mochy"); time.sleep(5)
@@ -111,6 +136,13 @@ def films(name):
     note(f"  CRASH DO FILME em {name}:", "SIM" if "FATAL EXCEPTION" in adb("logcat", "-d") else "nao", texts(12))
     adb("logcat", "-c")
 
+if PROFILE:
+    if os.path.exists("/tmp/old.apk"): install("/tmp/old.apk"); note("ANTES"); profile()
+    install(NEW); note("AGORA"); profile()
+    trace("abas", lambda: [(sh("input", "tap", [130, 335, 540, 745, 950][i % 5], 2210), time.sleep(1.2)) for i in range(15)])
+    tap("Filmes", last=True); trace("filmes", lambda: [(swipe(1600, 900, 150, .5), swipe(900, 1600, 150, .5)) for _ in range(6)])
+    sh("cmd", "package", "compile", "-m", "speed-profile", "-f", PKG); note("COMPILADO"); profile()
+    raise SystemExit
 if COMPARE and os.path.exists("/tmp/old.apk"): install("/tmp/old.apk"); perf("ANTES"); films("ANTES")
 install(NEW)
 if not ONLY_ADDONS: perf("AGORA"); films("AGORA"); shot("19_filmes_continuar"); install(NEW)

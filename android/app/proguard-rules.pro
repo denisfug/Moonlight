@@ -26,3 +26,6 @@
 # Só existem na JVM de desktop; no Android o Rhino usa o modo interpretado
 -dontwarn jdk.dynalink.**
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
+
+# Código aberto: esconder nomes não protege nada e atrapalha ler erros e medir desempenho
+-dontobfuscate

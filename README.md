@@ -1,107 +1,76 @@
-# Moonlight HB
+<div align="center">
 
-Centro multimídia homebrew para **PlayStation 4 desbloqueado (GoldHEN)**: música, filmes, séries,
-rádios e canais ao vivo numa interface própria para TV, navegável pelo DualShock 4.
+<img src="docs/img/logo.png" width="180" alt="Logo do Moonlight: uma lua e um foguete">
 
-> **Versão atual: 01.35**
-> Desenvolvido em C++17 com toolchain [OpenOrbis](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain).
+# Moonlight
 
----
+**Música, filmes e séries num app só, com cara de desenho.**
 
-## O que funciona
+[![Versão](https://img.shields.io/github/v/release/denisfug/Moonlight?label=vers%C3%A3o&color=F9C04E)](https://github.com/denisfug/Moonlight/releases/latest)
+[![Android 8+](https://img.shields.io/badge/Android-8%2B-A9C2F7)](https://github.com/denisfug/Moonlight/releases/latest)
+[![Licença GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-F9AFC3)](LICENSE)
 
-### No PS4 (validado no console)
-- Interface completa 1920×1080 (tema escuro, violeta/azul), navegação pelo DualShock 4
-- Música local: MP3 do pendrive ou `/data/moonlight/music/`, tags ID3, fila, aleatório, volume
-- HTTP e TLS próprios (Mbed TLS 3.6.4) — o TLS do sistema falhou com 0x8095F00C
-- Atualização OTA: Configurações → Atualizar o Moonlight
+### [⬇️ Baixar para Android](https://github.com/denisfug/Moonlight/releases/latest/download/Moonlight.apk)
 
-### No PC (validado, PS4 pendente de teste)
-- Fontes Stremio (catálogo, busca, detalhes, streams)
-- Rádios online (Radio Browser, só MP3, sem anúncio)
-- Busca de música: Internet Archive, Audius, Jamendo, Openverse, Deezer (30s), JioSaavn, YouTube Data API
-- Servidor de música próprio (Navidrome / Subsonic)
-- Canais ao vivo por lista M3U
-- Favoritos, histórico e progresso em JSON
-- Controle pelo celular (página local na rede, com PIN)
-- Light Tester interativo (Configurações → Light Tester)
+<img src="docs/img/telas.png" width="820" alt="Telas do Moonlight: música, player, estilos do player e conta">
 
-### Pendente
-- Vídeo pela internet tocar no console (player do sistema só abre MP4 H.264 local)
-- YouTube Music com autenticação
-- Rádio dentro do plugin GoldHEN
+</div>
 
----
+## Como instalar
 
-## Estrutura do projeto
+1. Toque em **Baixar para Android** e abra o arquivo.
+2. Se o celular pedir, permita instalar apps do seu navegador.
+3. Toque em **Instalar**.
 
-```
-src/
-  core/        JSON, URL, contratos HTTP e Sockets
-  net/         HTTP/1.1 + TLS próprios (Mbed TLS), RangeReader
-  storage/     JsonStore (escrita atômica)
-  addons/      Protocolo Stremio + SourceManager
-  library/     Favoritos, histórico, progresso
-  music/       Biblioteca MP3, ID3, fila, Subsonic, Archive, Audius, Jamendo...
-  live/        Parser M3U
-  radio/       Radio Browser, estações, favoritas
-  player/      MediaPlayer, AudioPlayer (MP3), mp3_core (C)
-  ui/          Canvas (software), Font, widgets, teclado, tema
-  app/         App (shell/navegação) + telas + updater + remote
-  platform/    platform.hpp | host/ (PC) | ps4/ (PS4)
-tests/         Testes unitários (framework próprio)
-docs/          ROADMAP.md, COMPATIBILITY.md, BUILD_GUIDE.md
-tools/         make_pkg.sh, make_icon.py, publish_update.sh
-third_party/   mbedtls, minimp3, stb, qrcodegen
-```
+Depois disso, o próprio app avisa quando sai versão nova. Também dá para procurar em **Conta > Atualizar o Moonlight**.
 
----
+## O que ele faz
 
-## Como buildar
+**Música**
 
-### PC (testes)
+- Toca o que está no celular e o que você busca no YouTube Music
+- Página do artista com discografia e história
+- Letra sincronizada, fila, playlists e equalizador
+- Seis estilos de player, do Moonlight ao disco de vinil
+- No fim da música, o volume baixa até sumir e a próxima sobe
+- Traz playlists do Spotify e registra no Last.fm e no ListenBrainz
+
+**Filmes e séries**
+
+- Catálogos por addons do Stremio, com quantos links você quiser de uma vez
+- Guarda onde você parou e os seus favoritos
+- Opções de outros serviços abrem no app deles
+
+O Moonlight não hospeda nem oferece filmes, séries ou músicas. As fontes são escolhidas por você: use só as que tem direito de acessar. Links de torrent não são reproduzidos.
+
+## Plataformas
+
+| Plataforma | Situação |
+|---|---|
+| Android | Pronto para usar |
+| PC (Windows e Linux) | Em desenvolvimento |
+| PlayStation 4 com GoldHEN | Em desenvolvimento |
+
+Detalhes das versões de PS4 e PC em [docs/PS4_E_PC.md](docs/PS4_E_PC.md).
+
+## Compilar o app Android
+
+Precisa do JDK 17 e do Android SDK 34.
+
 ```bash
-make test          # build + todos os testes
-make shots         # capturas de tela em out/shots
+cd android
+./gradlew assembleRelease
 ```
 
-### PS4 (PKG)
-```bash
-OO_PS4_TOOLCHAIN=/caminho/openorbis GOLDHEN_SDK=/caminho/goldhen make pkg
-# PKG gerado em out/Moonlight-HB_01.35.pkg
-```
+O APK sai em `android/app/build/outputs/apk/release/`. A cada tag `v*`, o GitHub Actions compila, testa e publica uma versão nova.
 
-### Publicar atualização OTA
-```bash
-tools/publish_update.sh "descrição da versão"
-```
-
----
-
-## Dependências principais
-
-| Biblioteca | Versão | Licença |
-|---|---|---|
-| [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) | 3.6.4 | Apache 2.0 |
-| [minimp3](https://github.com/lieff/minimp3) | — | CC0 |
-| [stb_truetype](https://github.com/nothings/stb) | — | Domínio público |
-| [qrcodegen](https://github.com/nayuki/QR-Code-generator) | — | MIT |
-| Outfit (fonte) | — | OFL |
-
----
-
-## Regras do projeto
-
-- Sem DRM bypass, sem P2P/torrent para conteúdo de terceiros
-- Sem credenciais no código, sem tokens em logs
-- Fontes de conteúdo devem ser serviços que você está autorizado a usar
-- Sem exceções C++ (`-fno-exceptions`); erros por valor de retorno
-- Nada de rede na thread da interface
-
-Detalhes completos em [`CLAUDE.md`](CLAUDE.md) e [`docs/ROADMAP.md`](docs/ROADMAP.md).
-
----
+| Pasta | O que tem |
+|---|---|
+| `android/` | App Android, em Kotlin e Jetpack Compose |
+| `src/` | Versões de PC e PS4, em C++17 |
+| `tools/intro/` | Script que desenha a abertura e os ícones |
+| `docs/` | Decisões e detalhes técnicos |
 
 ## Licença
 
-Código próprio: MIT. Dependências: ver tabela acima.
+[GPL-3.0](LICENSE). Bibliotecas e referências em [NOTICE.md](NOTICE.md).

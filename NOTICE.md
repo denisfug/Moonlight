@@ -10,7 +10,7 @@ O app Android usa bibliotecas e referências abaixo.
 | [LRCLIB](https://lrclib.net) | API pública | Letras |
 
 Como o NewPipeExtractor é GPL-3.0, **distribuir o APK a outras pessoas exige
-publicar o código-fonte do app sob GPL-3.0**. Uso pessoal não tem essa exigência.
+publicar o código-fonte do app sob GPL-3.0**. É o que este repositório faz (ver LICENSE).
 
 Mochy Music (GPL-3.0) e RiMusic (GPL-3.0) serviram de referência de funcionalidades;
 nenhum arquivo deles foi copiado.

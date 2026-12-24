@@ -1,0 +1,5 @@
+- A aba Filmes não fecha mais depois de assistir a alguma coisa
+- Rolar listas e trocar de aba pesa menos
+- Os pôsteres ficam guardados e aparecem na hora
+- Lua do Moonlight na barra de notificação
+- O app avisa quando sai versão nova e se atualiza sozinho

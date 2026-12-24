@@ -92,29 +92,22 @@ jobs:
           path: android/app/build/outputs/apk/release/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
           retention-days: 30
 
+      # Nome fixo: o link "Baixar" do README aponta sempre para a versão mais nova.
+      - name: Preparar arquivo do Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          test "v${{ steps.version.outputs.version }}" = "$GITHUB_REF_NAME"
+          mkdir -p release && cp android/app/build/outputs/apk/release/*.apk release/Moonlight.apk
+
       - name: Criar GitHub Release (apenas em tags v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: "Moonlight HB v${{ steps.version.outputs.version }}"
-          body: |
-            ## 🌙 Moonlight HB v${{ steps.version.outputs.version }}
-
-            Centro multimídia homebrew para PS4 (GoldHEN) + app Android.
-
-            ### Download
-            | Plataforma | Arquivo |
-            |---|---|
-            | 📱 Android | `Moonlight-HB-${{ steps.version.outputs.version }}-android.apk` |
-
-            ### Como instalar no Android
-            1. Baixe o arquivo `.apk` abaixo
-            2. No celular: **Configurações → Segurança → Instalar apps desconhecidos** → ativar para o seu navegador/gerenciador de arquivos
-            3. Abra o arquivo APK e toque em **Instalar**
-
-          files: android/app/build/outputs/apk/release/Moonlight-HB-${{ steps.version.outputs.version }}-android.apk
+          name: "Moonlight ${{ steps.version.outputs.version }}"
+          body_path: RELEASE_NOTES.md
+          files: release/Moonlight.apk
           draft: false
-          prerelease: true
+          prerelease: false
 
       - name: APK info
         run: |
