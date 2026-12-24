@@ -62,7 +62,7 @@ cd android
 ./gradlew assembleRelease
 ```
 
-O APK sai em `android/app/build/outputs/apk/release/`. A cada tag `v*`, o GitHub Actions compila, testa e publica uma versão nova.
+O APK sai em `android/app/build/outputs/apk/release/`. Para publicar uma versão: **Actions > Publicar versão > Run workflow**.
 
 | Pasta | O que tem |
 |---|---|

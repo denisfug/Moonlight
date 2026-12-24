@@ -1,0 +1,35 @@
+name: Publicar versão
+
+# Actions > Publicar versão > Run workflow. Compila, testa e põe no ar a versão
+# que está em android/app/build.gradle.kts, com as notas de RELEASE_NOTES.md.
+# Quem já tem o app recebe o aviso de atualização.
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '17', distribution: temurin, cache: gradle }
+      - name: Versão
+        id: v
+        run: |
+          V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts); echo "v=$V" >> $GITHUB_OUTPUT
+          if git ls-remote --exit-code --tags origin "v$V"; then echo "::error::A versão $V já foi publicada. Suba o número antes."; exit 1; fi
+      - name: Testar e compilar
+        run: cd android && chmod +x gradlew && ./gradlew testDebugUnitTest assembleRelease --no-daemon
+      - name: Preparar arquivos
+        run: |
+          mkdir release && cp android/app/build/outputs/apk/release/app-release.apk release/Moonlight.apk
+          python3 tools/ci/profiles.py release/Moonlight.apk release
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.v }}
+          target_commitish: ${{ github.sha }}
+          name: Moonlight ${{ steps.v.outputs.v }}
+          body_path: RELEASE_NOTES.md
+          files: release/*

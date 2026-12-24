@@ -150,14 +150,27 @@ def films(name):
 def dexopt(label): note(f"  {label}:", [l.strip() for l in sh("dumpsys", "package", "dexopt").split(f"[{PKG}]")[-1].splitlines()[:6] if "status" in l or "path" in l])
 
 if "[otimizar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
-    # Caminho de quem baixou pelo navegador: APK publicado, aviso do app, reinstalação já compilada.
-    subprocess.run(["curl", "-sL", "-o", "/tmp/pub.apk", "https://github.com/denisfug/Moonlight/releases/latest/download/Moonlight.apk"])
-    install("/tmp/pub.apk"); dexopt("baixado pelo navegador"); sh("appops", "set", PKG, "REQUEST_INSTALL_PACKAGES", "allow")
-    launch(); time.sleep(8); shot("30_aviso"); note("aviso:", texts(12)); tap("Otimizar"); time.sleep(12); shot("31_instalar"); note("sistema:", texts(12))
-    for t in ("Update", "Install"):
-        if any(t == (n.get("text") or "") for n in nodes()): tap(t); break
-    time.sleep(25); shot("32_depois"); dexopt("depois de otimizar"); launch(); time.sleep(8); shot("33_reaberto"); note("reaberto:", texts(12))
-    note(adb("logcat", "-d", "-s", "AppUpdate")[-1500:]); raise SystemExit
+    # Caminho de quem baixou pelo navegador: aviso do app, reinstalação já compilada e depois uma versão nova.
+    import json, shutil
+    shutil.copy(NEW, "/tmp/dm/Moonlight.apk"); base = "http://10.0.2.2:8000/"
+    ver = re.search(r'versionName = "(.*)"', open("android/app/build.gradle.kts").read())[1]
+    def publish(v): open("/tmp/dm/releases.json", "w").write(json.dumps([{"tag_name": "v" + v, "draft": False, "prerelease": False, "body": "- Nota de teste",
+        "assets": [{"name": n, "browser_download_url": base + n} for n in ("Moonlight.apk", "Moonlight-28.dm", "Moonlight-31.dm")]}]))
+    web = subprocess.Popen(["python3", "-m", "http.server", "8000", "--directory", "/tmp/dm"], stdout=subprocess.DEVNULL, stderr=open("/tmp/out/web.txt", "w"))
+    def confirm(name):
+        time.sleep(10); shot(name); note("sistema:", texts(12))
+        for t in ("Update", "Install"):
+            hit = [n for n in nodes() if (n.get("text") or "") == t]
+            if hit:
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); break
+        time.sleep(25)
+    publish(ver); install(NEW); dexopt("baixado pelo navegador"); sh("appops", "set", PKG, "REQUEST_INSTALL_PACKAGES", "allow")
+    launch(); time.sleep(12); shot("30_aviso"); note("aviso:", texts(12)); tap("Otimizar"); confirm("31_sistema"); dexopt("depois de otimizar")
+    launch(); time.sleep(12); shot("32_reaberto"); note("reaberto, sem aviso:", texts(6))
+    sh("cmd", "package", "compile", "-m", "verify", "-f", PKG); publish("99.99")
+    launch(); time.sleep(12); shot("33_versao_nova"); note("versao nova:", texts(12)); tap("Atualizar"); confirm("34_sistema"); dexopt("depois de atualizar")
+    launch(); tap("Depois", tries=2); tap("Conta", last=True); find("Atualizar o Moonlight"); shot("35_conta"); note("conta:", texts(40)[-14:])
+    note(adb("logcat", "-d", "-s", "AppUpdate", "AndroidRuntime")[-1500:]); web.kill(); raise SystemExit
 
 if PROFILE:
     adb("root"); time.sleep(4); adb("wait-for-device")

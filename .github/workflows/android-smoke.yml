@@ -24,7 +24,13 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Build
-        run: cd android && chmod +x gradlew && ./gradlew assembleRelease testDebugUnitTest --no-daemon && cd .. && mkdir -p /tmp/dm && python3 tools/ci/profiles.py android/app/build/outputs/apk/release/app-release.apk /tmp/dm
+        run: |
+          # Teste do atualizador: só nesta compilação o app procura versões num servidor local.
+          if git log -1 --format=%B | grep -q '\[otimizar\]'; then
+            sed -i 's#https://api.github.com/repos/denisfug/Moonlight/releases?per_page=20#http://10.0.2.2:8000/releases.json#' android/app/src/main/kotlin/com/moonlight/android/data/AppUpdate.kt
+            sed -i 's#<application#<application android:usesCleartextTraffic="true"#' android/app/src/main/AndroidManifest.xml
+          fi
+          cd android && chmod +x gradlew && ./gradlew assembleRelease testDebugUnitTest --no-daemon && cd .. && mkdir -p /tmp/dm && python3 tools/ci/profiles.py android/app/build/outputs/apk/release/app-release.apk /tmp/dm
       - name: Musicas de teste
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
