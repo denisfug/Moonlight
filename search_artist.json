@@ -1,0 +1,1657 @@
+{
+ "responseContext": {
+  "visitorData": "CgswaVczckJ0UWhRQSikqLXZBjIKCgJVUxIEGgAgEg%3D%3D",
+  "serviceTrackingParams": [
+   {
+    "service": "CSI",
+    "params": [
+     {
+      "key": "c",
+      "value": "WEB_REMIX"
+     },
+     {
+      "key": "cver",
+      "value": "1.20261201.01.00"
+     },
+     {
+      "key": "yt_li",
+      "value": "0"
+     },
+     {
+      "key": "GetSearch_rid",
+      "value": "0xb129a098643ee8bb"
+     }
+    ]
+   },
+   {
+    "service": "GFEEDBACK",
+    "params": [
+     {
+      "key": "logged_in",
+      "value": "0"
+     }
+    ]
+   },
+   {
+    "service": "ECATCHER",
+    "params": [
+     {
+      "key": "client.version",
+      "value": "1.20000101"
+     },
+     {
+      "key": "client.name",
+      "value": "WEB_REMIX"
+     }
+    ]
+   }
+  ],
+  "maxAgeSeconds": 120,
+  "responseId": "IhMIxt7-yMbsmAMVl5LCAR20eCQf"
+ },
+ "contents": {
+  "tabbedSearchResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "title": "YT Music",
+      "selected": true,
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "musicShelfRenderer": {
+           "title": {
+            "runs": [
+             {
+              "text": "Artistas"
+             }
+            ]
+           },
+           "contents": [
+            {
+             "musicResponsiveListItemRenderer": {
+              "trackingParams": "CDsQ1WgYACITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://lh3.googleusercontent.com/IOKuXtp8PCQ_Fc-vaRKm3sKIXBxFV51gZheLTH5br-YGnWHFQf_Jywcuk7wbprYRoEbQyS_XZY6-nMJX=w60-h60-p-l90-rj",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://lh3.googleusercontent.com/IOKuXtp8PCQ_Fc-vaRKm3sKIXBxFV51gZheLTH5br-YGnWHFQf_Jywcuk7wbprYRoEbQyS_XZY6-nMJX=w120-h120-p-l90-rj",
+                   "width": 120,
+                   "height": 120
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_CIRCLE",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL",
+                "trackingParams": "CEAQhL8CIhMIxt7-yMbsmAMVl5LCAR20eCQf"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Coldplay"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Artista"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "486 mi ouvintes mensais"
+                   }
+                  ],
+                  "accessibility": {
+                   "accessibilityData": {
+                    "label": "Artista • 486 mi ouvintes mensais"
+                   }
+                  }
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "menu": {
+               "menuRenderer": {
+                "items": [
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Aleatório"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MUSIC_SHUFFLE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CD8QmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDAOuf6htoZivPnz-ZIwGU0dDA",
+                     "params": "wAEB8gECGAE%3D"
+                    }
+                   },
+                   "trackingParams": "CD8QmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Criar mix"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MIX"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CD4Qm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDEMuf6htoZivPnz-ZIwGU0dDA",
+                     "params": "wAEB"
+                    }
+                   },
+                   "trackingParams": "CD4Qm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Compartilhar"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "SHARE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CD0QkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "shareEntityEndpoint": {
+                     "serializedShareEntity": "GhhVQ0lhRnc1VkJFSzhxYVc2blJweF9xbnc%3D",
+                     "sharePanelType": "SHARE_PANEL_TYPE_UNIFIED_SHARE_PANEL"
+                    }
+                   },
+                   "trackingParams": "CD0QkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 }
+                ],
+                "trackingParams": "CDwQpzsiEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Menu de ações"
+                 }
+                }
+               }
+              },
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CDsQ1WgYACITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+               "browseEndpoint": {
+                "browseId": "UCIaFw5VBEK8qaW6nRpx_qnw",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "trackingParams": "CDUQ1WgYASITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://lh3.googleusercontent.com/CFlmN6hRwg_ZrfjPNhjoLli0dNBJ4iSNoxXDGBmWC7C5ZjQ0xw4GWqIqI91ePd_62y2VMu74SGM8GfM=w60-h60-p-l90-rj",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://lh3.googleusercontent.com/CFlmN6hRwg_ZrfjPNhjoLli0dNBJ4iSNoxXDGBmWC7C5ZjQ0xw4GWqIqI91ePd_62y2VMu74SGM8GfM=w120-h120-p-l90-rj",
+                   "width": 120,
+                   "height": 120
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_CIRCLE",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL",
+                "trackingParams": "CDoQhL8CIhMIxt7-yMbsmAMVl5LCAR20eCQf"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Avicii"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Artista"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "92,5 mi ouvintes mensais"
+                   }
+                  ],
+                  "accessibility": {
+                   "accessibilityData": {
+                    "label": "Artista • 92,5 mi ouvintes mensais"
+                   }
+                  }
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "menu": {
+               "menuRenderer": {
+                "items": [
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Aleatório"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MUSIC_SHUFFLE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CDkQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDAO4eZDs_u8lV1UARX7tj9AEw",
+                     "params": "wAEB8gECGAE%3D"
+                    }
+                   },
+                   "trackingParams": "CDkQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Criar mix"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MIX"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CDgQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDEM4eZDs_u8lV1UARX7tj9AEw",
+                     "params": "wAEB"
+                    }
+                   },
+                   "trackingParams": "CDgQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Compartilhar"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "SHARE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CDcQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "shareEntityEndpoint": {
+                     "serializedShareEntity": "GhhVQ3VBQ1FtVzA0VDN2OU16XzFfc3VGWXc%3D",
+                     "sharePanelType": "SHARE_PANEL_TYPE_UNIFIED_SHARE_PANEL"
+                    }
+                   },
+                   "trackingParams": "CDcQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 }
+                ],
+                "trackingParams": "CDYQpzsiEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Menu de ações"
+                 }
+                }
+               }
+              },
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CDUQ1WgYASITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+               "browseEndpoint": {
+                "browseId": "UCuACQmW04T3v9Mz_1_suFYw",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "trackingParams": "CC8Q1WgYAiITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://yt3.googleusercontent.com/lnS98DJyMN4CYk6a4FQhdVuNYu8c6N7dlcJ0bNjJbbPUEqgPzvLl8l2vjID0OvIXcuGvbLrpf9dC9CXv=w60-h60-p-l90-rj",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://yt3.googleusercontent.com/lnS98DJyMN4CYk6a4FQhdVuNYu8c6N7dlcJ0bNjJbbPUEqgPzvLl8l2vjID0OvIXcuGvbLrpf9dC9CXv=w120-h120-p-l90-rj",
+                   "width": 120,
+                   "height": 120
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_CIRCLE",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL",
+                "trackingParams": "CDQQhL8CIhMIxt7-yMbsmAMVl5LCAR20eCQf"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "The Chainsmokers"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Artista"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "68,1 mi ouvintes mensais"
+                   }
+                  ],
+                  "accessibility": {
+                   "accessibilityData": {
+                    "label": "Artista • 68,1 mi ouvintes mensais"
+                   }
+                  }
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "menu": {
+               "menuRenderer": {
+                "items": [
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Aleatório"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MUSIC_SHUFFLE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CDMQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDAO2Sx7fivM5sXUnOe2rOqneQ",
+                     "params": "wAEB8gECGAE%3D"
+                    }
+                   },
+                   "trackingParams": "CDMQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Criar mix"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MIX"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CDIQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDEM2Sx7fivM5sXUnOe2rOqneQ",
+                     "params": "wAEB"
+                    }
+                   },
+                   "trackingParams": "CDIQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Compartilhar"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "SHARE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CDEQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "shareEntityEndpoint": {
+                     "serializedShareEntity": "GhhVQ1FnVUhPUEpKcm16Q2pFeGctSVN1cEE%3D",
+                     "sharePanelType": "SHARE_PANEL_TYPE_UNIFIED_SHARE_PANEL"
+                    }
+                   },
+                   "trackingParams": "CDEQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 }
+                ],
+                "trackingParams": "CDAQpzsiEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Menu de ações"
+                 }
+                }
+               }
+              },
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CC8Q1WgYAiITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+               "browseEndpoint": {
+                "browseId": "UCQgUHOPJJrmzCjExg-ISupA",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "trackingParams": "CCkQ1WgYAyITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://lh3.googleusercontent.com/8rsLpP6VJjt-yTN8ZG5rY-qt2aCC-IYMWmVkk7qa8c5vrjO6zetKSgwO2QknHI3FtWl6Zannp2VsQ5o=w60-h60-l90-rj",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://lh3.googleusercontent.com/8rsLpP6VJjt-yTN8ZG5rY-qt2aCC-IYMWmVkk7qa8c5vrjO6zetKSgwO2QknHI3FtWl6Zannp2VsQ5o=w120-h120-l90-rj",
+                   "width": 120,
+                   "height": 120
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_CIRCLE",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL",
+                "trackingParams": "CC4QhL8CIhMIxt7-yMbsmAMVl5LCAR20eCQf"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "BTS"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Artista"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "183 mi ouvintes mensais"
+                   }
+                  ],
+                  "accessibility": {
+                   "accessibilityData": {
+                    "label": "Artista • 183 mi ouvintes mensais"
+                   }
+                  }
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "menu": {
+               "menuRenderer": {
+                "items": [
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Aleatório"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MUSIC_SHUFFLE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CC0QmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDAOI0V0e34vA6znf4KLMCIbbQ",
+                     "params": "wAEB8gECGAE%3D"
+                    }
+                   },
+                   "trackingParams": "CC0QmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Criar mix"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MIX"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CCwQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDEMI0V0e34vA6znf4KLMCIbbQ",
+                     "params": "wAEB"
+                    }
+                   },
+                   "trackingParams": "CCwQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Compartilhar"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "SHARE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CCsQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "shareEntityEndpoint": {
+                     "serializedShareEntity": "GhhVQzl2cnZOU0wzeGNXR1NrVjg2UkVCU2c%3D",
+                     "sharePanelType": "SHARE_PANEL_TYPE_UNIFIED_SHARE_PANEL"
+                    }
+                   },
+                   "trackingParams": "CCsQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 }
+                ],
+                "trackingParams": "CCoQpzsiEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Menu de ações"
+                 }
+                }
+               }
+              },
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CCkQ1WgYAyITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+               "browseEndpoint": {
+                "browseId": "UC9vrvNSL3xcWGSkV86REBSg",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "trackingParams": "CCMQ1WgYBCITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://lh3.googleusercontent.com/GAR8Y4xuTIBIrOr0GPSPdhPc-aRvUCOXwiC0O75cKSP7uRoHFvb20K2ZwpaZwxp2IcSoXGBiAgjit-BC=w60-h60-p-l90-rj",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://lh3.googleusercontent.com/GAR8Y4xuTIBIrOr0GPSPdhPc-aRvUCOXwiC0O75cKSP7uRoHFvb20K2ZwpaZwxp2IcSoXGBiAgjit-BC=w120-h120-p-l90-rj",
+                   "width": 120,
+                   "height": 120
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_CIRCLE",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL",
+                "trackingParams": "CCgQhL8CIhMIxt7-yMbsmAMVl5LCAR20eCQf"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Beyoncé"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Artista"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "285 mi ouvintes mensais"
+                   }
+                  ],
+                  "accessibility": {
+                   "accessibilityData": {
+                    "label": "Artista • 285 mi ouvintes mensais"
+                   }
+                  }
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "menu": {
+               "menuRenderer": {
+                "items": [
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Aleatório"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MUSIC_SHUFFLE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CCcQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDAOENjbpvgLdYbcoTJt9iqLKg",
+                     "params": "wAEB8gECGAE%3D"
+                    }
+                   },
+                   "trackingParams": "CCcQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Criar mix"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MIX"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CCYQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDEMENjbpvgLdYbcoTJt9iqLKg",
+                     "params": "wAEB"
+                    }
+                   },
+                   "trackingParams": "CCYQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Compartilhar"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "SHARE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CCUQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "shareEntityEndpoint": {
+                     "serializedShareEntity": "GhhVQ29QUV9UV204Slo1bkp2NGE1QnpTV0E%3D",
+                     "sharePanelType": "SHARE_PANEL_TYPE_UNIFIED_SHARE_PANEL"
+                    }
+                   },
+                   "trackingParams": "CCUQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 }
+                ],
+                "trackingParams": "CCQQpzsiEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Menu de ações"
+                 }
+                }
+               }
+              },
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CCMQ1WgYBCITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+               "browseEndpoint": {
+                "browseId": "UCoPQ_TWm8JZ5nJv4a5BzSWA",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "trackingParams": "CB0Q1WgYBSITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://yt3.googleusercontent.com/z526aMZwAJirsHNU-8OEizbwybvXySPQZHwSIC8juF4e2zlf0TbKsik2scCbwzMZWeNLvNGFKpw0REDl=w60-h60-l90-rj",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://yt3.googleusercontent.com/z526aMZwAJirsHNU-8OEizbwybvXySPQZHwSIC8juF4e2zlf0TbKsik2scCbwzMZWeNLvNGFKpw0REDl=w120-h120-l90-rj",
+                   "width": 120,
+                   "height": 120
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_CIRCLE",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL",
+                "trackingParams": "CCIQhL8CIhMIxt7-yMbsmAMVl5LCAR20eCQf"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Candlelight"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Artista"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "361 inscritos"
+                   }
+                  ],
+                  "accessibility": {
+                   "accessibilityData": {
+                    "label": "Artista • 361 inscritos"
+                   }
+                  }
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "menu": {
+               "menuRenderer": {
+                "items": [
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Aleatório"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MUSIC_SHUFFLE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CCEQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDAOMbHVuP0nXfHK0KwA6Y2VaQ",
+                     "params": "wAEB8gECGAE%3D"
+                    }
+                   },
+                   "trackingParams": "CCEQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Criar mix"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MIX"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CCAQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDEMMbHVuP0nXfHK0KwA6Y2VaQ",
+                     "params": "wAEB"
+                    }
+                   },
+                   "trackingParams": "CCAQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Compartilhar"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "SHARE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CB8QkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "shareEntityEndpoint": {
+                     "serializedShareEntity": "GhhVQ3JQX2hmNTZ2WFlYc25YY0tYSFJkV0E%3D",
+                     "sharePanelType": "SHARE_PANEL_TYPE_UNIFIED_SHARE_PANEL"
+                    }
+                   },
+                   "trackingParams": "CB8QkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 }
+                ],
+                "trackingParams": "CB4QpzsiEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Menu de ações"
+                 }
+                }
+               }
+              },
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CB0Q1WgYBSITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+               "browseEndpoint": {
+                "browseId": "UCrP_hf56vXYXsnXcKXHRdWA",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "trackingParams": "CBcQ1WgYBiITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://yt3.googleusercontent.com/FWNoJza4orgQvAlL8WUYUlLwSdhjT7-S_2eRJbhmocURG_4Tg2tRBEYhyrsQ9RlvJyTprSkHdjhoySwFhw=w60-h60-l90-rj",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://yt3.googleusercontent.com/FWNoJza4orgQvAlL8WUYUlLwSdhjT7-S_2eRJbhmocURG_4Tg2tRBEYhyrsQ9RlvJyTprSkHdjhoySwFhw=w120-h120-l90-rj",
+                   "width": 120,
+                   "height": 120
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_CIRCLE",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL",
+                "trackingParams": "CBwQhL8CIhMIxt7-yMbsmAMVl5LCAR20eCQf"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Tacita Cover Band"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Artista"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "9 inscritos"
+                   }
+                  ],
+                  "accessibility": {
+                   "accessibilityData": {
+                    "label": "Artista • 9 inscritos"
+                   }
+                  }
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "menu": {
+               "menuRenderer": {
+                "items": [
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Aleatório"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MUSIC_SHUFFLE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CBsQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDAOskTKbNlbJQnVncyRLZS4eQ",
+                     "params": "wAEB8gECGAE%3D"
+                    }
+                   },
+                   "trackingParams": "CBsQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Criar mix"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MIX"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CBoQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDEMskTKbNlbJQnVncyRLZS4eQ",
+                     "params": "wAEB"
+                    }
+                   },
+                   "trackingParams": "CBoQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Compartilhar"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "SHARE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CBkQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "shareEntityEndpoint": {
+                     "serializedShareEntity": "GhhVQ25xcUdueVctMFdnY1VBdlM2RUozelE%3D",
+                     "sharePanelType": "SHARE_PANEL_TYPE_UNIFIED_SHARE_PANEL"
+                    }
+                   },
+                   "trackingParams": "CBkQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 }
+                ],
+                "trackingParams": "CBgQpzsiEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Menu de ações"
+                 }
+                }
+               }
+              },
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CBcQ1WgYBiITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+               "browseEndpoint": {
+                "browseId": "UCnqqGnyW-0WgcUAvS6EJ3zQ",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "trackingParams": "CBEQ1WgYByITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://yt3.googleusercontent.com/o9rOyW9NsitQrxADETO446u1l02VdFM6P7wYl-HaRTzMHkx1tt3FxgK9742YB1I5eV6DH-CAxc_MWU8=w60-h60-p-l90-rj",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://yt3.googleusercontent.com/o9rOyW9NsitQrxADETO446u1l02VdFM6P7wYl-HaRTzMHkx1tt3FxgK9742YB1I5eV6DH-CAxc_MWU8=w120-h120-p-l90-rj",
+                   "width": 120,
+                   "height": 120
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_CIRCLE",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL",
+                "trackingParams": "CBYQhL8CIhMIxt7-yMbsmAMVl5LCAR20eCQf"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "U2"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Artista"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "15,4 mi ouvintes mensais"
+                   }
+                  ],
+                  "accessibility": {
+                   "accessibilityData": {
+                    "label": "Artista • 15,4 mi ouvintes mensais"
+                   }
+                  }
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "menu": {
+               "menuRenderer": {
+                "items": [
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Aleatório"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MUSIC_SHUFFLE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CBUQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDAO42gVzHaBaiOyuec4jx6v-A",
+                     "params": "wAEB8gECGAE%3D"
+                    }
+                   },
+                   "trackingParams": "CBUQmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Criar mix"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MIX"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CBQQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDEM42gVzHaBaiOyuec4jx6v-A",
+                     "params": "wAEB"
+                    }
+                   },
+                   "trackingParams": "CBQQm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Compartilhar"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "SHARE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CBMQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "shareEntityEndpoint": {
+                     "serializedShareEntity": "GhhVQ3FJUVJ4Q1VHaTdoeUppc3l6djl6WVE%3D",
+                     "sharePanelType": "SHARE_PANEL_TYPE_UNIFIED_SHARE_PANEL"
+                    }
+                   },
+                   "trackingParams": "CBMQkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 }
+                ],
+                "trackingParams": "CBIQpzsiEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Menu de ações"
+                 }
+                }
+               }
+              },
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CBEQ1WgYByITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+               "browseEndpoint": {
+                "browseId": "UCqIQRxCUGi7hyJisyzv9zYQ",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            },
+            {
+             "musicResponsiveListItemRenderer": {
+              "trackingParams": "CAsQ1WgYCCITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+              "thumbnail": {
+               "musicThumbnailRenderer": {
+                "thumbnail": {
+                 "thumbnails": [
+                  {
+                   "url": "https://lh3.googleusercontent.com/BsnfZIGKYY5UAGqOZffikkoKWofmfezXpWLPn1QKJEeN_S3VPy0dWTmRfks9QTuymXe5CoF0HiBjc8o=w60-h60-p-l90-rj",
+                   "width": 60,
+                   "height": 60
+                  },
+                  {
+                   "url": "https://lh3.googleusercontent.com/BsnfZIGKYY5UAGqOZffikkoKWofmfezXpWLPn1QKJEeN_S3VPy0dWTmRfks9QTuymXe5CoF0HiBjc8o=w120-h120-p-l90-rj",
+                   "width": 120,
+                   "height": 120
+                  }
+                 ]
+                },
+                "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_CIRCLE",
+                "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL",
+                "trackingParams": "CBAQhL8CIhMIxt7-yMbsmAMVl5LCAR20eCQf"
+               }
+              },
+              "flexColumns": [
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Elyanna"
+                   }
+                  ]
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               },
+               {
+                "musicResponsiveListItemFlexColumnRenderer": {
+                 "text": {
+                  "runs": [
+                   {
+                    "text": "Artista"
+                   },
+                   {
+                    "text": " • "
+                   },
+                   {
+                    "text": "58,5 mi ouvintes mensais"
+                   }
+                  ],
+                  "accessibility": {
+                   "accessibilityData": {
+                    "label": "Artista • 58,5 mi ouvintes mensais"
+                   }
+                  }
+                 },
+                 "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+                }
+               }
+              ],
+              "menu": {
+               "menuRenderer": {
+                "items": [
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Aleatório"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MUSIC_SHUFFLE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CA8QmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDAOucScfi08AEkhjGTgzX2ktw",
+                     "params": "wAEB8gECGAE%3D"
+                    }
+                   },
+                   "trackingParams": "CA8QmvMFGAAiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Criar mix"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "MIX"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CA4Qm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "watchPlaylistEndpoint": {
+                     "playlistId": "RDEMucScfi08AEkhjGTgzX2ktw",
+                     "params": "wAEB"
+                    }
+                   },
+                   "trackingParams": "CA4Qm_MFGAEiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 },
+                 {
+                  "menuNavigationItemRenderer": {
+                   "text": {
+                    "runs": [
+                     {
+                      "text": "Compartilhar"
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "iconType": "SHARE"
+                   },
+                   "navigationEndpoint": {
+                    "clickTrackingParams": "CA0QkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH",
+                    "shareEntityEndpoint": {
+                     "serializedShareEntity": "GhhVQ2p4UlkxMm9oY29jV19YWGpNV1AtcHc%3D",
+                     "sharePanelType": "SHARE_PANEL_TYPE_UNIFIED_SHARE_PANEL"
+                    }
+                   },
+                   "trackingParams": "CA0QkfsFGAIiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+                  }
+                 }
+                ],
+                "trackingParams": "CAwQpzsiEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "Menu de ações"
+                 }
+                }
+               }
+              },
+              "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+              "navigationEndpoint": {
+               "clickTrackingParams": "CAsQ1WgYCCITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+               "browseEndpoint": {
+                "browseId": "UCjxRY12ohcocW_XXjMWP-pw",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              },
+              "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_TALL"
+             }
+            }
+           ],
+           "trackingParams": "CAoQ-V4YACITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+           "shelfDivider": {
+            "musicShelfDividerRenderer": {
+             "hidden": true
+            }
+           }
+          }
+         }
+        ],
+        "trackingParams": "CAIQui8iEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+        "header": {
+         "chipCloudRenderer": {
+          "chips": [
+           {
+            "chipCloudChipRenderer": {
+             "style": {
+              "styleType": "STYLE_SECONDARY"
+             },
+             "navigationEndpoint": {
+              "clickTrackingParams": "CAkQ_V0YACITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+              "searchEndpoint": {
+               "query": "coldplay"
+              }
+             },
+             "trackingParams": "CAkQ_V0YACITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+             "icon": {
+              "iconType": "CLOSE"
+             },
+             "accessibilityData": {
+              "accessibilityData": {
+               "label": "Limpar filtros"
+              }
+             },
+             "isSelected": false,
+             "uniqueId": "Limpar filtros"
+            }
+           },
+           {
+            "chipCloudChipRenderer": {
+             "style": {
+              "styleType": "STYLE_DEFAULT"
+             },
+             "text": {
+              "runs": [
+               {
+                "text": "Vídeos"
+               }
+              ]
+             },
+             "navigationEndpoint": {
+              "clickTrackingParams": "CAgQ_V0YASITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+              "searchEndpoint": {
+               "query": "coldplay",
+               "params": "EgWKAQIQAWoKEAQQBRADEAoQCQ%3D%3D"
+              }
+             },
+             "trackingParams": "CAgQ_V0YASITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+             "accessibilityData": {
+              "accessibilityData": {
+               "label": "Mostrar resultados de vídeos"
+              }
+             },
+             "isSelected": false,
+             "uniqueId": "Vídeos"
+            }
+           },
+           {
+            "chipCloudChipRenderer": {
+             "style": {
+              "styleType": "STYLE_PRIMARY"
+             },
+             "text": {
+              "runs": [
+               {
+                "text": "Artistas"
+               }
+              ]
+             },
+             "navigationEndpoint": {
+              "clickTrackingParams": "CAcQ_V0YAiITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+              "searchEndpoint": {
+               "query": "coldplay",
+               "params": "EgWKAQIgAWoKEAQQBRADEAoQCQ%3D%3D"
+              }
+             },
+             "trackingParams": "CAcQ_V0YAiITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+             "accessibilityData": {
+              "accessibilityData": {
+               "label": "Mostrar resultados de artista selecionado"
+              }
+             },
+             "isSelected": true,
+             "uniqueId": "Artistas"
+            }
+           },
+           {
+            "chipCloudChipRenderer": {
+             "style": {
+              "styleType": "STYLE_DEFAULT"
+             },
+             "text": {
+              "runs": [
+               {
+                "text": "Músicas"
+               }
+              ]
+             },
+             "navigationEndpoint": {
+              "clickTrackingParams": "CAYQ_V0YAyITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+              "searchEndpoint": {
+               "query": "coldplay",
+               "params": "EgWKAQIIAWoKEAQQBRADEAoQCQ%3D%3D"
+              }
+             },
+             "trackingParams": "CAYQ_V0YAyITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+             "accessibilityData": {
+              "accessibilityData": {
+               "label": "Mostrar resultados de músicas"
+              }
+             },
+             "isSelected": false,
+             "uniqueId": "Músicas"
+            }
+           },
+           {
+            "chipCloudChipRenderer": {
+             "style": {
+              "styleType": "STYLE_DEFAULT"
+             },
+             "text": {
+              "runs": [
+               {
+                "text": "Playlists da comunidade"
+               }
+              ]
+             },
+             "navigationEndpoint": {
+              "clickTrackingParams": "CAUQ_V0YBCITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+              "searchEndpoint": {
+               "query": "coldplay",
+               "params": "EgeKAQQoAEABagoQBBAFEAMQChAJ"
+              }
+             },
+             "trackingParams": "CAUQ_V0YBCITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+             "accessibilityData": {
+              "accessibilityData": {
+               "label": "Mostrar os resultados de playlists da comunidade"
+              }
+             },
+             "isSelected": false,
+             "uniqueId": "Playlists da comunidade"
+            }
+           },
+           {
+            "chipCloudChipRenderer": {
+             "style": {
+              "styleType": "STYLE_DEFAULT"
+             },
+             "text": {
+              "runs": [
+               {
+                "text": "Álbuns"
+               }
+              ]
+             },
+             "navigationEndpoint": {
+              "clickTrackingParams": "CAQQ_V0YBSITCMbe_sjG7JgDFZeSwgEdtHgkH8oBBOGPQ0c=",
+              "searchEndpoint": {
+               "query": "coldplay",
+               "params": "EgWKAQIYAWoKEAQQBRADEAoQCQ%3D%3D"
+              }
+             },
+             "trackingParams": "CAQQ_V0YBSITCMbe_sjG7JgDFZeSwgEdtHgkHw==",
+             "accessibilityData": {
+              "accessibilityData": {
+               "label": "Mostrar resultados de álbuns"
+              }
+             },
+             "isSelected": false,
+             "uniqueId": "Álbuns"
+            }
+           }
+          ],
+          "collapsedRowCount": 1,
+          "trackingParams": "CAMQ_F0iEwjG3v7IxuyYAxWXksIBHbR4JB8=",
+          "horizontalScrollable": true
+         }
+        }
+       }
+      },
+      "tabIdentifier": "music_search_catalog",
+      "trackingParams": "CAEQ8JMBGAAiEwjG3v7IxuyYAxWXksIBHbR4JB8="
+     }
+    }
+   ]
+  }
+ },
+ "trackingParams": "CAAQvGkiEwjG3v7IxuyYAxWXksIBHbR4JB_KAQThj0NH"
+}
