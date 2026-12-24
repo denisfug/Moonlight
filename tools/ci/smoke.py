@@ -73,8 +73,11 @@ def perf(name):
 
 sh("settings", "put", "global", "hide_error_dialogs", 1)
 note("tela", sh("wm", "size").strip())
-sh("mkdir", "-p", "/sdcard/Music")
-for f in os.listdir("/tmp/mp3"): adb("push", f"/tmp/mp3/{f}", "/sdcard/Music/")
+for _ in range(40):      # logo após ligar, o armazenamento ainda pode não estar montado
+    sh("mkdir", "-p", "/sdcard/Music")
+    for f in os.listdir("/tmp/mp3"): adb("push", f"/tmp/mp3/{f}", "/sdcard/Music/")
+    if sh("ls", "/sdcard/Music").count(".mp3") >= 3: break
+    time.sleep(3)
 for i in range(12):
     sh("content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
     time.sleep(3)
@@ -85,8 +88,9 @@ install(NEW); perf("AGORA")
 
 sh("input", "keyevent", 3); time.sleep(2); swipe(1700, 500); time.sleep(2); shot("00_icone"); sh("input", "keyevent", 3)
 sh("rm", "-f", "/sdcard/i.mp4"); sh("am", "force-stop", PKG)
-rec = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "10", "/sdcard/i.mp4"]); time.sleep(1.5)
-sh("am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); rec.wait(); time.sleep(1); adb("pull", "/sdcard/i.mp4", f"{OUT}/intro.mp4")
+rec = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "20", "/sdcard/i.mp4"]); time.sleep(1.5)
+adb("logcat", "-c"); note(sh("am", "start", "-W", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity").split("\n")[2:6]); rec.wait(); time.sleep(1); adb("pull", "/sdcard/i.mp4", f"{OUT}/intro.mp4")
+with open(f"{OUT}/intro.txt", "w") as f: f.write(adb("logcat", "-d", "-v", "time")[-150000:])
 adb("logcat", "-c"); launch(); shot("01_musica")
 tap("Primeira Volta"); time.sleep(4); shot("02_player_retro")
 sh("cmd", "media_session", "dispatch", "play") if "state=PLAYING" not in sh("dumpsys", "media_session") and "state=3" not in sh("dumpsys", "media_session") else None

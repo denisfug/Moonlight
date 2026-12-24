@@ -2,6 +2,7 @@ package com.moonlight.android.ui.components
 
 import android.content.Context
 import android.media.AudioManager
+import android.util.Log
 import android.view.SurfaceView
 import androidx.annotation.OptIn
 import androidx.compose.animation.animateColorAsState
@@ -71,9 +72,9 @@ fun Intro(playing: Boolean, onDone: () -> Unit) {
     }
     DisposableEffect(player) {
         val l = object : Player.Listener {
-            override fun onRenderedFirstFrame() { firstFrame = true }
-            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) done() }
-            override fun onPlayerError(error: PlaybackException) = done()
+            override fun onRenderedFirstFrame() { firstFrame = true; Log.i("Intro", "primeiro quadro") }
+            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) { Log.i("Intro", "fim"); done() } }
+            override fun onPlayerError(error: PlaybackException) { Log.w("Intro", "não tocou", error); done() }
         }
         player.addListener(l)
         onDispose { player.removeListener(l); player.release() }
