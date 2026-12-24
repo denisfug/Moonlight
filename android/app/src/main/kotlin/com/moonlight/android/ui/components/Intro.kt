@@ -66,13 +66,13 @@ fun Intro(playing: Boolean, onDone: () -> Unit) {
             volume = if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL && !audio.isMusicActive) 0.7f else 0f
             videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
             setMediaItem(MediaItem.fromUri(RawResourceDataSource.buildRawResourceUri(R.raw.intro)))
-            playWhenReady = true
             prepare()
         }
     }
     DisposableEffect(player) {
         val l = object : Player.Listener {
-            override fun onRenderedFirstFrame() { firstFrame = true; Log.i("Intro", "primeiro quadro") }
+            // Só começa a andar com o 1º quadro na tela: enquanto o app carrega, ela espera em vez de perder o começo.
+            override fun onRenderedFirstFrame() { firstFrame = true; player.play(); Log.i("Intro", "primeiro quadro") }
             override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) { Log.i("Intro", "fim"); done() } }
             override fun onPlayerError(error: PlaybackException) { Log.w("Intro", "não tocou", error); done() }
         }

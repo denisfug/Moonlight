@@ -121,5 +121,5 @@ time.sleep(1); shot("13_historia")
 launch(); tap("Conta", last=True); find("Escuro"); tap("Escuro"); tap("Música", last=True); shot("14_escuro")
 raw = adb("logcat", "-d")
 with open(f"{OUT}/log.txt", "w") as f:
-    f.write("\n".join(l for l in raw.splitlines() if re.search(r"Fade|OnlineMusic|FATAL|E AndroidRuntime|ExoPlayerImpl|newpipe", l))[-60000:])
+    f.write("\n".join(l for l in raw.splitlines() if re.search(r" Fade| Intro|OnlineMusic|FATAL|E AndroidRuntime|ExoPlayerImpl|newpipe", l))[-60000:])
 note("CRASH" if "FATAL EXCEPTION" in raw else "sem crash")

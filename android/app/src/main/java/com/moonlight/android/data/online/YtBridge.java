@@ -166,6 +166,7 @@ public final class YtBridge {
         try {
             return quickAudio(videoId);
         } catch (final Exception e) {
+            android.util.Log.i("OnlineMusic", "caminho curto falhou, usando o completo: " + e);
             synchronized (YtBridge.class) {
                 visitor = null;
             }
@@ -187,7 +188,8 @@ public final class YtBridge {
                         + "&id=" + videoId, visionHeaders(), body, LANG)));
         if (!"OK".equalsIgnoreCase(r.getObject("playabilityStatus").getString("status"))
                 || !videoId.equals(r.getObject("videoDetails").getString("videoId"))) {
-            throw new IOException("resposta sem áudio");
+            throw new IOException(r.getObject("playabilityStatus").getString("status") + ": "
+                    + r.getObject("playabilityStatus").getString("reason"));
         }
         String url = null;
         int best = -1;
