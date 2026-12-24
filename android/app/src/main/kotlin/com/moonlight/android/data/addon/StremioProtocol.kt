@@ -273,6 +273,24 @@ object Stremio {
         return Result.success(streams)
     }
 
+    /** Catálogo oficial do Stremio: capas, sinopses e episódios. Não traz vídeos. */
+    const val CINEMETA = "https://v3-cinemeta.strem.io/manifest.json"
+
+    /**
+     * Do que a pessoa colou para o endereço do manifest. Aceita espaço sobrando,
+     * link sem https, stremio://, página /configure e o link do site do Stremio.
+     */
+    fun manifestUrl(pasted: String): String {
+        var u = pasted.trim().trim('"', '\'', '<', '>').trim()
+        Regex("[?&]addon=([^&#]+)").find(u)?.let { u = java.net.URLDecoder.decode(it.groupValues[1], "UTF-8").trim() }
+        u = u.replaceFirst(Regex("^stremio://", RegexOption.IGNORE_CASE), "https://")
+        if (!Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(u)) u = "https://$u"
+        u = u.substringBefore('#').substringBefore('?').trimEnd('/')
+        val end = u.indexOf("/manifest.json", ignoreCase = true)
+        u = if (end >= 0) u.substring(0, end) else u.removeSuffix("/configure").trimEnd('/')
+        return "$u/manifest.json"
+    }
+
     fun baseFromManifestUrl(url: String): String {
         val suffix = "/manifest.json"
         return if (url.endsWith(suffix)) url.removeSuffix(suffix) else url

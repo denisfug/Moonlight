@@ -13,6 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.compose.ui.text.style.TextAlign
+import com.moonlight.android.data.addon.Stremio
+import com.moonlight.android.ui.components.RetroButton
 import com.moonlight.android.ui.viewmodel.AddonViewModel
 
 // ──────────────────────────────────────────────────────────────
@@ -69,6 +72,14 @@ fun AddonsScreen(navController: NavController) {
                     "Addons Stremio fornecem catálogos de filmes e séries de fontes que você escolhe. " +
                         "Toque em + e cole a URL do manifest.json do addon.",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
+                RetroButton(if (ui.adding) "Adicionando..." else "Usar Cinemeta", { if (!ui.adding) vm.addByManifestUrl(Stremio.CINEMETA) }, icon = Icons.Filled.Add)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "É o catálogo oficial do Stremio: capas, sinopses e episódios. Ele não traz os vídeos.",
+                    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

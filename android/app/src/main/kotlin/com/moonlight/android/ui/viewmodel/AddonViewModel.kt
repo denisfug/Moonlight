@@ -11,6 +11,8 @@ import com.moonlight.android.data.addon.Stremio
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -72,12 +74,18 @@ class CatalogViewModel(application: Application, private val type: String) : And
     private val _state = MutableStateFlow(CatalogUiState())
     val state: StateFlow<CatalogUiState> = _state
 
+    private var job: kotlinx.coroutines.Job? = null
+
     init {
-        reload()
+        // Adicionou, ligou ou removeu uma fonte: os pôsteres aparecem sem precisar reabrir o app.
+        viewModelScope.launch {
+            manager.sources.map { l -> l.filter { it.enabled }.map { it.id } }.distinctUntilChanged().collect { reload() }
+        }
     }
 
     fun reload() {
-        viewModelScope.launch {
+        job?.cancel()
+        job = viewModelScope.launch {
             _state.value = CatalogUiState(loading = true)
             val catalogs = manager.browsableCatalogs(type)
             if (catalogs.isEmpty()) {

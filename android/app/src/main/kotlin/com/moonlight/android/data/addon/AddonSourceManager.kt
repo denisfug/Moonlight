@@ -45,6 +45,9 @@ interface AddonSourceDao {
     @Delete
     suspend fun delete(source: AddonSourceEntity)
 
+    @Query("SELECT * FROM addon_source WHERE manifestUrl = :url LIMIT 1")
+    suspend fun byUrl(url: String): AddonSourceEntity?
+
     @Query("SELECT * FROM addon_source WHERE id = :id LIMIT 1")
     suspend fun byId(id: Long): AddonSourceEntity?
 }
@@ -60,16 +63,20 @@ class AddonSourceManager(
 
     /** Busca e valida o manifest de verdade antes de adicionar — nunca aceita cegamente. */
     suspend fun add(manifestUrl: String): Result<AddonSourceEntity> = withContext(Dispatchers.IO) {
-        val normalized = if (manifestUrl.endsWith("/manifest.json")) manifestUrl
-            else manifestUrl.trimEnd('/') + "/manifest.json"
+        val normalized = Stremio.manifestUrl(manifestUrl)
         try {
+            dao.byUrl(normalized)?.let { return@withContext Result.success(it) }
             val req = Request.Builder().url(normalized).build()
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    return@withContext Result.failure(IllegalStateException("HTTP ${resp.code} ao buscar manifest"))
+                    return@withContext Result.failure(IllegalStateException(
+                        if (resp.code == 404) "não existe addon em $normalized. Confira o link."
+                        else "o site do addon respondeu com erro ${resp.code}. Tente mais tarde."))
                 }
                 val body = resp.body?.string().orEmpty()
-                val root = Json.parseToJsonElement(body).jsonObject
+                val root = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrElse {
+                    return@withContext Result.failure(IllegalStateException("esse link abre um site, não um addon."))
+                }
                 val manifest = Stremio.parseManifest(root).getOrElse {
                     return@withContext Result.failure(it)
                 }
@@ -81,7 +88,7 @@ class AddonSourceManager(
                 Result.success(entity.copy(id = id))
             }
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(if (e is java.net.UnknownHostException) IllegalStateException("não achei o site ${e.message?.substringAfter('"')?.substringBefore('"')}. Confira o link e a internet.") else e)
         }
     }
 
