@@ -214,3 +214,4 @@ raw = adb("logcat", "-d")
 with open(f"{OUT}/log.txt", "w") as f:
     f.write("\n".join(l for l in raw.splitlines() if re.search(r" Fade| Intro|OnlineMusic|FATAL|E AndroidRuntime|ExoPlayerImpl|newpipe", l))[-60000:])
 note("CRASH" if "FATAL EXCEPTION" in raw else "sem crash")
+
