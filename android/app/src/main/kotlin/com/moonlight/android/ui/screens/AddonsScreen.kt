@@ -1,5 +1,7 @@
 package com.moonlight.android.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,155 +11,93 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import androidx.compose.ui.text.style.TextAlign
+import com.moonlight.android.data.addon.AddResult
 import com.moonlight.android.data.addon.Stremio
 import com.moonlight.android.ui.components.RetroButton
+import com.moonlight.android.ui.viewmodel.AddonInbox
 import com.moonlight.android.ui.viewmodel.AddonViewModel
 
-// ──────────────────────────────────────────────────────────────
-// Fontes de catálogo (addons Stremio) — tela real.
-// Adicionar uma fonte busca e valida o manifest.json de verdade antes
-// de aceitar; nenhuma fonte vem pré-configurada.
-// ──────────────────────────────────────────────────────────────
-
-@OptIn(ExperimentalMaterial3Api::class)
+/** Fontes de filmes e séries (addons Stremio). Aceita vários links de uma vez e os que chegam do botão Install dos sites. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddonsScreen(navController: NavController) {
     val vm: AddonViewModel = viewModel()
     val sources by vm.sources.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
-    var showAddDialog by remember { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val inbox by AddonInbox.link.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
+    LaunchedEffect(inbox) { inbox?.let { vm.paste(it); AddonInbox.link.value = null } }
+    val count = remember(ui.draft) { Stremio.linksIn(ui.draft).size }
 
-    LaunchedEffect(ui.error) {
-        ui.error?.let {
-            snackbarHostState.showSnackbar("Falha ao adicionar: $it")
-            vm.consumeError()
-        }
-    }
-
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Fontes de catálogo") },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Filled.ArrowBack, "Voltar")
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Filled.Add, "Adicionar addon")
-            }
-        }
-    ) { padding ->
-        if (sources.isEmpty()) {
-            Column(
-                Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(Icons.Filled.Extension, null, Modifier.size(48.dp))
-                Spacer(Modifier.height(12.dp))
-                Text("Nenhum addon de catálogo configurado", style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Addons Stremio fornecem catálogos de filmes e séries de fontes que você escolhe. " +
-                        "Toque em + e cole a URL do manifest.json do addon.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(16.dp))
-                RetroButton(if (ui.adding) "Adicionando..." else "Usar Cinemeta", { if (!ui.adding) vm.addByManifestUrl(Stremio.CINEMETA) }, icon = Icons.Filled.Add)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "É o catálogo oficial do Stremio: capas, sinopses e episódios. Ele não traz os vídeos.",
-                    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            LazyColumn(contentPadding = padding) {
-                items(sources, key = { it.id }) { source ->
-                    ListItem(
-                        headlineContent = { Text(source.name.ifBlank { source.manifestUrl }) },
-                        supportingContent = {
-                            Text(
-                                if (source.lastError.isNotBlank()) "Erro: ${source.lastError}"
-                                else source.manifestUrl,
-                                maxLines = 1
-                            )
-                        },
-                        leadingContent = { Icon(Icons.Filled.Extension, null) },
-                        trailingContent = {
-                            Row {
-                                Switch(
-                                    checked = source.enabled,
-                                    onCheckedChange = { vm.setEnabled(source, it) }
-                                )
-                                IconButton(onClick = { vm.remove(source) }) {
-                                    Icon(Icons.Filled.Delete, "Remover")
-                                }
-                            }
-                        }
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("Fontes de catálogo") }, navigationIcon = {
+            IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.Filled.ArrowBack, "Voltar") }
+        })
+    }) { padding ->
+        LazyColumn(Modifier.padding(padding).imePadding(), contentPadding = PaddingValues(bottom = 32.dp)) {
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Cole quantos links quiser, um por linha. Vale o link do addon ou a página dele. No site, o botão Install também abre o Moonlight.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(
+                        ui.draft, vm::setDraft, Modifier.fillMaxWidth(), enabled = !ui.adding,
+                        label = { Text("Links dos addons") }, minLines = 3, maxLines = 8
                     )
-                    HorizontalDivider()
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        RetroButton("Colar", { clipboard.getText()?.text?.let(vm::paste) }, icon = Icons.Filled.ContentPaste)
+                        RetroButton(
+                            when { ui.adding -> "Adicionando..."; count > 1 -> "Adicionar $count"; else -> "Adicionar" },
+                            { if (ui.draft.isNotBlank()) vm.addAll() }, icon = Icons.Filled.Add)
+                    }
+                    if (ui.adding) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    val ok = ui.results.count { it.ok }
+                    if (ok > 0) Text(if (ok == 1) "${ui.results.first { it.ok }.name} adicionado." else "$ok addons adicionados.", style = MaterialTheme.typography.titleMedium)
+                    ui.results.filter { !it.ok }.forEach { Failure(it) }
                 }
             }
-        }
-    }
-
-    if (showAddDialog) {
-        AddAddonDialog(
-            adding = ui.adding,
-            onDismiss = { showAddDialog = false },
-            onConfirm = { url ->
-                vm.addByManifestUrl(url)
-                showAddDialog = false
+            if (sources.none { it.manifestUrl == Stremio.CINEMETA }) item {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Para começar", style = MaterialTheme.typography.titleMedium)
+                    Text("Cinemeta é o catálogo oficial do Stremio: capas, sinopses e episódios. Ele não traz os vídeos.", style = MaterialTheme.typography.bodySmall)
+                    RetroButton("Usar Cinemeta", { vm.addAll(Stremio.CINEMETA) }, icon = Icons.Filled.Add)
+                }
             }
-        )
+            if (sources.isNotEmpty()) item {
+                Text("Suas fontes (${sources.size})", Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp), style = MaterialTheme.typography.titleLarge)
+            }
+            items(sources, key = { it.id }) { source ->
+                val m = remember(source.manifestJson) { vm.describe(source) }
+                ListItem(
+                    headlineContent = { Text(source.name.ifBlank { source.manifestUrl }) },
+                    supportingContent = { Text((m?.summary ?: source.manifestUrl) + if (m?.p2p == true) ". Usa torrent, que não toca aqui" else "", maxLines = 2) },
+                    leadingContent = { Icon(Icons.Filled.Extension, null) },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(source.enabled, { vm.setEnabled(source, it) })
+                            IconButton(onClick = { vm.remove(source) }) { Icon(Icons.Filled.Delete, "Remover ${source.name}") }
+                        }
+                    }
+                )
+                HorizontalDivider()
+            }
+        }
     }
 }
 
 @Composable
-private fun AddAddonDialog(
-    adding: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var url by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Adicionar addon Stremio") },
-        text = {
-            Column {
-                Text(
-                    "Cole a URL do manifest.json do addon. Ela será buscada e validada antes de ser adicionada.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = { Text("https://addon.exemplo.com/manifest.json") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(url) }, enabled = url.isNotBlank() && !adding) {
-                if (adding) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                else Text("Adicionar")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
-    )
+private fun Failure(r: AddResult) {
+    val context = LocalContext.current
+    Column {
+        Text(r.link, style = MaterialTheme.typography.labelMedium, maxLines = 2)
+        Text("Não entrou: ${r.error}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        r.setupUrl?.let { u ->
+            TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }) { Text("Abrir configuração") }
+        }
+    }
 }

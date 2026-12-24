@@ -39,6 +39,7 @@ import com.moonlight.android.ui.components.playbackViewModel
 import com.moonlight.android.ui.components.prefsViewModel
 import com.moonlight.android.ui.screens.*
 import com.moonlight.android.ui.theme.MoonlightTheme
+import com.moonlight.android.ui.viewmodel.AddonInbox
 import com.moonlight.android.ui.viewmodel.OnlineViewModel
 import com.moonlight.android.ui.viewmodel.PrefsViewModel
 import dev.chrisbanes.haze.HazeState
@@ -107,6 +108,8 @@ class MainActivity : ComponentActivity() {
     private fun handleLink(intent: Intent?) {
         val uri = intent?.data ?: return
         if (uri.scheme == "moonlight" && uri.host == "spotify") online.onSpotifyRedirect(uri)
+        // Botão "Install" dos sites de addon. Só preenche o campo; quem confirma é a pessoa.
+        if (uri.scheme == "stremio" && !uri.host.isNullOrBlank()) AddonInbox.link.value = uri.toString()
     }
 }
 
@@ -123,6 +126,8 @@ fun MoonlightApp() {
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val showChrome = route in chromeRoutes
+    val inbox by AddonInbox.link.collectAsStateWithLifecycle()
+    LaunchedEffect(inbox) { if (inbox != null) navController.navigate("addons") { launchSingleTop = true } }
     val wantsGlass by prefsViewModel().glass.collectAsStateWithLifecycle()
     // Só existe desfoque em tempo real do Android 12 em diante; em aparelho com pouca memória fica desligado.
     val lowRam = (LocalContext.current.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
@@ -249,4 +254,4 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
 }
 
 private fun decodeArg(raw: String?): String =
-    try { java.net.URLDecoder.decode(raw ?: "", "UTF-8") } catch (e: Exception) { raw ?: "" }
+    (try { java.net.URLDecoder.decode(raw ?: "", "UTF-8") } catch (e: Exception) { raw ?: "" }).let { if (it == "-") "" else it }

@@ -8,6 +8,13 @@ import androidx.lifecycle.viewModelScope
 import com.moonlight.android.data.addon.AddonSourceEntity
 import com.moonlight.android.data.addon.AddonSourceManager
 import com.moonlight.android.data.addon.Stremio
+import com.moonlight.android.data.addon.AddResult
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,9 +24,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class AddonUiState(
+    val draft: String = "",
     val adding: Boolean = false,
-    val error: String? = null
+    val results: List<AddResult> = emptyList()
 )
+
+/** Links de addon que chegam de fora: o botão Install dos sites abre o app com um stremio://. */
+object AddonInbox { val link = MutableStateFlow<String?>(null) }
 
 class AddonViewModel(application: Application) : AndroidViewModel(application) {
     private val manager = AddonSourceManager.get(application)
@@ -30,14 +41,28 @@ class AddonViewModel(application: Application) : AndroidViewModel(application) {
     private val _ui = MutableStateFlow(AddonUiState())
     val ui: StateFlow<AddonUiState> = _ui
 
-    fun addByManifestUrl(url: String) {
+    fun setDraft(text: String) { _ui.value = _ui.value.copy(draft = text) }
+
+    /** Junta ao que já estava no campo, para ir copiando vários. */
+    fun paste(text: String) {
+        val now = _ui.value.draft.trimEnd()
+        val all = if (now.isBlank()) text.trim() else now + "\n" + text.trim()
+        _ui.value = _ui.value.copy(draft = all + "\n", results = emptyList())
+    }
+
+    /** Adiciona todos os links do texto ao mesmo tempo. Os que falharem ficam no campo. */
+    fun addAll(text: String = _ui.value.draft) {
+        if (_ui.value.adding) return
+        val links = Stremio.linksIn(text)
+        if (links.isEmpty()) {
+            _ui.value = _ui.value.copy(results = listOf(AddResult(text.trim().take(40), error = "não achei nenhum link nesse texto.")))
+            return
+        }
         viewModelScope.launch {
-            _ui.value = _ui.value.copy(adding = true, error = null)
-            val result = manager.add(url)
-            _ui.value = AddonUiState(
-                adding = false,
-                error = result.exceptionOrNull()?.message
-            )
+            _ui.value = _ui.value.copy(adding = true, results = emptyList())
+            val gate = Semaphore(6)
+            val done = links.map { async { gate.withPermit { manager.add(it) } } }.awaitAll()
+            _ui.value = AddonUiState(draft = done.filter { !it.ok }.joinToString("\n") { it.link }, results = done)
         }
     }
 
@@ -49,9 +74,7 @@ class AddonViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { manager.setEnabled(source, enabled) }
     }
 
-    fun consumeError() {
-        _ui.value = _ui.value.copy(error = null)
-    }
+    fun describe(s: AddonSourceEntity): Stremio.Manifest? = manager.manifestOf(s)
 }
 
 data class CatalogUiState(
@@ -92,11 +115,19 @@ class CatalogViewModel(application: Application, private val type: String) : And
                 _state.value = CatalogUiState(loading = false, rows = emptyList())
                 return@launch
             }
-            val rows = catalogs.mapNotNull { (source, decl) ->
-                val items = manager.fetchCatalog(source, decl).getOrNull() ?: return@mapNotNull null
-                if (items.isEmpty()) null else CatalogRow(source.id, source.name, decl, items)
-            }
-            _state.value = CatalogUiState(loading = false, rows = rows)
+            // Todas as fontes ao mesmo tempo; cada prateleira aparece assim que chega, na ordem certa.
+            val got = arrayOfNulls<CatalogRow>(catalogs.size)
+            val gate = Semaphore(6)
+            catalogs.mapIndexed { i, (source, decl) ->
+                launch {
+                    val items = gate.withPermit { withTimeoutOrNull(20_000) { manager.fetchCatalog(source, decl).getOrNull() } }
+                    if (!items.isNullOrEmpty()) {
+                        got[i] = CatalogRow(source.id, source.name, decl, items.distinctBy { it.id })
+                        _state.value = CatalogUiState(loading = false, rows = got.filterNotNull())
+                    }
+                }
+            }.joinAll()
+            _state.value = CatalogUiState(loading = false, rows = got.filterNotNull())
         }
     }
 

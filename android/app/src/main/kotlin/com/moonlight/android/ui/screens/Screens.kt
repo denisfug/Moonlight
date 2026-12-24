@@ -84,10 +84,7 @@ fun CatalogScreen(navController: NavController, type: String) {
     }
 
     fun navigateToLibraryItem(item: com.moonlight.android.data.LibraryItem) {
-        val encodedId = java.net.URLEncoder.encode(item.id, "UTF-8")
-        val encodedName = java.net.URLEncoder.encode(item.name, "UTF-8")
-        val encodedPoster = java.net.URLEncoder.encode(item.poster, "UTF-8")
-        navController.navigate("detail/0/$type/$encodedId/$encodedName/$encodedPoster")
+        navController.navigate("detail/0/$type/${navArg(item.id)}/${navArg(item.name)}/${navArg(item.poster)}")
     }
 
     val movies = type == "movie"
@@ -107,7 +104,7 @@ fun CatalogScreen(navController: NavController, type: String) {
                             Spacer(Modifier.height(16.dp))
                             Text("Falta uma fonte de catálogo", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(6.dp))
-                            Text("Cole o link manifest.json de um addon e os pôsteres aparecem aqui.",
+                            Text("Adicione um ou vários addons e os pôsteres aparecem aqui.",
                                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(16.dp))
@@ -147,7 +144,7 @@ fun CatalogScreen(navController: NavController, type: String) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp))
                 }
-                items(filteredRows, key = { it.sourceId.toString() + it.catalog.id }) { row ->
+                items(filteredRows) { row ->
                     Column(Modifier.padding(vertical = 8.dp)) {
                         SectionTitle(row.catalog.name, Modifier.padding(horizontal = 16.dp))
                         androidx.compose.foundation.lazy.LazyRow(
@@ -162,10 +159,7 @@ fun CatalogScreen(navController: NavController, type: String) {
                                     badge = null,
                                     aspect = 2f / 3f, width = 132.dp,
                                     onClick = {
-                                        val encodedId = java.net.URLEncoder.encode(meta.id, "UTF-8")
-                                        val encodedName = java.net.URLEncoder.encode(meta.name, "UTF-8")
-                                        val encodedPoster = java.net.URLEncoder.encode(meta.poster, "UTF-8")
-                                        navController.navigate("detail/${row.sourceId}/$type/$encodedId/$encodedName/$encodedPoster")
+                                        navController.navigate("detail/${row.sourceId}/$type/${navArg(meta.id)}/${navArg(meta.name)}/${navArg(meta.poster)}")
                                     }
                                 )
                             }
@@ -290,3 +284,6 @@ fun LibraryScreen(navController: NavController) {
     }
 }
 
+
+/** Texto como argumento de rota. Vazio quebraria a rota, por isso vira "-". */
+internal fun navArg(s: String): String = java.net.URLEncoder.encode(s.ifBlank { "-" }, "UTF-8")

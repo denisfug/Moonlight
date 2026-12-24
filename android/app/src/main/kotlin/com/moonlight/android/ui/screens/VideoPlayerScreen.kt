@@ -73,6 +73,10 @@ class VideoPlayerStateViewModel(
     }
 }
 
+/** Vídeo escolhido. Vai por aqui, e não pela rota, porque o link pode ter qualquer caractere e cabeçalhos próprios. */
+object PlayTarget { var stream: com.moonlight.android.data.addon.Stremio.Stream? = null }
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun VideoPlayerScreen(
     type: String,
@@ -100,9 +104,18 @@ fun VideoPlayerScreen(
         return
     }
 
+    var failed by remember { mutableStateOf(false) }
     val exoPlayer = remember {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(streamUrl))
+        val target = PlayTarget.stream
+        val http = androidx.media3.datasource.DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(target?.requestHeaders.orEmpty())
+        val sources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context)
+            .setDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))
+        ExoPlayer.Builder(context).setMediaSourceFactory(sources).build().apply {
+            setMediaItem(MediaItem.fromUri(target?.url ?: streamUrl))
+            addListener(object : androidx.media3.common.Player.Listener {
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) { failed = true }
+            })
             prepare()
             if (resumeMs!! > 0) seekTo(resumeMs!!)
             playWhenReady = true
@@ -138,4 +151,7 @@ fun VideoPlayerScreen(
             }
         }
     )
+    if (failed) Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        Text("Este link não abriu. Volte e escolha outra opção.", color = androidx.compose.ui.graphics.Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
 }

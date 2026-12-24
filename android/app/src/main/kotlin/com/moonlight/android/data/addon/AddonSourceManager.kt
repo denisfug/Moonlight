@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.room.*
 import com.moonlight.android.data.MoonlightDatabase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -52,44 +55,73 @@ interface AddonSourceDao {
     suspend fun byId(id: Long): AddonSourceEntity?
 }
 
+/** Resultado de um link: adicionado ([name]) ou o motivo de não ter dado ([error]). */
+data class AddResult(val link: String, val name: String = "", val error: String = "", val setupUrl: String? = null) {
+    val ok get() = error.isBlank()
+}
+
+/** [torrents]: opções que existem mas o Moonlight não toca. [asked]: quantas fontes foram consultadas. */
+data class StreamResult(val streams: List<Stremio.Stream>, val torrents: Int, val asked: Int)
+
 class AddonSourceManager(
     private val dao: AddonSourceDao,
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .build()
+    private val http: OkHttpClient = HTTP
 ) {
     val sources: Flow<List<AddonSourceEntity>> = dao.observeAll()
 
-    /** Busca e valida o manifest de verdade antes de adicionar — nunca aceita cegamente. */
-    suspend fun add(manifestUrl: String): Result<AddonSourceEntity> = withContext(Dispatchers.IO) {
-        val normalized = Stremio.manifestUrl(manifestUrl)
-        try {
-            dao.byUrl(normalized)?.let { return@withContext Result.success(it) }
-            val req = Request.Builder().url(normalized).build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    return@withContext Result.failure(IllegalStateException(
-                        if (resp.code == 404) "não existe addon em $normalized. Confira o link."
-                        else "o site do addon respondeu com erro ${resp.code}. Tente mais tarde."))
-                }
-                val body = resp.body?.string().orEmpty()
-                val root = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrElse {
-                    return@withContext Result.failure(IllegalStateException("esse link abre um site, não um addon."))
-                }
-                val manifest = Stremio.parseManifest(root).getOrElse {
-                    return@withContext Result.failure(it)
-                }
-                val entity = AddonSourceEntity(
-                    manifestUrl = normalized, manifestJson = body, name = manifest.name,
-                    updatedAt = System.currentTimeMillis()
-                )
-                val id = dao.upsert(entity)
-                Result.success(entity.copy(id = id))
-            }
-        } catch (e: Exception) {
-            Result.failure(if (e is java.net.UnknownHostException) IllegalStateException("não achei o site ${e.message?.substringAfter('"')?.substringBefore('"')}. Confira o link e a internet.") else e)
+    /**
+     * Busca e valida o manifest antes de adicionar. Se o link for a página do
+     * addon em um site, procura o manifest dentro dela.
+     */
+    suspend fun add(link: String): AddResult = withContext(Dispatchers.IO) {
+        val url = Stremio.manifestUrl(link)
+        val direct = addManifest(link, url)
+        if (direct.ok || direct.setupUrl != null || link.contains("manifest.json", true)) return@withContext direct
+        val page = runCatching { get(if (link.contains("://")) link.replaceFirst("stremio://", "https://") else "https://$link") }.getOrNull()
+        val found = page?.let { Stremio.linksInPage(it) }.orEmpty()
+        when {
+            found.size in 1..5 -> addManifest(link, found.first())
+            found.isNotEmpty() -> AddResult(link, error = "essa página lista ${found.size} addons. Abra o que você quer e copie o link dele.")
+            page != null -> AddResult(link, error = "essa página não mostra o link do addon. No site, toque em Install e escolha o Moonlight.")
+            else -> direct
         }
+    }
+
+    private suspend fun addManifest(link: String, url: String): AddResult {
+        dao.byUrl(url)?.let { return AddResult(link, name = it.name) }
+        return try {
+            val body = get(url)
+            val root = runCatching { Json.parseToJsonElement(body.trim().removePrefix("\uFEFF")).jsonObject }.getOrNull()
+                ?: return AddResult(link, error = "esse link abre um site, não um addon.")
+            val m = Stremio.parseManifest(root).getOrElse { return AddResult(link, error = it.message.orEmpty()) }
+            if (m.needsSetup) return AddResult(link, error = "${m.name} precisa ser configurado no site dele. No fim, toque em Install e escolha o Moonlight.",
+                setupUrl = Stremio.baseFromManifestUrl(url) + "/configure")
+            dao.upsert(AddonSourceEntity(manifestUrl = url, manifestJson = body, name = m.name, updatedAt = System.currentTimeMillis()))
+            AddResult(link, name = m.name)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: HttpError) {
+            AddResult(link, error = when (e.code) {
+                404 -> "não existe addon nesse endereço."
+                401, 403 -> "o site recusou o acesso (${e.code})."
+                else -> "o site do addon está com problema (${e.code})."
+            })
+        } catch (e: java.net.UnknownHostException) {
+            AddResult(link, error = "esse site não existe ou você está sem internet.")
+        } catch (e: java.net.SocketTimeoutException) {
+            AddResult(link, error = "o addon demorou demais para responder. Tente de novo.")
+        } catch (e: java.net.UnknownServiceException) {
+            AddResult(link, error = "o endereço usa http, sem proteção, e o app só aceita https.")
+        } catch (e: Exception) {
+            AddResult(link, error = "não consegui abrir: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    private class HttpError(val code: Int) : java.io.IOException("HTTP $code")
+
+    private fun get(url: String): String = http.newCall(Request.Builder().url(url).build()).execute().use {
+        if (!it.isSuccessful) throw HttpError(it.code)
+        it.body?.string().orEmpty()
     }
 
     suspend fun remove(source: AddonSourceEntity) = dao.delete(source)
@@ -98,7 +130,7 @@ class AddonSourceManager(
         dao.upsert(source.copy(enabled = enabled))
     }
 
-    private fun manifestOf(entity: AddonSourceEntity): Stremio.Manifest? =
+    fun manifestOf(entity: AddonSourceEntity): Stremio.Manifest? =
         try {
             Json.parseToJsonElement(entity.manifestJson).jsonObject
                 .let { Stremio.parseManifest(it).getOrNull() }
@@ -178,29 +210,35 @@ class AddonSourceManager(
         }
     }
 
-    /** Agrega streams reproduzíveis (kind=URL) de todas as fontes habilitadas que suportam o id. */
-    suspend fun fetchPlayableStreams(type: String, id: String): List<Stremio.Stream> =
-        withContext(Dispatchers.IO) {
-            dao.enabled().flatMap { source ->
-                val manifest = manifestOf(source) ?: return@flatMap emptyList()
-                if (!manifest.supports("stream", type, id)) return@flatMap emptyList()
-                try {
-                    val base = Stremio.baseFromManifestUrl(source.manifestUrl)
-                    val url = base + Stremio.resourcePath("stream", type, id)
-                    val req = Request.Builder().url(url).build()
-                    http.newCall(req).execute().use { resp ->
-                        if (!resp.isSuccessful) return@flatMap emptyList()
-                        val body = resp.body?.string().orEmpty()
-                        Stremio.parseStreams(Json.parseToJsonElement(body).jsonObject)
-                            .getOrNull()?.filter { it.playableHere } ?: emptyList()
-                    }
-                } catch (e: Exception) {
-                    emptyList()
+    /** Opções de vídeo de todas as fontes ligadas, consultadas ao mesmo tempo. */
+    suspend fun fetchStreams(type: String, id: String): StreamResult = withContext(Dispatchers.IO) {
+        val asked = dao.enabled().filter { manifestOf(it)?.supports("stream", type, id) == true }
+        val all = coroutineScope {
+            asked.map { s ->
+                async {
+                    runCatching {
+                        val url = Stremio.baseFromManifestUrl(s.manifestUrl) + Stremio.resourcePath("stream", type, id)
+                        Stremio.parseStreams(Json.parseToJsonElement(get(url)).jsonObject).getOrThrow()
+                            .map { if (it.name.isBlank()) it.copy(name = s.name) else it }
+                    }.getOrDefault(emptyList())
                 }
-            }
+            }.awaitAll().flatten()
         }
+        StreamResult(
+            all.filter { it.playableHere } + all.filter { it.opensOutside },
+            all.count { it.kind == Stremio.StreamKind.TORRENT }, asked.size
+        )
+    }
 
     companion object {
+        // Um cliente só. Alguns sites barram quem não se identifica como navegador; servidor grátis demora a acordar.
+        private val HTTP = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS).readTimeout(35, TimeUnit.SECONDS)
+            .addInterceptor { c ->
+                c.proceed(c.request().newBuilder().header("Accept", "application/json, text/html;q=0.9, */*;q=0.8")
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 Moonlight").build())
+            }.build()
+
         fun get(context: Context): AddonSourceManager =
             AddonSourceManager(MoonlightDatabase.get(context).addonSourceDao())
     }

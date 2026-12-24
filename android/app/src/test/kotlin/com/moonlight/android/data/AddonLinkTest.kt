@@ -14,4 +14,24 @@ class AddonLinkTest {
         ).forEach { assertEquals(it, certo, Stremio.manifestUrl(it)) }
         assertEquals("https://a.com/x", Stremio.baseFromManifestUrl(certo))
     }
+
+    @Test fun `varios links de uma vez, do jeito que vierem`() {
+        val a = "https://a.com/manifest.json"; val b = "https://b.org/cfg=yts,eztv|sort=q/manifest.json"; val c = "stremio://c.net/manifest.json"
+        assertEquals(listOf(a, b, c), Stremio.linksIn("$a\n$b\n$c"))
+        assertEquals(listOf(a, b, c), Stremio.linksIn("1. Um: $a, 2) $b; ($c)\n$a"))
+        assertEquals(listOf(a, b, c), Stremio.linksIn(a + b + c))
+        assertEquals(listOf("d.com/x"), Stremio.linksIn("olha esse aqui d.com/x"))
+        assertEquals(emptyList<String>(), Stremio.linksIn("nada aqui, só texto. manifest.json"))
+    }
+
+    @Test fun `acha o addon dentro da pagina do site`() {
+        val html = """<a href="stremio://x.dev/manifest.json">Install</a><script>{"u":"https:\\/\\/x.dev\\/manifest.json"}</script>
+            <a href="https://web.stremio.com/#/addons?addon=https%3A%2F%2Fx.dev%2Fmanifest.json">Web</a>"""
+        assertEquals(listOf("https://x.dev/manifest.json"), Stremio.linksInPage(html))
+    }
+
+    @Test fun `manifest incompleto da comunidade ainda serve`() {
+        val m = Stremio.parseManifest(kotlinx.serialization.json.Json.parseToJsonElement("""{"id":"a","name":"A","resources":["stream"],"types":["movie"]}""") as kotlinx.serialization.json.JsonObject).getOrThrow()
+        assertEquals("Vídeos", m.summary)
+    }
 }

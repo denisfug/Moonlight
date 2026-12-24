@@ -10,6 +10,7 @@ import com.moonlight.android.data.LibraryRepository
 import com.moonlight.android.data.MoonlightDatabase
 import com.moonlight.android.data.addon.AddonSourceManager
 import com.moonlight.android.data.addon.Stremio
+import com.moonlight.android.data.addon.StreamResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -27,10 +28,11 @@ data class MetaDetailUiState(
     val meta: Stremio.MetaDetail? = null,
     val isFavorite: Boolean = false,
     val error: String? = null,
-    val streamsLoading: Boolean = false,
-    val playableStreams: List<Stremio.Stream> = emptyList(),
-    val streamsChecked: Boolean = false
+    val picking: Picking? = null
 )
+
+/** O que a pessoa quer ver (filme ou um episódio) e as opções encontradas; nulo enquanto procura. */
+data class Picking(val videoId: String, val title: String, val season: Int, val episode: Int, val poster: String, val result: StreamResult? = null)
 
 class MetaDetailViewModel(
     application: Application,
@@ -64,14 +66,16 @@ class MetaDetailViewModel(
         }
     }
 
-    /** Checa fontes de stream reproduzíveis de verdade (não finge "assistir"). */
-    fun checkPlayableStreams() {
+    /** Procura onde ver. Em série o pedido leva o id do episódio, não o da série. */
+    fun pick(p: Picking) {
+        _state.value = _state.value.copy(picking = p)
         viewModelScope.launch {
-            _state.value = _state.value.copy(streamsLoading = true)
-            val streams = manager.fetchPlayableStreams(type, itemId)
-            _state.value = _state.value.copy(streamsLoading = false, streamsChecked = true, playableStreams = streams)
+            val r = manager.fetchStreams(type, p.videoId)
+            if (_state.value.picking?.videoId == p.videoId) _state.value = _state.value.copy(picking = p.copy(result = r))
         }
     }
+
+    fun closePicker() { _state.value = _state.value.copy(picking = null) }
 
     fun toggleFavorite() {
         val meta = _state.value.meta

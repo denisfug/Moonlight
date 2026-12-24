@@ -60,8 +60,15 @@ object Stremio {
         val resources: List<ResourceDecl>,
         val catalogs: List<CatalogDecl>,
         val adult: Boolean,
-        val p2p: Boolean
+        val p2p: Boolean,
+        val needsSetup: Boolean = false
     ) {
+        /** O que o addon acrescenta, em palavras. */
+        val summary: String get() = listOfNotNull(
+            "catálogo".takeIf { catalogs.isNotEmpty() }, "vídeos".takeIf { hasResource("stream") },
+            "detalhes".takeIf { hasResource("meta") && catalogs.isEmpty() }, "legendas".takeIf { hasResource("subtitles") }
+        ).joinToString(", ").ifBlank { "sem catálogo nem vídeos" }.replaceFirstChar { it.uppercase() }
+
         fun hasResource(resource: String) = resources.any { it.name == resource }
 
         fun supports(resource: String, type: String, id: String): Boolean {
@@ -121,6 +128,10 @@ object Stremio {
     ) {
         /** Único tipo reproduzido localmente — torrent/YouTube não são tocados. */
         val playableHere: Boolean get() = kind == StreamKind.URL && url.isNotBlank()
+
+        /** Abre fora do app: site oficial, app do serviço ou YouTube. */
+        val opensOutside: Boolean get() = (kind == StreamKind.EXTERNAL || kind == StreamKind.YOUTUBE) &&
+            (url.startsWith("https://") || url.startsWith("http://"))
     }
 
     // ───────────────────────────────── parsers
@@ -135,14 +146,12 @@ object Stremio {
         (this as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: emptyList()
 
     fun parseManifest(root: JsonObject): Result<Manifest> {
-        val id = root.str("id")
-        val name = root.str("name")
-        val version = root.str("version")
-        if (id.isBlank() || name.isBlank() || version.isBlank()) {
-            return Result.failure(IllegalArgumentException("manifest sem id, name ou version"))
-        }
+        // Muito addon da comunidade esquece um campo ou outro: só recusa o que não dá para usar.
+        val name = root.str("name").ifBlank { root.str("id") }
+        val id = root.str("id").ifBlank { name }
+        val version = root.str("version", "0")
         val resourcesJson = root["resources"] as? JsonArray
-            ?: return Result.failure(IllegalArgumentException("manifest sem resources"))
+        if (name.isBlank() || resourcesJson == null) return Result.failure(IllegalArgumentException("esse link não é de um addon."))
         val resources = resourcesJson.mapNotNull { el ->
             when (el) {
                 is JsonPrimitive -> el.contentOrNull?.let {
@@ -156,8 +165,7 @@ object Stremio {
                 else -> null
             }
         }
-        val catalogsJson = root["catalogs"] as? JsonArray
-            ?: return Result.failure(IllegalArgumentException("manifest sem catalogs (deve ser [] se não houver)"))
+        val catalogsJson = root["catalogs"] as? JsonArray ?: JsonArray(emptyList())
         val catalogs = catalogsJson.mapNotNull { el ->
             val c = el as? JsonObject ?: return@mapNotNull null
             val type = c.str("type"); val cid = c.str("id")
@@ -179,7 +187,8 @@ object Stremio {
                 types = root["types"].strList(), idPrefixes = root["idPrefixes"].strList(),
                 resources = resources, catalogs = catalogs,
                 adult = bh?.boolOr("adult") ?: false,
-                p2p = bh?.boolOr("p2p") ?: false
+                p2p = bh?.boolOr("p2p") ?: false,
+                needsSetup = bh?.boolOr("configurationRequired") ?: false
             )
         )
     }
@@ -245,7 +254,9 @@ object Stremio {
                 (x["url"] as? JsonPrimitive)?.contentOrNull != null -> {
                     kind = StreamKind.URL; url = x.str("url")
                 }
-                (x["ytId"] as? JsonPrimitive)?.contentOrNull != null -> kind = StreamKind.YOUTUBE
+                (x["ytId"] as? JsonPrimitive)?.contentOrNull != null -> {
+                    kind = StreamKind.YOUTUBE; url = "https://www.youtube.com/watch?v=" + x.str("ytId")
+                }
                 (x["infoHash"] as? JsonPrimitive)?.contentOrNull != null -> kind = StreamKind.TORRENT
                 (x["externalUrl"] as? JsonPrimitive)?.contentOrNull != null -> {
                     kind = StreamKind.EXTERNAL; url = x.str("externalUrl")
@@ -289,6 +300,29 @@ object Stremio {
         val end = u.indexOf("/manifest.json", ignoreCase = true)
         u = if (end >= 0) u.substring(0, end) else u.removeSuffix("/configure").trimEnd('/')
         return "$u/manifest.json"
+    }
+
+    /**
+     * Todos os links de addon de um texto: um por linha, separados por espaço,
+     * numerados, em lista ou até grudados. Vírgula só separa quando vem outro
+     * link depois, porque a configuração de muitos addons usa vírgula.
+     */
+    fun linksIn(text: String): List<String> = text
+        .replace(Regex("(?i)(?<=manifest\\.json)(?=[,;]*(https?|stremio)://)"), "\n")
+        .split(Regex("(?i)\\s+|[,;](?=\\s|(https?|stremio)://)"))
+        .map { it.trim('"', '\'', '<', '>', '(', ')', '[', ']', ',', ';', '.') }
+        .filter { LINK.matches(it) && !it.equals("manifest.json", true) }
+        .distinctBy { manifestUrl(it) }
+
+    private val LINK = Regex("(?i)((https?|stremio)://[^/\\s]+.*|[a-z0-9-]+(\\.[a-z0-9-]+)+(:\\d+)?(/\\S*)?)")
+
+    /** Links de addon dentro de uma página, para quando a pessoa cola a página do addon em um site de listas. */
+    fun linksInPage(html: String): List<String> {
+        val page = html.replace("\\/", "/").replace("\\u002F", "/", true).replace("&amp;", "&").replace("\\u0026", "&")
+        val plain = Regex("(?i)(https?|stremio)://[^\\s\"'<>\\\\]+?/manifest\\.json").findAll(page).map { it.value }
+        val coded = Regex("(?i)(https?|stremio)%3A%2F%2F[^\\s\"'<>&\\\\]+?%2Fmanifest\\.json").findAll(page)
+            .map { java.net.URLDecoder.decode(it.value, "UTF-8") }
+        return (plain + coded).map { manifestUrl(it) }.distinct().toList()
     }
 
     fun baseFromManifestUrl(url: String): String {

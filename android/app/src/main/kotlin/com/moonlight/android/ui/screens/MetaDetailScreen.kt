@@ -22,7 +22,10 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.moonlight.android.data.addon.Stremio
 import com.moonlight.android.ui.viewmodel.MetaDetailViewModel
-import java.net.URLEncoder
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.moonlight.android.ui.components.RetroButton
+import com.moonlight.android.ui.viewmodel.Picking
 
 /**
  * Tela de detalhe de filme/série (Fase 1, item 5) — antes desta mudança não
@@ -50,6 +53,14 @@ fun MetaDetailScreen(
     )
     val state by vm.state.collectAsStateWithLifecycle()
     var selectedSeason by remember { mutableStateOf<Int?>(null) }
+
+    state.picking?.let { p ->
+        StreamPicker(p, vm::closePicker, onPlay = { s ->
+            vm.closePicker()
+            PlayTarget.stream = s
+            navController.navigate("videoplayer/$type/${navArg(itemId)}/${p.season}/${p.episode}/-/${navArg(p.title)}/${navArg(p.poster)}")
+        }, onSources = { vm.closePicker(); navController.navigate("addons") })
+    }
 
     Scaffold(
         topBar = {
@@ -103,39 +114,9 @@ fun MetaDetailScreen(
                                 if (meta.preview.genres.isNotEmpty())
                                     Text(meta.preview.genres.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.height(12.dp))
-                                Button(onClick = { vm.checkPlayableStreams() }, enabled = !state.streamsLoading) {
-                                    if (state.streamsLoading) {
-                                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                    } else {
-                                        Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(if (type == "movie") "Assistir" else "Ver fontes")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (state.streamsChecked) item {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                            if (state.playableStreams.isEmpty()) {
-                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                                    Text(
-                                        "Nenhuma fonte com stream reproduzível (URL direta) encontrada entre os addons habilitados. " +
-                                        "Torrent e YouTube são reconhecidos mas nunca reproduzidos pelo Moonlight.",
-                                        Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            } else if (type == "movie") {
-                                val stream = state.playableStreams.first()
-                                Button(onClick = {
-                                    val url = URLEncoder.encode(stream.url, "UTF-8")
-                                    val encName = URLEncoder.encode(meta.preview.name, "UTF-8")
-                                    val encPoster = URLEncoder.encode(meta.preview.poster.ifBlank { fallbackPoster }, "UTF-8")
-                                    navController.navigate("videoplayer/$type/$itemId/0/0/$url/$encName/$encPoster")
-                                }, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(6.dp))
-                                    Text("Reproduzir (${state.playableStreams.size} fonte(s) disponível(is))")
-                                }
+                                if (type == "movie" || meta.videos.isEmpty()) RetroButton("Assistir", {
+                                    vm.pick(Picking(itemId, meta.preview.name, 0, 0, meta.preview.poster.ifBlank { fallbackPoster }))
+                                }, icon = Icons.Filled.PlayArrow)
                             }
                         }
                     }
@@ -152,7 +133,7 @@ fun MetaDetailScreen(
                         val seasons = meta.seasons
                         if (selectedSeason == null) selectedSeason = seasons.firstOrNull()
                         item {
-                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 seasons.forEach { s ->
                                     FilterChip(
                                         selected = s == selectedSeason,
@@ -163,23 +144,56 @@ fun MetaDetailScreen(
                             }
                         }
                         val episodes = meta.videos.filter { it.season == selectedSeason }
-                        items(episodes, key = { it.id }) { ep ->
+                        items(episodes.distinctBy { it.id }, key = { it.id }) { ep ->
                             EpisodeRow(ep, onPlay = {
-                                val streams = state.playableStreams
-                                if (streams.isNotEmpty()) {
-                                    val url = URLEncoder.encode(streams.first().url, "UTF-8")
-                                    val encName = URLEncoder.encode("${meta.preview.name} - ${ep.title.ifBlank { "E${ep.episode}" }}", "UTF-8")
-                                    val encPoster = URLEncoder.encode(ep.thumbnail.ifBlank { meta.preview.poster }, "UTF-8")
-                                    navController.navigate("videoplayer/$type/$itemId/${ep.season}/${ep.episode}/$url/$encName/$encPoster")
-                                } else {
-                                    vm.checkPlayableStreams()
-                                }
+                                val t = ep.title.ifBlank { "Episódio ${ep.episode}" }
+                                vm.pick(Picking(ep.id, "${meta.preview.name} - $t", ep.season, ep.episode, ep.thumbnail.ifBlank { meta.preview.poster }))
                             })
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** Lista tudo que os addons acharam: o que toca aqui e o que abre em outro app ou site. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StreamPicker(p: Picking, onClose: () -> Unit, onPlay: (Stremio.Stream) -> Unit, onSources: () -> Unit) {
+    val context = LocalContext.current
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Text(p.title, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(8.dp))
+        val r = p.result
+        if (r == null) Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(24.dp)); Spacer(Modifier.width(14.dp)); Text("Procurando nas suas fontes...")
+        }
+        else {
+            if (r.torrents > 0) Text(
+                if (r.torrents == 1) "Mais 1 opção é torrent, que o Moonlight não toca." else "Outras ${r.torrents} opções são torrent, que o Moonlight não toca.",
+                Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
+            if (r.streams.isEmpty()) {
+                Text(
+                    if (r.asked == 0) "Nenhuma das suas fontes entrega vídeo para este título. Adicione um addon de vídeos."
+                    else "Suas fontes não têm um link que toque aqui para este título.",
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                RetroButton("Adicionar fontes", onSources, Modifier.padding(horizontal = 20.dp), icon = Icons.Filled.Add)
+            } else LazyColumn {
+                items(r.streams) { s ->
+                    ListItem(
+                        headlineContent = { Text(s.name.replace("\n", " · "), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(listOf(if (s.playableHere) "" else "Abre fora do app", s.description).filter { it.isNotBlank() }.joinToString("\n"), maxLines = 4, overflow = TextOverflow.Ellipsis) },
+                        leadingContent = { Icon(if (s.playableHere) Icons.Filled.PlayCircle else Icons.Filled.OpenInNew, null) },
+                        modifier = Modifier.clickableRow {
+                            if (s.playableHere) onPlay(s)
+                            else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(s.url))) }
+                        }
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(36.dp))
     }
 }
 
