@@ -35,7 +35,7 @@ class LibraryAndUpdateTest {
             {"tag_name":"v09.99","draft":false,"prerelease":true,"assets":[{"name":"x.apk","browser_download_url":"p"}]},
             {"tag_name":"v03.00","draft":false,"prerelease":false,"assets":[{"name":"Moonlight.pkg","browser_download_url":"ps4"}]},
             {"tag_name":"v01.90","draft":false,"prerelease":false,"body":"a","assets":[{"name":"Moonlight.apk","browser_download_url":"u1"}]},
-            {"tag_name":"v01.92","draft":false,"prerelease":false,"body":"b","assets":[{"name":"Moonlight.apk","browser_download_url":"u2","digest":null}]}]""")!!
-        assertEquals("01.92", r.version); assertEquals("u2", r.url); assertNull(r.sha256)
+            {"tag_name":"v01.92","draft":false,"prerelease":false,"body":"b","assets":[{"name":"Moonlight.apk","browser_download_url":"u2","digest":null},{"name":"Moonlight-31.dm","browser_download_url":"d"}]}]""")!!
+        assertEquals("01.92", r.version); assertEquals("u2", r.url); assertNull(r.sha256); assertEquals(mapOf(31 to "d"), r.profiles)
     }
 }

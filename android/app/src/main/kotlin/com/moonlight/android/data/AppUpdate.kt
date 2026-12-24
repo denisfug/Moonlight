@@ -4,7 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.core.content.FileProvider
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.pm.PackageInstaller
+import android.os.Build
+import android.util.Log
+import androidx.profileinstaller.ProfileVerifier
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,7 +28,8 @@ import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
 
-data class AppRelease(val version: String, val notes: String, val url: String, val sha256: String?)
+/** [profiles]: por versão mínima do Android, o arquivo que diz o que compilar já na instalação. */
+data class AppRelease(val version: String, val notes: String, val url: String, val sha256: String?, val profiles: Map<Int, String> = emptyMap())
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -30,7 +37,9 @@ sealed interface UpdateState {
     data object Latest : UpdateState
     data class Available(val release: AppRelease) : UpdateState
     data class Downloading(val release: AppRelease, val progress: Float) : UpdateState
-    data class Ready(val release: AppRelease, val file: File) : UpdateState
+    data class Ready(val release: AppRelease, val file: File, val profile: File?) : UpdateState
+    /** Tudo certo, mas o Android ainda roda o app sem compilar. */
+    data class Slow(val release: AppRelease) : UpdateState
     data class Failed(val message: String, val release: AppRelease? = null) : UpdateState
 }
 
@@ -56,7 +65,9 @@ object AppUpdate {
                     it.body?.string().orEmpty()
                 }
                 val r = newest(body)
-                if (r != null && isNewer(r.version, mine)) UpdateState.Available(r) else UpdateState.Latest
+                if (r != null && isNewer(r.version, mine)) UpdateState.Available(r)
+                else if (r != null && r.version == mine && r.profileUrl() != null && !compiled()) UpdateState.Slow(r)
+                else UpdateState.Latest
             } catch (e: Exception) {
                 if (quiet) UpdateState.Idle
                 else UpdateState.Failed(if (e is IllegalStateException) e.message.orEmpty() else "Não consegui falar com o GitHub. Confira a internet.")
@@ -70,6 +81,14 @@ object AppUpdate {
         _state.value = UpdateState.Downloading(r, 0f)
         scope.launch {
             _state.value = try {
+                val dir = app.cacheDir.resolve("updates").apply { mkdirs() }
+                val profile = r.profileUrl()?.let { u -> runCatching { fetch(u, File(dir, "Moonlight.dm")) }.getOrNull() }
+                if (r.version == current(app)) {
+                    // Já é esta versão: reinstala o próprio APK, agora com a lista do que compilar.
+                    _state.value = UpdateState.Ready(r, File(app.applicationInfo.sourceDir), profile)
+                    launch(Dispatchers.Main) { install(app, r, File(app.applicationInfo.sourceDir), profile) }
+                    return@launch
+                }
                 val file = File(app.cacheDir.resolve("updates").apply { mkdirs() }, "Moonlight.apk")
                 val hash = MessageDigest.getInstance("SHA-256")
                 http.newCall(Request.Builder().url(r.url).build()).execute().use { resp ->
@@ -92,31 +111,76 @@ object AppUpdate {
                 }
                 val sum = hash.digest().joinToString("") { "%02x".format(it) }
                 check(r.sha256 == null || r.sha256 == sum) { "O arquivo chegou com defeito. Tente de novo." }
-                UpdateState.Ready(r, file)
+                UpdateState.Ready(r, file, profile)
             } catch (e: IllegalStateException) {
                 UpdateState.Failed(e.message.orEmpty(), r)
             } catch (e: Exception) {
                 UpdateState.Failed("O download parou no meio. Tente de novo.", r)
             }
-            (_state.value as? UpdateState.Ready)?.let { launch(Dispatchers.Main) { install(context, it.file) } }
+            (_state.value as? UpdateState.Ready)?.let { launch(Dispatchers.Main) { install(app, r, it.file, it.profile) } }
         }
     }
 
-    /** Abre o instalador do Android, ou antes a permissão para este app instalar. */
-    fun install(context: Context, file: File) {
-        val i = if (!context.packageManager.canRequestPackageInstalls())
-            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-        else Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(context, "${context.packageName}.files", file), "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    private fun AppRelease.profileUrl() = profiles.filterKeys { it <= Build.VERSION.SDK_INT }.maxByOrNull { it.key }?.value
+
+    private fun fetch(url: String, to: File): File {
+        http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            check(r.isSuccessful); to.outputStream().use { r.body!!.byteStream().copyTo(it) }
+        }
+        return to
+    }
+
+    /** Na dúvida responde que sim, para nunca pedir uma reinstalação à toa. */
+    private fun compiled(): Boolean = runCatching {
+        ProfileVerifier.getCompilationStatusAsync().get(8, TimeUnit.SECONDS).isCompiledWithProfile
+    }.getOrDefault(true)
+
+    /**
+     * Pede a instalação ao Android, que sempre confirma com a pessoa. O [profile]
+     * vai junto para o app já nascer compilado; sem ele, abrir abas e rolar fica
+     * uns 40% mais lento até o Android compilar sozinho, de madrugada.
+     */
+    fun install(context: Context, r: AppRelease, apk: File, profile: File?) {
+        val app = context.applicationContext
+        if (!app.packageManager.canRequestPackageInstalls()) {
+            app.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        scope.launch {
+            try {
+                val pi = app.packageManager.packageInstaller
+                val id = pi.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(app.packageName) })
+                pi.openSession(id).use { s ->
+                    listOfNotNull("base.apk" to apk, profile?.let { "base.dm" to it }).forEach { (name, f) ->
+                        s.openWrite(name, 0, f.length()).use { out -> f.inputStream().use { it.copyTo(out) }; s.fsync(out) }
+                    }
+                    val back = PendingIntent.getBroadcast(app, id, Intent(app, InstallReceiver::class.java),
+                        PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
+                    s.commit(back.intentSender)
+                }
+            } catch (e: Exception) {
+                Log.w("AppUpdate", "instalação", e)
+                _state.value = UpdateState.Failed("Não consegui abrir a instalação. Tente de novo.", r)
+            }
+        }
+    }
+
+    internal fun installFailed(reason: String?) {
+        Log.w("AppUpdate", "o Android recusou: $reason")
+        val r = (_state.value as? UpdateState.Ready) ?: return
+        // Se o problema for o arquivo de compilação, o botão tenta outra vez só com o APK.
+        _state.value = r.copy(profile = null)
     }
 
     fun newest(json: String): AppRelease? = (Json.parseToJsonElement(json) as JsonArray).filterIsInstance<JsonObject>()
         .filter { !it.flag("draft") && !it.flag("prerelease") }
         .mapNotNull { rel ->
             val apk = (rel["assets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().firstOrNull { it.text("name").endsWith(".apk") } ?: return@mapNotNull null
+            val dms = (rel["assets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { a ->
+                Regex("Moonlight-(\\d+)\\.dm").matchEntire(a.text("name"))?.let { it.groupValues[1].toInt() to a.text("browser_download_url") }
+            }.toMap()
             AppRelease(rel.text("tag_name").trimStart('v'), rel.text("body").trim(), apk.text("browser_download_url"),
-                apk.text("digest").removePrefix("sha256:").takeIf { it.length == 64 })
+                apk.text("digest").removePrefix("sha256:").takeIf { it.length == 64 }, dms)
         }
         .reduceOrNull { a, b -> if (isNewer(b.version, a.version)) b else a }
 
@@ -129,4 +193,18 @@ object AppUpdate {
 
     private fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
     private fun JsonObject.flag(k: String) = (this[k] as? JsonPrimitive)?.booleanOrNull ?: false
+}
+
+/** Resposta do instalador: mostra a confirmação do sistema ou anota a recusa. */
+class InstallReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                @Suppress("DEPRECATION") val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
+                context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            PackageInstaller.STATUS_SUCCESS -> Unit
+            else -> AppUpdate.installFailed(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+        }
+    }
 }

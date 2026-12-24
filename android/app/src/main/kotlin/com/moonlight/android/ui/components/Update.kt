@@ -23,15 +23,18 @@ fun UpdatePrompt() {
     val state by AppUpdate.state.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { if (AppUpdate.state.value == UpdateState.Idle) AppUpdate.check(context, quiet = true) }
-    val r = (state as? UpdateState.Available)?.release ?: return
-    if (!open || store.getString("skipped", "") == r.version) return
+    val slow = state is UpdateState.Slow
+    val r = (state as? UpdateState.Available)?.release ?: (state as? UpdateState.Slow)?.release ?: return
+    val key = if (slow) "slow-${r.version}" else r.version
+    if (!open || store.getString("skipped", "") == key) return
     AlertDialog(
         onDismissRequest = { open = false },
         icon = { Icon(Icons.Filled.SystemUpdate, null) },
-        title = { Text("Versão ${r.version} disponível") },
-        text = { if (r.notes.isNotBlank()) Text(plainNotes(r.notes), maxLines = 10) },
-        confirmButton = { RetroButton("Atualizar", { open = false; AppUpdate.download(context, r) }) },
-        dismissButton = { TextButton({ store.edit().putString("skipped", r.version).apply(); open = false }) { Text("Depois") } }
+        title = { Text(if (slow) "Deixar o app mais rápido?" else "Versão ${r.version} disponível") },
+        text = { if (slow) Text("Este celular instalou o Moonlight sem otimizar. Reinstalando por aqui, trocar de aba e rolar as listas fica bem mais leve. Suas músicas e contas continuam.")
+            else if (r.notes.isNotBlank()) Text(plainNotes(r.notes), maxLines = 10) },
+        confirmButton = { RetroButton(if (slow) "Otimizar" else "Atualizar", { open = false; AppUpdate.download(context, r) }) },
+        dismissButton = { TextButton({ store.edit().putString("skipped", key).apply(); open = false }) { Text("Depois") } }
     )
 }
 
@@ -50,13 +53,15 @@ fun UpdateRow() {
         UpdateState.Latest -> "Versão $mine. É a mais nova"
         is UpdateState.Available -> "Versão ${s.release.version} disponível. Toque para baixar"
         is UpdateState.Downloading -> "Baixando ${(s.progress * 100).toInt()}%"
+        is UpdateState.Slow -> "Versão $mine. Toque para deixar o app mais rápido"
         is UpdateState.Ready -> "Baixada. Toque para instalar"
         is UpdateState.Failed -> s.message
     }
     RetroCard(Modifier.fillMaxWidth(), lift = 3.dp, onClick = {
         when (s) {
             is UpdateState.Available -> AppUpdate.download(context, s.release)
-            is UpdateState.Ready -> AppUpdate.install(context, s.file)
+            is UpdateState.Slow -> AppUpdate.download(context, s.release)
+            is UpdateState.Ready -> AppUpdate.install(context, s.release, s.file, s.profile)
             is UpdateState.Failed -> s.release?.let { AppUpdate.download(context, it) } ?: AppUpdate.check(context)
             else -> AppUpdate.check(context)
         }
