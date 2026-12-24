@@ -5,6 +5,9 @@ PKG = "com.moonlight.android.debug"
 NEW = "android/app/build/outputs/apk/release/app-release.apk"
 OUT = "/tmp/out"
 os.makedirs(OUT, exist_ok=True)
+ONLY_ADDONS = "[addons]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout
+# Links como as pessoas colam: a página do addon no site, não o manifest.
+LINKS = [f"https://stremio-addons.net/addons/{a}" for a in ("fenixflix", "torrentio", "streaming-catalogs", "imdb-catalogs", "mico-leao-dublado", "tvvio", "torrentsdb", "peerflix", "cinetorrent")]
 log = open(f"{OUT}/steps.txt", "w")
 
 def note(*a):
@@ -84,48 +87,53 @@ for i in range(12):
     q = sh("content", "query", "--uri", "content://media/external/audio/media", "--projection", "title:duration:is_music")
     if q.count("Row:") >= 3: break
 note("midia:", i, q.strip()[:300], sh("ls", "/sdcard/Music").split("\n"))
-install(NEW); perf("AGORA")
+install(NEW)
+if not ONLY_ADDONS: perf("AGORA")
+if not ONLY_ADDONS:
 
-sh("input", "keyevent", 3); time.sleep(2); swipe(1700, 500); time.sleep(2); shot("00_icone"); sh("input", "keyevent", 3)
-sh("rm", "-f", "/sdcard/i.mp4"); sh("am", "force-stop", PKG)
-rec = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "20", "/sdcard/i.mp4"]); time.sleep(1.5)
-adb("logcat", "-c"); note(sh("am", "start", "-W", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity").split("\n")[2:6]); rec.wait(); time.sleep(1); adb("pull", "/sdcard/i.mp4", f"{OUT}/intro.mp4")
-with open(f"{OUT}/intro.txt", "w") as f: f.write(adb("logcat", "-d", "-v", "time")[-150000:])
-adb("logcat", "-c"); launch(); shot("01_musica")
-tap("Primeira Volta"); time.sleep(4); shot("02_player_retro")
-sh("cmd", "media_session", "dispatch", "play") if "state=PLAYING" not in sh("dumpsys", "media_session") and "state=3" not in sh("dumpsys", "media_session") else None
-swipe(1700, 500); swipe(1700, 500); time.sleep(3); shot("03_player_rolado"); note("rolado:", texts(14))
-swipe(1700, 500); shot("04_player_artista")
-swipe(400, 1900, 200); swipe(400, 1900, 200); swipe(400, 1900, 200)
-for _ in range(20):
-    if "sumiu em" in adb("logcat", "-d", "-s", "Fade"): break
-    time.sleep(1.5)
-shot("05_passagem"); time.sleep(14); note("transicao:", [l.split("Fade")[-1] for l in adb("logcat", "-d", "-v", "time", "-s", "Fade").splitlines() if "Fade" in l])
-tap("Estilo do player"); shot("06_estilos")
-for i, st in enumerate(["Vidro", "Tonal", "Vinil", "Pôster", "Letra"]):
-    if not any(st == (n.get("text") or "") for n in nodes()): sh("input", "swipe", 900, 700, 350, 700, 300); time.sleep(1)
-    hit = [n for n in nodes() if n.get("text") == st]
-    if hit:
-        x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", max(60, min(1020, (x1 + x2) // 2)), y1 - 300); time.sleep(1)
-    else: note("sem estilo", st)
-    if st == "Tonal": shot("06b_estilos")
-    if not any("Ver no player" in (n.get("text") or "") for n in nodes()): swipe(1600, 700)
-    tap("Ver no player"); time.sleep(2); shot(f"07_{i}_{st}"); tap("Estilo do player")
-back(); back()
-launch(); tap("Buscar", last=True); tap("Música, artista ou link"); sh("input", "text", "coldplay"); sh("input", "keyevent", 66); time.sleep(9); shot("08_busca")
-tap("Ver artista"); time.sleep(7); shot("09_artista"); note("artista:", texts())
-swipe(1700, 600); swipe(1700, 600); time.sleep(2); shot("10_discografia")
-if tap("Ver tudo"): time.sleep(5); shot("11_grade"); tap("Everyday Life"); time.sleep(6); shot("12_album"); note("album:", texts()); back(); back()
-for _ in range(9): swipe(1800, 300, 150, 0.4)
-time.sleep(1); shot("13_historia")
+    sh("input", "keyevent", 3); time.sleep(2); swipe(1700, 500); time.sleep(2); shot("00_icone"); sh("input", "keyevent", 3)
+    sh("rm", "-f", "/sdcard/i.mp4"); sh("am", "force-stop", PKG)
+    rec = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "20", "/sdcard/i.mp4"]); time.sleep(1.5)
+    adb("logcat", "-c"); note(sh("am", "start", "-W", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity").split("\n")[2:6]); rec.wait(); time.sleep(1); adb("pull", "/sdcard/i.mp4", f"{OUT}/intro.mp4")
+    with open(f"{OUT}/intro.txt", "w") as f: f.write(adb("logcat", "-d", "-v", "time")[-150000:])
+    adb("logcat", "-c"); launch(); shot("01_musica")
+    tap("Primeira Volta"); time.sleep(4); shot("02_player_retro")
+    sh("cmd", "media_session", "dispatch", "play") if "state=PLAYING" not in sh("dumpsys", "media_session") and "state=3" not in sh("dumpsys", "media_session") else None
+    swipe(1700, 500); swipe(1700, 500); time.sleep(3); shot("03_player_rolado"); note("rolado:", texts(14))
+    swipe(1700, 500); shot("04_player_artista")
+    swipe(400, 1900, 200); swipe(400, 1900, 200); swipe(400, 1900, 200)
+    for _ in range(20):
+        if "sumiu em" in adb("logcat", "-d", "-s", "Fade"): break
+        time.sleep(1.5)
+    shot("05_passagem"); time.sleep(14); note("transicao:", [l.split("Fade")[-1] for l in adb("logcat", "-d", "-v", "time", "-s", "Fade").splitlines() if "Fade" in l])
+    tap("Estilo do player"); shot("06_estilos")
+    for i, st in enumerate(["Vidro", "Tonal", "Vinil", "Pôster", "Letra"]):
+        if not any(st == (n.get("text") or "") for n in nodes()): sh("input", "swipe", 900, 700, 350, 700, 300); time.sleep(1)
+        hit = [n for n in nodes() if n.get("text") == st]
+        if hit:
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", max(60, min(1020, (x1 + x2) // 2)), y1 - 300); time.sleep(1)
+        else: note("sem estilo", st)
+        if st == "Tonal": shot("06b_estilos")
+        if not any("Ver no player" in (n.get("text") or "") for n in nodes()): swipe(1600, 700)
+        tap("Ver no player"); time.sleep(2); shot(f"07_{i}_{st}"); tap("Estilo do player")
+    back(); back()
+    launch(); tap("Buscar", last=True); tap("Música, artista ou link"); sh("input", "text", "coldplay"); sh("input", "keyevent", 66); time.sleep(9); shot("08_busca")
+    tap("Ver artista"); time.sleep(7); shot("09_artista"); note("artista:", texts())
+    swipe(1700, 600); swipe(1700, 600); time.sleep(2); shot("10_discografia")
+    if tap("Ver tudo"): time.sleep(5); shot("11_grade"); tap("Everyday Life"); time.sleep(6); shot("12_album"); note("album:", texts()); back(); back()
+    for _ in range(9): swipe(1800, 300, 150, 0.4)
+    time.sleep(1); shot("13_historia")
 launch(); tap("Filmes", last=True); tap("Adicionar fonte"); shot("15_fonte")
 sh("am", "start", "-a", "android.intent.action.VIEW", "-d", "stremio://v3-cinemeta.strem.io/manifest.json", PKG); time.sleep(3)
 tap("Links dos addons"); sh("input", "keyevent", 123)
-sh("input", "text", "%shttps://opensubtitles-v3.strem.io/manifest.json%shttps://watchhub.strem.io/manifest.json%shttps://caching.stremio.net/publicdomainmovies.now.sh/manifest.json%shttps://stremio-addons.net/addons/stremio-addons.net%shttps://v3-cinemeta.strem.io/errado/manifest.json"); time.sleep(1)
-back(); shot("15b_varios"); tap("Adicionar 6"); time.sleep(15); shot("15c_resultado"); note("fonte:", texts(40)); back()
-time.sleep(6); shot("16_filmes"); note("filmes:", texts(14)); sh("input", "tap", 200, 1150); time.sleep(6); shot("17_filme"); note("filme:", texts()); tap("Assistir"); time.sleep(8); shot("17b_opcoes"); note("opcoes:", texts(30))
+sh("input", "text", " ".join(LINKS).replace(" ", "%s").join(["%s", ""])); time.sleep(1)
+back(); shot("15b_varios"); tap("Adicionar 10"); time.sleep(30); shot("15c_resultado"); note("fonte:", texts(60))
+for i in range(4): swipe(1700, 600); note("  mais:", texts(60)); shot(f"15d_{i}")
+back()
+time.sleep(6); shot("16_filmes"); note("filmes:", texts(14)); sh("input", "tap", 200, 1150); time.sleep(6); shot("17_filme"); note("filme:", texts()); tap("Assistir"); time.sleep(20); shot("17b_opcoes"); note("opcoes:", texts(30))
 launch(); tap("Séries", last=True); time.sleep(6); shot("18_series"); note("series:", texts(14)); sh("input", "tap", 200, 1150); time.sleep(6); swipe(1700, 900); shot("18b_serie"); note("serie:", texts(14))
-launch(); tap("Conta", last=True); find("Escuro"); tap("Escuro"); tap("Música", last=True); shot("14_escuro")
+if not ONLY_ADDONS:
+    launch(); tap("Conta", last=True); find("Escuro"); tap("Escuro"); tap("Música", last=True); shot("14_escuro")
 raw = adb("logcat", "-d")
 with open(f"{OUT}/log.txt", "w") as f:
     f.write("\n".join(l for l in raw.splitlines() if re.search(r" Fade| Intro|OnlineMusic|FATAL|E AndroidRuntime|ExoPlayerImpl|newpipe", l))[-60000:])

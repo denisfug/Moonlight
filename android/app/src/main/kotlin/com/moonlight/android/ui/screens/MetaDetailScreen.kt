@@ -166,20 +166,20 @@ private fun StreamPicker(p: Picking, onClose: () -> Unit, onPlay: (Stremio.Strea
         Text(p.title, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
         val r = p.result
-        if (r == null) Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (r?.done != true) Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(24.dp)); Spacer(Modifier.width(14.dp)); Text("Procurando nas suas fontes...")
         }
-        else {
+        if (r != null) {
             if (r.torrents > 0) Text(
                 if (r.torrents == 1) "Mais 1 opção é torrent, que o Moonlight não toca." else "Outras ${r.torrents} opções são torrent, que o Moonlight não toca.",
                 Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
-            if (r.streams.isEmpty()) {
+            if (r.streams.isEmpty() && r.done) {
                 Text(
                     if (r.asked == 0) "Nenhuma das suas fontes entrega vídeo para este título. Adicione um addon de vídeos."
                     else "Suas fontes não têm um link que toque aqui para este título.",
                     Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 RetroButton("Adicionar fontes", onSources, Modifier.padding(horizontal = 20.dp), icon = Icons.Filled.Add)
-            } else LazyColumn {
+            } else if (r.streams.isNotEmpty()) LazyColumn {
                 items(r.streams) { s ->
                     ListItem(
                         headlineContent = { Text(s.name.replace("\n", " · "), maxLines = 2, overflow = TextOverflow.Ellipsis) },

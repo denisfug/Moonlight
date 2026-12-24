@@ -4,9 +4,10 @@ import android.content.Context
 import androidx.room.*
 import com.moonlight.android.data.MoonlightDatabase
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -61,7 +62,7 @@ data class AddResult(val link: String, val name: String = "", val error: String 
 }
 
 /** [torrents]: opções que existem mas o Moonlight não toca. [asked]: quantas fontes foram consultadas. */
-data class StreamResult(val streams: List<Stremio.Stream>, val torrents: Int, val asked: Int)
+data class StreamResult(val streams: List<Stremio.Stream>, val torrents: Int, val asked: Int, val done: Boolean)
 
 class AddonSourceManager(
     private val dao: AddonSourceDao,
@@ -210,24 +211,27 @@ class AddonSourceManager(
         }
     }
 
-    /** Opções de vídeo de todas as fontes ligadas, consultadas ao mesmo tempo. */
-    suspend fun fetchStreams(type: String, id: String): StreamResult = withContext(Dispatchers.IO) {
+    /** Opções de vídeo de todas as fontes ligadas, consultadas ao mesmo tempo e entregues conforme respondem. */
+    fun streams(type: String, id: String): Flow<StreamResult> = channelFlow {
         val asked = dao.enabled().filter { manifestOf(it)?.supports("stream", type, id) == true }
-        val all = coroutineScope {
-            asked.map { s ->
-                async {
-                    runCatching {
-                        val url = Stremio.baseFromManifestUrl(s.manifestUrl) + Stremio.resourcePath("stream", type, id)
-                        Stremio.parseStreams(Json.parseToJsonElement(get(url)).jsonObject).getOrThrow()
-                            .map { if (it.name.isBlank()) it.copy(name = s.name) else it }
-                    }.getOrDefault(emptyList())
-                }
-            }.awaitAll().flatten()
+        val got = arrayOfNulls<List<Stremio.Stream>>(asked.size)
+        val lock = Mutex()
+        fun now(done: Boolean): StreamResult {
+            val all = got.filterNotNull().flatten()
+            return StreamResult(all.filter { it.playableHere } + all.filter { it.opensOutside },
+                all.count { it.kind == Stremio.StreamKind.TORRENT }, asked.size, done)
         }
-        StreamResult(
-            all.filter { it.playableHere } + all.filter { it.opensOutside },
-            all.count { it.kind == Stremio.StreamKind.TORRENT }, asked.size
-        )
+        send(now(asked.isEmpty()))
+        asked.mapIndexed { i, s ->
+            launch(Dispatchers.IO) {
+                val list = runCatching {
+                    val url = Stremio.baseFromManifestUrl(s.manifestUrl) + Stremio.resourcePath("stream", type, id)
+                    Stremio.parseStreams(Json.parseToJsonElement(get(url)).jsonObject).getOrThrow()
+                        .map { if (it.name.isBlank()) it.copy(name = s.name) else it }
+                }.getOrDefault(emptyList())
+                lock.withLock { got[i] = list; send(now(got.all { it != null })) }
+            }
+        }
     }
 
     companion object {

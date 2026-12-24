@@ -68,14 +68,15 @@ class MetaDetailViewModel(
 
     /** Procura onde ver. Em série o pedido leva o id do episódio, não o da série. */
     fun pick(p: Picking) {
+        search?.cancel()
         _state.value = _state.value.copy(picking = p)
-        viewModelScope.launch {
-            val r = manager.fetchStreams(type, p.videoId)
-            if (_state.value.picking?.videoId == p.videoId) _state.value = _state.value.copy(picking = p.copy(result = r))
+        search = viewModelScope.launch {
+            manager.streams(type, p.videoId).collect { _state.value = _state.value.copy(picking = p.copy(result = it)) }
         }
     }
+    private var search: kotlinx.coroutines.Job? = null
 
-    fun closePicker() { _state.value = _state.value.copy(picking = null) }
+    fun closePicker() { search?.cancel(); _state.value = _state.value.copy(picking = null) }
 
     fun toggleFavorite() {
         val meta = _state.value.meta
