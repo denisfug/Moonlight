@@ -21,7 +21,8 @@ import kotlinx.coroutines.flow.Flow
 data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    @androidx.room.ColumnInfo(defaultValue = "") val about: String = ""
 )
 
 @Entity(tableName = "playlist_item")
@@ -40,15 +41,20 @@ data class PlaylistWithCount(
     val id: Long,
     val name: String,
     val createdAt: Long,
-    val trackCount: Int
+    val about: String,
+    val trackCount: Int,
+    /** Capas das primeiras músicas, separadas por quebra de linha. */
+    val covers: String?
 )
 
 @Dao
 interface PlaylistDao {
     @Query(
         """
-        SELECT p.id as id, p.name as name, p.createdAt as createdAt,
-               (SELECT COUNT(*) FROM playlist_item i WHERE i.playlistId = p.id) as trackCount
+        SELECT p.id as id, p.name as name, p.createdAt as createdAt, p.about as about,
+               (SELECT COUNT(*) FROM playlist_item i WHERE i.playlistId = p.id) as trackCount,
+               (SELECT GROUP_CONCAT(art, char(10)) FROM (SELECT DISTINCT albumArtUri as art FROM playlist_item i
+                 WHERE i.playlistId = p.id AND albumArtUri IS NOT NULL ORDER BY position LIMIT 4)) as covers
         FROM playlist p
         ORDER BY p.createdAt DESC
         """
@@ -70,8 +76,8 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist WHERE id = :playlistId")
     suspend fun deletePlaylist(playlistId: Long)
 
-    @Query("UPDATE playlist SET name = :name WHERE id = :playlistId")
-    suspend fun renamePlaylist(playlistId: Long, name: String)
+    @Query("UPDATE playlist SET name = :name, about = :about WHERE id = :playlistId")
+    suspend fun editPlaylist(playlistId: Long, name: String, about: String)
 
     @Query("DELETE FROM playlist_item WHERE playlistId = :playlistId")
     suspend fun deleteItemsOf(playlistId: Long)
@@ -103,7 +109,7 @@ class PlaylistRepository(private val dao: PlaylistDao) {
 
     fun itemsOf(playlistId: Long): Flow<List<PlaylistItemEntity>> = dao.itemsOf(playlistId)
 
-    suspend fun create(name: String): Long = dao.insertPlaylist(PlaylistEntity(name = name))
+    suspend fun create(name: String, about: String = ""): Long = dao.insertPlaylist(PlaylistEntity(name = name, about = about))
 
     /** Usa a playlist existente com esse nome exato, ou cria uma nova. Usado pela importação
      * (ver [MochyImport]) para ser seguro rodar mais de uma vez sem duplicar playlists. */
@@ -111,9 +117,9 @@ class PlaylistRepository(private val dao: PlaylistDao) {
 
     suspend fun delete(playlistId: Long) = dao.deletePlaylistWithItems(playlistId)
 
-    suspend fun rename(playlistId: Long, name: String) {
+    suspend fun edit(playlistId: Long, name: String, about: String) {
         if (name.isBlank()) return
-        dao.renamePlaylist(playlistId, name.trim())
+        dao.editPlaylist(playlistId, name.trim(), about.trim())
     }
 
     /** Adiciona a faixa se ainda não estiver na playlist (evita duplicatas). */

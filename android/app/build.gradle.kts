@@ -13,8 +13,8 @@ android {
         applicationId = "com.moonlight.android"
         minSdk = 26          // Android 8.0 — ExoPlayer, MediaSession, Picture-in-Picture
         targetSdk = 34
-        versionCode = 190
-        versionName = "01.90"
+        versionCode = 191
+        versionName = "01.91"
     }
 
     // Assinatura de debug FIXA (versionada). Sem isto cada build da CI gerava uma
@@ -127,6 +127,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.3.0")
     implementation("androidx.media3:media3-session:1.3.0")
     implementation("androidx.media3:media3-ui:1.3.0")
+    implementation("androidx.media3:media3-cast:1.3.0")   // vídeo na TV (Chromecast)
 
     // Networking
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

@@ -273,13 +273,8 @@ void App::startBgMusic()
     // Build/rebuild the shuffled track list on first call
     if (bg_.tracks.empty()) {
         std::string dir = platform.assetDir() + "/audio/bg";
-        // Known filenames (compiled into assets/audio/bg/)
-        const char *names[] = {
-            "mii_channel_theme.mp3",
-            "wii_shop_channel.mp3",
-            "relaxed_scene.mp3",
-            "wii_party_main_menu.mp3",
-        };
+        // Música de fundo é da pessoa: ela põe os arquivos em assets/audio/bg.
+        const char *names[] = { "1.mp3", "2.mp3", "3.mp3", "4.mp3" };
         for (auto *n : names) {
             std::string path = dir + "/" + n;
             std::string probe;

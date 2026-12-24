@@ -1,5 +1,18 @@
 package com.moonlight.android.ui.screens
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import com.moonlight.android.data.BarGlass
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,84 +57,141 @@ import kotlin.math.roundToInt
 private const val GOOGLE_PACKAGE = "com.moonlight.android.debug"
 private const val GOOGLE_SHA1 = "E6:10:A1:17:F4:AD:9F:54:33:F0:E7:DF:D9:3A:C4:25:50:00:B6:8E"
 
-/** Aba Conta: conexões, som e aparência num lugar só. */
+/** Aba Conta: tudo em quatro grupos, cada um num cartão só. */
 @Composable
 fun AccountHubScreen(navController: NavController) {
     val prefs = prefsViewModel()
-    val theme by prefs.theme.collectAsStateWithLifecycle()
     val mix by prefs.autoMix.collectAsStateWithLifecycle()
+    val theme by prefs.theme.collectAsStateWithLifecycle()
     val glass by prefs.glass.collectAsStateWithLifecycle()
-    val intro by prefs.intro.collectAsStateWithLifecycle()
     val look by prefs.look.collectAsStateWithLifecycle()
     val fx by AudioFx.state.collectAsStateWithLifecycle()
     val google by appViewModel<AccountViewModel>().linkState.collectAsStateWithLifecycle()
     val spotify by onlineViewModel().spotifyAccount.collectAsStateWithLifecycle()
     val playlistsVm: PlaylistViewModel = viewModel()
     val imported by playlistsVm.lastMessage.collectAsStateWithLifecycle()
+    fun go(route: String): () -> Unit = { navController.navigate(route) }
 
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = LocalChromeHeight.current),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        SpaceHeader("Conta", "Conexões, som e aparência")
-        SectionTitle("Conexões")
-        HubRow("YouTube Music", (google as? GoogleLinkState.Connected)?.email ?: "Funciona sem login", Icons.Filled.PlayCircle, Pink) { navController.navigate("youtube") }
-        HubRow("Spotify", if (spotify.connected) spotify.userName else "Trazer playlists", Icons.Filled.LibraryMusic, Periwinkle) { navController.navigate("spotify") }
-        HubRow("Last.fm e ListenBrainz", "Registrar o que você ouve", Icons.Filled.Headset, Yellow) { navController.navigate("scrobble") }
-        HubRow("Outras fontes de música", "Navidrome, Audius, Internet Archive", Icons.Filled.Dns, Periwinkle) { navController.navigate("sources") }
-        HubRow("Fontes de filmes e séries", "Addons de catálogo", Icons.Filled.Extension, Pink) { navController.navigate("addons") }
-        SectionTitle("Som")
-        HubRow(
-            "Equalizador e transição",
-            (if (fx.enabled) "EQ ${fx.preset?.label ?: "personalizado"}" else "EQ desligado") + if (mix) " · transição automática" else " · sem transição",
-            Icons.Filled.GraphicEq, Yellow
-        ) { navController.navigate("sound") }
+        SpaceHeader("Conta", "Do seu jeito")
         SectionTitle("Aparência")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThemeMode.entries.forEach { m ->
-                Choice(m.label, theme == m, Modifier.weight(1f)) { prefs.setTheme(m) }
-            }
+        Group {
+            Line("Tema, barra e abertura", "${theme?.label ?: ""} · barra ${glass.label.lowercase()}", Icons.Filled.Palette, Pink, go("look"))
+            Line("Estilo do player", look.style.label, Icons.Filled.Album, Periwinkle, go("playerstyle"))
         }
-        HubRow("Estilo do player", look.style.label, Icons.Filled.Palette, Pink) { navController.navigate("playerstyle") }
-        SwitchRow("Barra de vidro", "Desliga sozinha se pesar no seu celular", Icons.Filled.BlurOn, Periwinkle, glass) { prefs.setGlass(it) }
-        SwitchRow("Abertura animada", "Toque nela para pular", Icons.Filled.RocketLaunch, Yellow, intro != false) { prefs.setIntro(it) }
+        SectionTitle("Música")
+        Group {
+            Line("YouTube Music", (google as? GoogleLinkState.Connected)?.email ?: "Funciona sem login", Icons.Filled.PlayCircle, Pink, go("youtube"))
+            Line("Spotify", if (spotify.connected) spotify.userName else "Trazer playlists", Icons.Filled.LibraryMusic, Periwinkle, go("spotify"))
+            Line(
+                "Equalizador e transição",
+                (if (fx.enabled) "EQ ${fx.preset?.label ?: "personalizado"}" else "EQ desligado") + if (mix) " · transição ligada" else " · sem transição",
+                Icons.Filled.GraphicEq, Yellow, go("sound")
+            )
+            Line("Last.fm e ListenBrainz", "Registrar o que você ouve", Icons.Filled.Headset, Pink, go("scrobble"))
+            Line("Outras fontes", "Navidrome, Audius, Internet Archive", Icons.Filled.Dns, Periwinkle, go("sources"))
+            Line("Biblioteca do Mochy", imported ?: "Trazer playlists e curtidas", Icons.Filled.Download, Yellow) { playlistsVm.importFromMochy() }
+        }
+        SectionTitle("Filmes e séries")
+        Group {
+            Line("Addons", "Onde o app busca filmes e séries", Icons.Filled.Extension, Yellow, go("addons"))
+            Line("Favoritos e histórico", "O que você salvou e já viu", Icons.Filled.VideoLibrary, Pink, go("library"))
+        }
         SectionTitle("Aplicativo")
         UpdateRow()
-        SectionTitle("Seus dados")
-        HubRow("Biblioteca do Mochy", imported ?: "Trazer suas playlists e curtidas", Icons.Filled.Download, Pink) { playlistsVm.importFromMochy() }
-        HubRow("Biblioteca de filmes", "Favoritos e histórico", Icons.Filled.VideoLibrary, Periwinkle) { navController.navigate("library") }
         Spacer(Modifier.height(8.dp))
     }
 }
 
+/** Tema, material da barra e abertura. A barra continua na tela para ver o resultado na hora. */
 @Composable
-private fun SwitchRow(title: String, subtitle: String, icon: ImageVector, color: Color, on: Boolean, onChange: (Boolean) -> Unit) {
-    RetroCard(Modifier.fillMaxWidth(), lift = 3.dp, onClick = { onChange(!on) }) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconDot(icon, color, 44.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LocalRetro.current.inkSoft)
+fun LookScreen(navController: NavController) {
+    val prefs = prefsViewModel()
+    val theme by prefs.theme.collectAsStateWithLifecycle()
+    val glass by prefs.glass.collectAsStateWithLifecycle()
+    val intro by prefs.intro.collectAsStateWithLifecycle()
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp).padding(bottom = LocalChromeHeight.current),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        BackHeader("Aparência", { navController.popBackStack() })
+        SectionTitle("Tema")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThemeMode.entries.forEach { m -> Choice(m.label, theme == m, Modifier.weight(1f)) { prefs.setTheme(m) } }
+        }
+        SectionTitle("Barra de baixo")
+        Text("Escolha e veja mudar aqui embaixo.", style = MaterialTheme.typography.bodyMedium, color = LocalRetro.current.inkSoft)
+        BarGlass.entries.forEach { g -> GlassOption(g, glass == g, android.os.Build.VERSION.SDK_INT >= g.minSdk) { prefs.setGlass(g) } }
+        SectionTitle("Abertura")
+        Group {
+            Row(Modifier.clickable { prefs.setIntro(intro == false) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconDot(Icons.Filled.RocketLaunch, Yellow, 40.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Abertura animada", style = MaterialTheme.typography.titleMedium)
+                    Text("Toque nela para pular", style = MaterialTheme.typography.bodySmall, color = LocalRetro.current.inkSoft)
+                }
+                Switch(intro != false, { prefs.setIntro(it) })
             }
-            Switch(on, onChange)
         }
     }
 }
 
+/** Amostra desenhada: listras coloridas passando por trás de uma barrinha de cada material. */
 @Composable
-private fun HubRow(title: String, subtitle: String, icon: ImageVector, color: Color, onClick: () -> Unit) {
-    RetroCard(Modifier.fillMaxWidth(), lift = 3.dp, onClick = onClick) {
+private fun GlassOption(g: BarGlass, on: Boolean, supported: Boolean, onPick: () -> Unit) {
+    val r = LocalRetro.current
+    RetroCard(Modifier.fillMaxWidth(), fill = if (on) Yellow else r.card, lift = 3.dp, onClick = if (supported) onPick else null) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconDot(icon, color, 44.dp)
+            Canvas(Modifier.size(width = 104.dp, height = 60.dp).clip(RoundedCornerShape(12.dp)).border(2.dp, OnColor, RoundedCornerShape(12.dp))) {
+                val stripes = listOf(Periwinkle, Pink, Color(0xFFFDF0D5), Yellow, OnColor)
+                val step = size.width / 7
+                fun bars(shift: Float, alpha: Float) = repeat(9) { i ->
+                    val x = (i - 1) * step + shift
+                    drawPath(Path().apply { moveTo(x, 0f); lineTo(x + step, 0f); lineTo(x + step * 0.4f, size.height); lineTo(x - step * 0.6f, size.height); close() }, stripes[i % 5], alpha)
+                }
+                bars(0f, 1f)
+                val pill = Rect(size.width * 0.1f, size.height * 0.42f, size.width * 0.9f, size.height * 0.84f)
+                val path = Path().apply { addRoundRect(RoundRect(pill, CornerRadius(pill.height / 2))) }
+                clipPath(path) {
+                    when (g) {
+                        BarGlass.SOLID -> drawRect(Color(0xFFFFFBF1))
+                        BarGlass.BLUR -> { drawRect(Brush.horizontalGradient(stripes)); drawRect(Color(0xFFFFFBF1), alpha = 0.55f) }
+                        BarGlass.LIQUID -> { bars(step * 0.55f, 1f); drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.4f)), pill.top, pill.bottom)) }
+                    }
+                }
+                drawPath(path, if (g == BarGlass.LIQUID) Color.White else OnColor, style = Stroke(2.dp.toPx()))
+            }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LocalRetro.current.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(g.label, style = MaterialTheme.typography.titleMedium, color = if (on) OnColor else r.ink)
+                Text(if (supported) g.hint else "Precisa do Android ${if (g == BarGlass.LIQUID) "13" else "12"}", style = MaterialTheme.typography.bodySmall, color = if (on) OnColor else r.inkSoft)
             }
-            Icon(Icons.Filled.ChevronRight, null)
+            if (on) Icon(Icons.Filled.Check, "Em uso", tint = OnColor)
         }
+    }
+}
+
+/** Um cartão com várias linhas dentro. */
+@Composable
+private fun Group(content: @Composable ColumnScope.() -> Unit) = RetroCard(Modifier.fillMaxWidth(), lift = 4.dp, clip = true) { Column(content = content) }
+
+@Composable
+private fun Line(title: String, subtitle: String, icon: ImageVector, color: Color, onClick: () -> Unit) {
+    val r = LocalRetro.current
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconDot(icon, color, 40.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = r.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.Filled.ChevronRight, null, tint = r.inkSoft)
     }
 }
 

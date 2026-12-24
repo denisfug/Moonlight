@@ -17,7 +17,27 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.media3.cast.CastPlayer
+import androidx.media3.cast.SessionAvailabilityListener
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import com.google.android.gms.cast.framework.CastContext
+import com.moonlight.android.ui.components.TvSheet
+import com.moonlight.android.ui.components.videoMime
+import com.moonlight.android.ui.theme.Yellow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.moonlight.android.data.LibraryRepository
@@ -88,7 +108,8 @@ fun VideoPlayerScreen(
     episode: Int,
     streamUrl: String,
     name: String,
-    poster: String
+    poster: String,
+    onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val application = context.applicationContext as Application
@@ -125,36 +146,96 @@ fun VideoPlayerScreen(
         }
     }
 
-    // Grava progresso periodicamente (não só ao sair) para sobreviver a um
-    // fechamento abrupto do app.
-    LaunchedEffect(exoPlayer) {
-        while (true) {
-            delay(5000)
-            if (exoPlayer.duration > 0) {
-                vm.saveProgress(name, poster, exoPlayer.currentPosition, exoPlayer.duration)
+    // ---- TV: o player muda de dono, a tela é a mesma ----
+    val stream = PlayTarget.stream
+    var sheet by remember { mutableStateOf(false) }
+    var casting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val cast = remember { runCatching { CastPlayer(CastContext.getSharedInstance(context.applicationContext)) }.getOrNull() }
+    val now: Player = if (casting && cast != null) cast else exoPlayer
+    DisposableEffect(cast) {
+        cast?.setSessionAvailabilityListener(object : SessionAvailabilityListener {
+            override fun onCastSessionAvailable() {
+                val at = exoPlayer.currentPosition
+                exoPlayer.pause()
+                failed = false
+                casting = true
+                scope.launch {
+                    val s = stream ?: return@launch
+                    val mime = withContext(Dispatchers.IO) { videoMime(s) }
+                    val meta = MediaMetadata.Builder().setTitle(name).apply { if (poster.isNotBlank()) setArtworkUri(android.net.Uri.parse(poster)) }.build()
+                    cast.setMediaItem(MediaItem.Builder().setUri(s.url).setMimeType(mime).setMediaMetadata(meta).build(), at)
+                    cast.playWhenReady = true
+                    cast.prepare()
+                }
             }
-        }
+            override fun onCastSessionUnavailable() {
+                if (!casting) return
+                val at = lastTvPosition
+                casting = false
+                if (at > 0) exoPlayer.seekTo(at)
+                exoPlayer.play()
+            }
+        })
+        val errors = object : Player.Listener { override fun onPlayerError(error: PlaybackException) { failed = true } }
+        cast?.addListener(errors)
+        // Sair da tela não derruba o filme: a TV segue tocando sozinha.
+        onDispose { cast?.removeListener(errors); cast?.setSessionAvailabilityListener(null); cast?.release() }
     }
 
+    // Grava progresso periodicamente (não só ao sair) para sobreviver a um fechamento abrupto do app.
+    LaunchedEffect(now) {
+        while (true) {
+            delay(5000)
+            if (casting && now.currentPosition > 0) lastTvPosition = now.currentPosition
+            if (now.duration > 0 && now.currentPosition > 0) vm.saveProgress(name, poster, now.currentPosition, now.duration)
+        }
+    }
+    val current by rememberUpdatedState(now)
     DisposableEffect(exoPlayer) {
         onDispose {
-            if (exoPlayer.duration > 0) {
-                vm.saveProgress(name, poster, exoPlayer.currentPosition, exoPlayer.duration)
-            }
+            if (current.duration > 0 && current.currentPosition > 0) vm.saveProgress(name, poster, current.currentPosition, current.duration)
             exoPlayer.release()
         }
     }
 
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = {
-            PlayerView(context).apply {
-                player = exoPlayer
-                useController = true
-            }
+    var controls by remember { mutableStateOf(true) }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = {
+                PlayerView(it).apply {
+                    useController = true
+                    setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> controls = v == android.view.View.VISIBLE })
+                }
+            },
+            update = { it.player = now }
+        )
+        if (casting) Text("Passando na TV", Modifier.align(Alignment.Center).padding(bottom = 140.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
+        if (failed) Text(
+            if (casting) "A TV não conseguiu abrir este vídeo. Volte para o celular ou espelhe a tela." else "Este link não abriu. Volte e escolha outra opção.",
+            Modifier.align(Alignment.Center).padding(32.dp), color = Color.White, textAlign = TextAlign.Center
+        )
+        if (controls || casting || failed) Row(
+            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))).statusBarsPadding().padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onBack) { Icon(Icons.Filled.ArrowBack, "Voltar", tint = Color.White) }
+            Text(name, Modifier.weight(1f).padding(horizontal = 8.dp), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconButton({ sheet = true }) { Icon(if (casting) Icons.Filled.CastConnected else Icons.Filled.Cast, "Ver na TV", tint = if (casting) Yellow else Color.White) }
         }
-    )
-    if (failed) Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text("Este link não abriu. Volte e escolha outra opção.", color = androidx.compose.ui.graphics.Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
+    if (sheet) TvSheet(
+        castReady = cast != null,
+        blocked = when {
+            stream == null -> "Este vídeo não pode ir para a TV."
+            stream.requestHeaders.isNotEmpty() -> "O servidor deste vídeo só aceita o celular. Escolha outra opção do filme ou espelhe a tela."
+            else -> null
+        },
+        casting = casting, onStop = { runCatching { CastContext.getSharedInstance(context.applicationContext).sessionManager.endCurrentSession(true) } },
+        onClose = { sheet = false }
+    )
 }
+
+/** Último ponto visto na TV: quando a conexão cai, o player dela já zerou. */
+private var lastTvPosition = 0L

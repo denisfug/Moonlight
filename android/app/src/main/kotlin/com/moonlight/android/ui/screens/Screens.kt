@@ -38,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.moonlight.android.ui.components.*
+import com.moonlight.android.ui.theme.LocalRetro
 import com.moonlight.android.ui.theme.Periwinkle
 import com.moonlight.android.ui.theme.Pink
 import com.moonlight.android.ui.theme.Yellow
@@ -72,11 +73,10 @@ fun CatalogScreen(navController: NavController, type: String) {
 
     // Busca local por título — mesmo tratamento da Música (ver MusicScreen).
     var searchQuery by remember { mutableStateOf("") }
-    val filteredRows = remember(state.rows, searchQuery) {
-        if (searchQuery.isBlank()) state.rows
-        else state.rows.map { row -> row.copy(items = row.items.filter { it.name.contains(searchQuery, ignoreCase = true) }) }
-            .filter { it.items.isNotEmpty() }
-    }
+    // Prateleira que o addon devolveu vazia sai da lista; as que ainda não carregaram guardam o lugar.
+    val shelves by remember(state.shelves) { derivedStateOf { state.shelves.filter { it.items?.isEmpty() != true } } }
+    val searching = searchQuery.trim().length >= 2
+    LaunchedEffect(searchQuery) { vm.search(searchQuery) }
     val filteredContinuing = remember(typedContinuing, searchQuery) {
         if (searchQuery.isBlank()) typedContinuing else typedContinuing.filter { it.name.contains(searchQuery, ignoreCase = true) }
     }
@@ -89,7 +89,7 @@ fun CatalogScreen(navController: NavController, type: String) {
     }
 
     val movies = type == "movie"
-    val nothing = state.rows.isEmpty() && typedFavorites.isEmpty() && typedContinuing.isEmpty()
+    val nothing = state.shelves.isEmpty() && typedFavorites.isEmpty() && typedContinuing.isEmpty()
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
             LazyColumn(contentPadding = PaddingValues(top = 12.dp, bottom = LocalChromeHeight.current)) {
                 item {
@@ -139,37 +139,51 @@ fun CatalogScreen(navController: NavController, type: String) {
                         onClick = { id -> filteredFavorites.firstOrNull { it.id == id }?.let { navigateToLibraryItem(it) } }
                     )
                 }
-                if (searchQuery.isNotBlank() && filteredRows.isEmpty()) item {
+                if (searching && state.searching) item {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+                if (!state.loading && !nothing && !searching && shelves.isEmpty()) item {
+                    Text("Suas fontes não responderam. Toque em Atualizar para tentar de novo.",
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
+                }
+                if (searching && !state.searching && state.found?.isEmpty() == true && filteredContinuing.isEmpty() && filteredFavorites.isEmpty()) item {
                     Text("Nada encontrado para \"$searchQuery\"",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp))
                 }
-                items(filteredRows, contentType = { "row" }) { row ->
-                    Column(Modifier.padding(vertical = 8.dp)) {
-                        SectionTitle(row.catalog.name, Modifier.padding(horizontal = 16.dp))
-                        androidx.compose.foundation.lazy.LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            items(row.items, key = { it.id }) { meta ->
-                                DiscoverCard(
-                                    title = meta.name,
-                                    subtitle = row.sourceName,
-                                    coverUri = meta.poster,
-                                    badge = null,
-                                    aspect = 2f / 3f, width = 132.dp,
-                                    onClick = {
-                                        navController.navigate("detail/${row.sourceId}/$type/${navArg(meta.id)}/${navArg(meta.name)}/${navArg(meta.poster)}")
-                                    }
-                                )
-                            }
-                        }
+                items(if (searching) state.found.orEmpty() else shelves, key = { it.key }, contentType = { "row" }) { shelf ->
+                    ShelfRow(shelf, vm::want) { meta ->
+                        navController.navigate("detail/${shelf.source.id}/$type/${navArg(meta.id)}/${navArg(meta.name)}/${navArg(meta.poster)}")
                     }
                 }
             }
     }
 }
+
+@Composable
+private fun ShelfRow(shelf: CatalogShelf, want: (CatalogShelf) -> Unit, onOpen: (com.moonlight.android.data.addon.Stremio.MetaPreview) -> Unit) {
+    LaunchedEffect(shelf) { want(shelf) }
+    val items = shelf.items
+    Column(Modifier.padding(vertical = 8.dp)) {
+        SectionTitle(shelf.catalog.name, Modifier.padding(horizontal = 16.dp))
+        // Altura fixa: carregando ou pronta, a prateleira ocupa o mesmo espaço.
+        Box(Modifier.fillMaxWidth().height(POSTER_ROW)) {
+            if (items == null) Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                repeat(3) { Box(Modifier.width(132.dp).fillMaxHeight().padding(end = 4.dp, bottom = 4.dp).background(LocalRetro.current.ink.copy(alpha = 0.08f), CardShape)) }
+            } else androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(items, key = { it.id }, contentType = { "poster" }) { meta ->
+                    DiscoverCard(meta.name, shelf.source.name, meta.poster, null, aspect = 2f / 3f, width = 132.dp, onClick = { onOpen(meta) })
+                }
+            }
+        }
+    }
+}
+
+private val POSTER_ROW = 262.dp
 
 /** Item mínimo exibido num DiscoverShelf (Continuar assistindo/Favoritos em Filmes/Séries). */
 private data class DiscoverShelfItem(val id: String, val name: String, val poster: String, val badge: String)

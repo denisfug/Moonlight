@@ -210,33 +210,22 @@ fun CollectionScreen(nav: NavController, id: String, params: String?) {
         if (c.tracks.isEmpty()) return
         vm.setShuffleEnabled(shuffle); vm.playQueue(c.tracks.map { it.toMediaItem() }, i); nav.navigate("player")
     }
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = LocalChromeHeight.current)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalChromeHeight.current)) {
         item {
-            Row(side.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                RoundIconButton(Icons.Filled.ArrowBack, "Voltar", { nav.popBackStack() })
-                RoundIconButton(Icons.Filled.LibraryAdd, "Salvar nas playlists", { online.saveCollection(c.title, c.tracks) })
-            }
-            Column(side.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                RetroCard(Modifier.size(210.dp), lift = 6.dp, clip = true) { Cover(c.cover ?: c.tracks.firstOrNull()?.coverUrl, c.title, Modifier.fillMaxSize(), CARD) }
-                Text(c.title, Modifier.padding(top = 14.dp), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                if (c.artist.isNotBlank()) TextButton(onClick = { nav.openArtist(c.artist, c.artistId) }) { Text(c.artist) }
-                Text(c.subtitle, style = MaterialTheme.typography.bodyMedium, color = r.inkSoft, textAlign = TextAlign.Center)
-            }
+            CollectionHeader(
+                c.title, c.subtitle, listOfNotNull(c.cover ?: c.tracks.firstOrNull()?.coverUrl), c.tracks.isNotEmpty(),
+                onPlay = { play(0) }, onShuffle = { play(c.tracks.indices.random(), true) }, about = c.about,
+                top = {
+                    RoundIconButton(Icons.Filled.ArrowBack, "Voltar", { nav.popBackStack() })
+                    RoundIconButton(Icons.Filled.LibraryAdd, "Salvar nas playlists", { online.saveCollection(c.title, c.tracks) })
+                },
+                byline = { if (c.artist.isNotBlank()) TextButton(onClick = { nav.openArtist(c.artist, c.artistId) }) { Text(c.artist) } }
+            )
         }
         item { MessageCard(side) }
-        item {
-            Row(side.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                RetroButton("Tocar", { play(0) }, Modifier.weight(1f), Icons.Filled.PlayArrow, enabled = c.tracks.isNotEmpty())
-                RetroButton("Embaralhar", { if (c.tracks.isNotEmpty()) play(c.tracks.indices.random(), true) }, Modifier.weight(1f), Icons.Filled.Shuffle, Periwinkle, c.tracks.isNotEmpty())
-            }
-        }
         itemsIndexed(c.tracks, contentType = { _, _ -> "track" }) { i, t ->
             TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, side.padding(vertical = 4.dp),
                 if (t.durationMs > 0) formatMs(t.durationMs) else null, { play(i) })
-        }
-        if (c.about.isNotBlank()) item {
-            SectionTitle("Sobre", side.padding(top = 10.dp))
-            AboutCard(c.about, side)
         }
         shelves(c.shelves, nav) { v -> vm.playQueue(listOf(OnlineTrack(v.title, c.artist, "${OnlineMusic.YT}:${v.id}", v.cover).toMediaItem())); nav.navigate("player") }
     }

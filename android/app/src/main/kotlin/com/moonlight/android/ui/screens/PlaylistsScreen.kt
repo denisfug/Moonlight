@@ -34,7 +34,7 @@ fun PlaylistsScreen(navController: NavController) {
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val lastMessage by vm.lastMessage.collectAsStateWithLifecycle()
     var showCreateDialog by remember { mutableStateOf(false) }
-    var renameTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var renameTarget by remember { mutableStateOf<com.moonlight.android.data.PlaylistWithCount?>(null) }
     var deleteTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     deleteTarget?.let { (id, plName) ->
@@ -55,20 +55,10 @@ fun PlaylistsScreen(navController: NavController) {
     }
 
     if (showCreateDialog) {
-        PlaylistNameDialog(
-            title = "Nova playlist",
-            initialValue = "",
-            onDismiss = { showCreateDialog = false },
-            onConfirm = { name -> vm.create(name); showCreateDialog = false }
-        )
+        PlaylistDialog("Nova playlist", "", "", { showCreateDialog = false }) { name, about -> vm.create(name, about); showCreateDialog = false }
     }
-    renameTarget?.let { (id, currentName) ->
-        PlaylistNameDialog(
-            title = "Renomear playlist",
-            initialValue = currentName,
-            onDismiss = { renameTarget = null },
-            onConfirm = { name -> vm.rename(id, name); renameTarget = null }
-        )
+    renameTarget?.let { t ->
+        PlaylistDialog("Editar playlist", t.name, t.about, { renameTarget = null }) { n, a -> vm.edit(t.id, n, a); renameTarget = null }
     }
 
     Scaffold(
@@ -118,14 +108,14 @@ fun PlaylistsScreen(navController: NavController) {
                         onClick = { navController.navigate("playlist/${pl.id}") }
                     ) {
                         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            PlanetArt(pl.name, Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)))
+                            MosaicCover(coverList(pl.covers), pl.name, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(pl.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${pl.trackCount} música${if (pl.trackCount != 1) "s" else ""}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            IconButton(onClick = { renameTarget = pl.id to pl.name }) { Icon(Icons.Filled.Edit, "Renomear playlist") }
+                            IconButton(onClick = { renameTarget = pl }) { Icon(Icons.Filled.Edit, "Editar playlist") }
                             IconButton(onClick = { deleteTarget = pl.id to pl.name }) { Icon(Icons.Filled.Delete, "Excluir playlist") }
                         }
                     }
@@ -135,28 +125,27 @@ fun PlaylistsScreen(navController: NavController) {
     }
 }
 
-/** Diálogo reutilizado tanto para criar quanto para renomear uma playlist. */
+/** Diálogo de criar e de editar uma playlist. */
 @Composable
-private fun PlaylistNameDialog(title: String, initialValue: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var name by remember { mutableStateOf(initialValue) }
+private fun PlaylistDialog(title: String, name0: String, about0: String, onDismiss: () -> Unit, onConfirm: (String, String) -> Unit) {
+    var name by remember { mutableStateOf(name0) }
+    var about by remember { mutableStateOf(about0) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = name, onValueChange = { name = it },
-                label = { Text("Nome") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
+                OutlinedTextField(about, { about = it }, Modifier.fillMaxWidth(), label = { Text("Descrição (opcional)") }, maxLines = 4)
+            }
         },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text("Salvar") }
-        },
+        confirmButton = { TextButton(onClick = { onConfirm(name, about) }, enabled = name.isNotBlank()) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+internal fun coverList(covers: String?) = covers?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+
 @Composable
 fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
     val vm: PlaylistViewModel = viewModel()
@@ -164,84 +153,43 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
     val playback by pbVm.state.collectAsStateWithLifecycle()
     val items by vm.itemsOf(playlistId).collectAsStateWithLifecycle(initialValue = emptyList())
     val playlists by vm.playlists.collectAsStateWithLifecycle()
-    val name = playlists.firstOrNull { it.id == playlistId }?.name ?: "Playlist"
-    var showRenameDialog by remember { mutableStateOf(false) }
-    fun playFrom(index: Int) {
+    val pl = playlists.firstOrNull { it.id == playlistId }
+    var editing by remember { mutableStateOf(false) }
+    var arranging by remember { mutableStateOf(false) }
+    fun play(index: Int, shuffle: Boolean = false) {
+        if (items.isEmpty()) return
+        pbVm.setShuffleEnabled(shuffle)
         pbVm.playQueue(items.map { playableItem(it.uri, it.title, it.artist, it.albumArtUri) }, index)
         navController.navigate("player")
     }
+    if (editing && pl != null) PlaylistDialog("Editar playlist", pl.name, pl.about, { editing = false }) { n, a -> vm.edit(playlistId, n, a); editing = false }
 
-    if (showRenameDialog) {
-        PlaylistNameDialog(
-            title = "Renomear playlist",
-            initialValue = name,
-            onDismiss = { showRenameDialog = false },
-            onConfirm = { newName -> vm.rename(playlistId, newName); showRenameDialog = false }
-        )
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Filled.ArrowBack, "Voltar")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showRenameDialog = true }) {
-                        Icon(Icons.Filled.Edit, "Renomear playlist")
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalChromeHeight.current)) {
+        item {
+            CollectionHeader(
+                pl?.name ?: "Playlist", if (items.size == 1) "1 música" else "${items.size} músicas", coverList(pl?.covers), items.isNotEmpty(),
+                onPlay = { play(0) }, onShuffle = { play(items.indices.random(), true) }, about = pl?.about.orEmpty(),
+                top = {
+                    RoundIconButton(Icons.Filled.ArrowBack, "Voltar", { navController.popBackStack() })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (items.isNotEmpty()) RoundIconButton(if (arranging) Icons.Filled.Check else Icons.Filled.SwapVert, if (arranging) "Pronto" else "Organizar", { arranging = !arranging })
+                        RoundIconButton(Icons.Filled.Edit, "Editar nome e descrição", { editing = true })
                     }
                 }
             )
-        },
-        bottomBar = { ChromeSpacer() },
-        floatingActionButton = {
-            if (items.isNotEmpty()) RetroButton("Tocar tudo", { playFrom(0) }, icon = Icons.Filled.PlayArrow)
         }
-    ) { padding ->
-        if (items.isEmpty()) {
-            Column(
-                Modifier.fillMaxSize().padding(padding),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+        if (items.isEmpty()) item {
+            EmptyCard("Playlist vazia", "Procure uma música e toque no botão de adicionar.", "Buscar músicas", Icons.Filled.Search) { navController.navigate("search") }
+        }
+        itemsIndexed(items, key = { _, item -> item.id }, contentType = { _, _ -> "track" }) { index, entry ->
+            TrackRow(
+                entry.title, entry.artist, entry.albumArtUri, active = playback.uri == entry.uri,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), onClick = { play(index) }
             ) {
-                Text("Playlist vazia", style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(4.dp))
-                Text("Adicione faixas pela tela de Música",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            LazyColumn(contentPadding = padding) {
-                itemsIndexed(items, key = { _, item -> item.id }) { index, entry ->
-                    TrackRow(
-                        entry.title, entry.artist, entry.albumArtUri, active = playback.uri == entry.uri,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        onClick = { playFrom(index) },
-                        trailing = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = { vm.moveItem(items, index, -1) },
-                                    enabled = index > 0,
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Filled.KeyboardArrowUp, "Mover para cima")
-                                }
-                                IconButton(
-                                    onClick = { vm.moveItem(items, index, 1) },
-                                    enabled = index < items.size - 1,
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Filled.KeyboardArrowDown, "Mover para baixo")
-                                }
-                                IconButton(onClick = { vm.removeItem(entry.id) }) {
-                                    Icon(Icons.Filled.Close, "Remover")
-                                }
-                            }
-                        }
-                    )
+                if (arranging) {
+                    IconButton({ vm.moveItem(items, index, -1) }, Modifier.size(40.dp), index > 0) { Icon(Icons.Filled.KeyboardArrowUp, "Mover para cima") }
+                    IconButton({ vm.moveItem(items, index, 1) }, Modifier.size(40.dp), index < items.size - 1) { Icon(Icons.Filled.KeyboardArrowDown, "Mover para baixo") }
+                    IconButton({ vm.removeItem(entry.id) }, Modifier.size(40.dp)) { Icon(Icons.Filled.Close, "Remover") }
                 }
             }
         }
@@ -267,12 +215,7 @@ fun AddToPlaylistSheet(
     val sheetState = rememberModalBottomSheetState()
 
     if (showCreateDialog) {
-        PlaylistNameDialog(
-            title = "Nova playlist",
-            initialValue = "",
-            onDismiss = { showCreateDialog = false },
-            onConfirm = { name -> vm.create(name); showCreateDialog = false }
-        )
+        PlaylistDialog("Nova playlist", "", "", { showCreateDialog = false }) { name, about -> vm.create(name, about); showCreateDialog = false }
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {

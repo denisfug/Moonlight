@@ -76,7 +76,8 @@ interface LibraryDao {
         MusicHistoryEntry::class,
         PlaylistEntity::class, PlaylistItemEntity::class
     ],
-    version = 6,  // v6: PlaylistEntity/PlaylistItemEntity (playlists de usuário, ver docs/MOCHY_MUSIC_COMPARISON.md)
+    version = 7,  // v7: descrição da playlist
+    //  // v6: PlaylistEntity/PlaylistItemEntity (playlists de usuário, ver docs/MOCHY_MUSIC_COMPARISON.md)
     exportSchema = false
 )
 @TypeConverters(SourceTypeConverter::class)
@@ -89,6 +90,11 @@ abstract class MoonlightDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
 
     companion object {
+        private val V6_TO_V7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE playlist ADD COLUMN about TEXT NOT NULL DEFAULT ''")
+            }
+        }
         @Volatile private var INSTANCE: MoonlightDatabase? = null
         fun get(context: Context): MoonlightDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
@@ -96,9 +102,9 @@ abstract class MoonlightDatabase : RoomDatabase() {
                 MoonlightDatabase::class.java,
                 "moonlight.db"
             )
-                // App ainda não lançou em release estável (versão 01.50, debug);
-                // destructive migration é aceitável até a primeira versão pública assinada.
-                .fallbackToDestructiveMigration()
+                .addMigrations(V6_TO_V7)
+                // Só para bancos anteriores à v6. Daqui em diante toda mudança leva migração: aqui moram as playlists da pessoa.
+                .fallbackToDestructiveMigrationFrom(1, 2, 3, 4, 5)
                 .build().also { INSTANCE = it }
         }
     }

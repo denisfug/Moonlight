@@ -47,26 +47,29 @@ val LocalChromeHeight = compositionLocalOf { 0.dp }
 @Composable
 fun ChromeSpacer(extra: Dp = 0.dp) = Spacer(Modifier.height(LocalChromeHeight.current + extra))
 
-/** Barra e mini-player num vidro só: o conteúdo passa por trás desfocado. [haze] nulo = vidro desligado. */
+/** Barra e mini-player num painel só. [haze] = desfocado, [liquid] = líquido, nenhum dos dois = liso. */
 @Composable
 fun BottomChrome(
-    haze: HazeState?, route: String?, state: PlaybackState, position: StateFlow<Long>, modifier: Modifier = Modifier,
+    haze: HazeState?, liquid: GlassSource?, route: String?, state: PlaybackState, position: StateFlow<Long>, modifier: Modifier = Modifier,
     onTab: (String) -> Unit, onOpenPlayer: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit
 ) {
     val r = LocalRetro.current
-    val shape = RoundedCornerShape(26.dp)
+    val corner = if (liquid != null) 32.dp else 26.dp
+    val shape = RoundedCornerShape(corner)
+    val line = if (liquid != null) Color.White.copy(alpha = if (r.dark) 0.22f else 0.65f) else r.ink
     Column(
         modifier.padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 10.dp).fillMaxWidth()
             .clip(shape)
             .then(
-                if (haze != null) Modifier.hazeChild(haze, shape, HazeStyle(tint = r.glass, blurRadius = 18.dp, noiseFactor = 0f))
+                if (liquid != null && android.os.Build.VERSION.SDK_INT >= 33) Modifier.liquidGlass(liquid, corner, r.card.copy(alpha = if (r.dark) 0.34f else 0.42f))
+                else if (haze != null) Modifier.hazeChild(haze, shape, HazeStyle(tint = r.glass, blurRadius = 18.dp, noiseFactor = 0f))
                 else Modifier.background(r.card)
             )
-            .border(2.dp, r.ink, shape)
+            .border(if (liquid != null) 1.dp else 2.dp, line, shape)
     ) {
         if (state.hasTrack) {
             MiniPlayer(state, position, onOpenPlayer, onToggle, onNext)
-            HorizontalDivider(thickness = 2.dp, color = r.ink)
+            HorizontalDivider(thickness = if (liquid != null) 1.dp else 2.dp, color = if (liquid != null) r.ink.copy(alpha = 0.16f) else r.ink)
         }
         Row(Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { t ->

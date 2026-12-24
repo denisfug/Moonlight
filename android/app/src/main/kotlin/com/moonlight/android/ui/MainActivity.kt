@@ -37,7 +37,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.moonlight.android.data.ThemeMode
 import com.moonlight.android.ui.components.BottomChrome
+import com.moonlight.android.data.BarGlass
+import com.moonlight.android.ui.components.GlassSource
 import com.moonlight.android.ui.components.Intro
+import com.moonlight.android.ui.components.glassSource
 import com.moonlight.android.ui.components.UpdatePrompt
 import com.moonlight.android.ui.components.LocalChromeHeight
 import com.moonlight.android.ui.components.playbackViewModel
@@ -101,7 +104,7 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT < 31) return
         val times = ArrayList<Long>(WINDOW)
         window.addOnFrameMetricsAvailableListener({ _, m, _ ->
-            if (!prefs.glass.value || m.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@addOnFrameMetricsAvailableListener
+            if (prefs.glass.value != BarGlass.BLUR || m.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@addOnFrameMetricsAvailableListener
             times += m.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000
             if (times.size >= WINDOW) {
                 times.sort()
@@ -121,7 +124,7 @@ class MainActivity : ComponentActivity() {
 
 private const val WINDOW = 180
 
-private val chromeRoutes = setOf("music", "search", "movies", "series", "account", "playlists", "playlist/{id}", "library",
+private val chromeRoutes = setOf("music", "search", "movies", "series", "account", "playlists", "playlist/{id}", "library", "look",
     "artist/{id}?name={name}", "collection/{id}?p={p}", "discography/{id}?p={p}&t={t}")
 
 @Composable
@@ -137,19 +140,31 @@ fun MoonlightApp() {
     val wantsGlass by prefsViewModel().glass.collectAsStateWithLifecycle()
     // Só existe desfoque em tempo real do Android 12 em diante; em aparelho com pouca memória fica desligado.
     val lowRam = (LocalContext.current.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
-    val glass = wantsGlass && android.os.Build.VERSION.SDK_INT >= 31 && !lowRam
+    val sdk = android.os.Build.VERSION.SDK_INT
+    val glass = when {
+        lowRam || !showChrome -> BarGlass.SOLID
+        wantsGlass == BarGlass.LIQUID && sdk < 33 -> if (sdk >= 31) BarGlass.BLUR else BarGlass.SOLID
+        sdk < wantsGlass.minSdk -> BarGlass.SOLID
+        else -> wantsGlass
+    }
     val haze = remember { HazeState() }
+    val liquid = remember { if (sdk >= 33) GlassSource() else null }
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val chrome = if (showChrome) navInset + 66.dp + 22.dp + (if (playback.hasTrack) 62.dp else 0.dp) else navInset + 16.dp
 
     CompositionLocalProvider(LocalChromeHeight provides chrome) {
         Box(Modifier.fillMaxSize()) {
             // O fundo entra no haze junto com o conteúdo, senão o vidro ficaria transparente nas áreas vazias.
-            Surface(if (glass && showChrome) Modifier.fillMaxSize().haze(haze) else Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Surface(
+                when {
+                    glass == BarGlass.BLUR -> Modifier.fillMaxSize().haze(haze)
+                    glass == BarGlass.LIQUID && sdk >= 33 && liquid != null -> Modifier.fillMaxSize().glassSource(liquid)
+                    else -> Modifier.fillMaxSize()
+                }, color = MaterialTheme.colorScheme.background) {
                 AppNavHost(navController)
             }
             if (showChrome) BottomChrome(
-                if (glass) haze else null, route, playback, pbVm.position, Modifier.align(Alignment.BottomCenter),
+                if (glass == BarGlass.BLUR) haze else null, if (glass == BarGlass.LIQUID) liquid else null, route, playback, pbVm.position, Modifier.align(Alignment.BottomCenter),
                 onTab = { r ->
                     if (r != route) navController.navigate(r) {
                         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -198,6 +213,7 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
         composable("youtube") { YouTubeScreen(navController) }
         composable("spotify") { SpotifyScreen(navController) }
         composable("sound") { SoundScreen(navController) }
+        composable("look") { LookScreen(navController) }
         composable("playerstyle") { PlayerStyleScreen(navController) }
         composable("addons") { AddonsScreen(navController) }
         composable("scrobble") { ScrobbleScreen(navController) }
@@ -260,7 +276,8 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
                 episode = args.getInt("episode"),
                 streamUrl = decodeArg(args.getString("streamUrl")),
                 name = decodeArg(args.getString("name")),
-                poster = decodeArg(args.getString("poster"))
+                poster = decodeArg(args.getString("poster")),
+                onBack = { navController.popBackStack() }
             )
         }
     }

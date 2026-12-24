@@ -172,6 +172,67 @@ if "[otimizar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_o
     launch(); tap("Depois", tries=2); tap("Conta", last=True); find("Atualizar o Moonlight"); shot("35_conta"); note("conta:", texts(40)[-14:])
     note(adb("logcat", "-d", "-s", "AppUpdate", "AndroidRuntime")[-1500:]); web.kill(); raise SystemExit
 
+def add_links(links, n):
+    launch(); tap("Filmes", last=True); tap("Fontes") if any("Fontes" == (x.get("text") or "") for x in nodes()) else tap("Adicionar fonte")
+    tap("Links dos addons")
+    for l in links: sh("input", "text", l); sh("input", "keyevent", 66); time.sleep(3)
+    time.sleep(8); back(); tap(f"Adicionar {n}" if n > 1 else "Adicionar"); time.sleep(35)
+
+def cinema(label):
+    """Aba Filmes com os addons de verdade: processador da tela e memória, da abertura ao fim das prateleiras."""
+    for i in range(2):
+        adb("logcat", "-c"); launch(); a = cpu(); sh("input", "tap", 540, 2210); time.sleep(12); b = cpu()
+        for _ in range(14): swipe(1700, 700, 200, .5)
+        c = cpu()
+        for _ in range(14): swipe(700, 1700, 200, .5)
+        d = cpu(); mem = re.search(r"TOTAL PSS:\s+(\d+)", sh("dumpsys", "meminfo", PKG))
+        note(f"  {label} {i}: abrir a aba={b-a:.0f}ms descer={c-b:.0f}ms voltar={d-c:.0f}ms memoria={int(mem[1])//1024 if mem else '?'}MB crash={'FATAL EXCEPTION' in adb('logcat', '-d')}")
+
+if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    import json
+    base = "http://10.0.2.2:8000"
+    os.makedirs("/tmp/web/catalog/movie", exist_ok=True); os.makedirs("/tmp/web/stream/movie", exist_ok=True)
+    json.dump({"id": "teste", "version": "1.0.0", "name": "Addon de teste", "types": ["movie"], "resources": ["catalog", "stream"], "catalogs": [{"type": "movie", "id": "t", "name": "Prateleira de teste"}]}, open("/tmp/web/manifest.json", "w"))
+    json.dump({"metas": [{"id": "tt0000001", "type": "movie", "name": "Filme de teste"}]}, open("/tmp/web/catalog/movie/t.json", "w"))
+    json.dump({"streams": [{"name": "Direto", "url": base + "/filme.mp4"}]}, open("/tmp/web/stream/movie/tt0000001.json", "w"))
+    web = subprocess.Popen(["python3", "-m", "http.server", "8000", "--directory", "/tmp/web"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    adb("root"); time.sleep(4); adb("wait-for-device")
+    install("/tmp/old.apk"); add_links(LINKS, 9); note("fontes:", texts(30)); cinema("01.90, seus addons")
+    # Atualização por cima: a playlist criada na versão antiga tem que continuar.
+    sh("am", "force-stop", PKG); db = f"/data/data/{PKG}/databases/moonlight.db"
+    def sql(q): return sh("sqlite3", db, f"'{q}'").strip()
+    sql('insert into playlist(name,createdAt) values("Minha playlist",1)')
+    for i, (t, a) in enumerate((("Yellow", "Coldplay"), ("Sparks", "Coldplay"), ("Fix You", "Coldplay"), ("Halo", "Outro"))):
+        sql(f'insert into playlist_item(playlistId,title,artist,uri,albumArtUri,position,addedAt) values(1,"{t}","{a}","youtube:abc{i}","https://picsum.photos/seed/{i}/400",{i},{i})')
+    sh(f"chown $(stat -c %u:%g {db}) {db}*; restorecon {db}*")
+    note("atualizar por cima:", adb("install", "-r", NEW).split()[-1:]); cinema("nova, seus addons")
+    launch(); tap("Filmes", last=True); time.sleep(8); shot("40_filmes"); swipe(1800, 500); time.sleep(4); shot("41_filmes")
+    tap("Buscar em Filmes") if any("Buscar em Filmes" in (x.get("text") or "") for x in nodes()) else (swipe(700, 1900), swipe(700, 1900), tap("Buscar em Filmes"))
+    sh("input", "text", "matrix"); time.sleep(8); back(); shot("42_busca"); note("busca:", texts(20))
+    launch(); tap("Playlists"); time.sleep(2); shot("43_playlists"); note("playlists:", texts(10)); tap("Minha playlist"); time.sleep(4); shot("44_playlist"); note("playlist:", texts(20))
+    tap("Organizar"); shot("45_organizar")
+    launch(); tap("Buscar", last=True); tap("Música, artista ou link"); sh("input", "text", "parachutes%scoldplay"); sh("input", "keyevent", 66); time.sleep(9); tap("Ver artista"); time.sleep(6)
+    for _ in range(3):
+        if any(x.get("text") == "Parachutes" for x in nodes()): break
+        swipe(1600, 900)
+    tap("Moon Music") if any(x.get("text") == "Moon Music" for x in nodes()) else sh("input", "tap", 250, 1400); time.sleep(7); shot("46_album"); note("album:", texts(12))
+    launch(); tap("Primeira Volta"); time.sleep(3); back(); tap("Conta", last=True); time.sleep(1); shot("47_conta"); swipe(1700, 500); shot("48_conta"); swipe(500, 1800); swipe(500, 1800)
+    tap("Tema, barra e abertura"); time.sleep(1); shot("49_aparencia"); tap("Líquida"); time.sleep(2); shot("50_liquida")
+    tap("Buscar", last=True); tap("Música", last=True); time.sleep(2); swipe(1500, 1100); shot("51_liquida_musica")
+    tap("Filmes", last=True); time.sleep(5); swipe(1700, 700); time.sleep(3); shot("52_liquida_filmes"); cinema("nova, barra liquida")
+    launch(); tap("Conta", last=True); tap("Tema, barra e abertura"); tap("Escuro"); tap("Filmes", last=True); time.sleep(5); swipe(1700, 700); time.sleep(3); shot("53_liquida_escuro")
+    tap("Conta", last=True); time.sleep(1); shot("54_conta_escuro")
+    tap("Normal") or (tap("Tema, barra e abertura"), tap("Normal")); time.sleep(1); shot("55_normal")
+    adb("logcat", "-c"); add_links([base + "/manifest.json"], 1); launch(); tap("Filmes", last=True); time.sleep(4)
+    for _ in range(40):
+        if any("Filme de teste" == (x.get("text") or "") for x in nodes()): break
+        swipe(1700, 900, 250, .4)
+    tap("Filme de teste"); time.sleep(4); tap("Assistir"); time.sleep(6); shot("60_opcoes"); tap("Direto"); time.sleep(8); shot("61_video"); sh("input", "tap", 540, 1200); time.sleep(1); shot("62_controles")
+    sh("input", "tap", 540, 1200) if not any("Ver na TV" == (x.get("content-desc") or "") for x in nodes()) else None
+    tap("Ver na TV"); time.sleep(3); shot("63_tv"); note("tv:", texts(12)); back(); time.sleep(8); back(); time.sleep(1)
+    launch(); tap("Filmes", last=True); time.sleep(5); shot("64_continuar"); note("continuar:", texts(12))
+    raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); web.kill(); raise SystemExit
+
 if PROFILE:
     adb("root"); time.sleep(4); adb("wait-for-device")
     if os.path.exists("/tmp/old.apk"):

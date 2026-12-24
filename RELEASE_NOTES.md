@@ -1,5 +1,7 @@
-- A aba Filmes não fecha mais depois de assistir a alguma coisa
-- Trocar de aba e rolar listas gasta bem menos processador, principalmente quando o próprio app se atualiza
-- Os pôsteres ficam guardados e aparecem na hora
-- Lua do Moonlight na barra de notificação
+- A aba Filmes ficou leve mesmo com muitos addons
+- Busca de filmes e séries dentro dos próprios addons
+- Página de playlist nova: capa, descrição, Tocar e Aleatório
+- Mande o filme para a TV por Chromecast ou Google TV
+- Barra de baixo em três versões: normal, desfocada e líquida
+- Aba Conta mais organizada
 - O app avisa quando sai versão nova e se atualiza sozinho

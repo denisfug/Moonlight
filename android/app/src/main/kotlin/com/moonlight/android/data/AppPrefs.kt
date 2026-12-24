@@ -7,6 +7,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+/** Material da barra de baixo e do mini-player. */
+enum class BarGlass(val label: String, val hint: String, val minSdk: Int) {
+    SOLID("Normal", "Lisa, a mais leve", 26),
+    BLUR("Desfocada", "O fundo aparece borrado", 31),
+    LIQUID("Líquida", "Entorta o fundo na borda, como uma lente", 33)
+}
+
 enum class ThemeMode(val label: String) { LIGHT("Claro"), DARK("Escuro"), SYSTEM("Do sistema") }
 
 /** Preferências gerais: tema, transição automática, vidro e visual do player. */
@@ -14,6 +21,7 @@ class AppPrefs(private val context: Context) {
     private val kTheme = stringPreferencesKey("theme_mode")
     private val kMix = booleanPreferencesKey("auto_mix")
     private val kGlass = booleanPreferencesKey("glass_blur")
+    private val kBarGlass = stringPreferencesKey("bar_glass")
     private val kGlassSlow = booleanPreferencesKey("glass_too_slow")
     private val kIntro = booleanPreferencesKey("intro")
     private val kStyle = stringPreferencesKey("player_style")
@@ -25,7 +33,11 @@ class AppPrefs(private val context: Context) {
         ThemeMode.entries.firstOrNull { it.name == p[kTheme] } ?: ThemeMode.LIGHT
     }
     val autoMix: Flow<Boolean> = context.moonlightSettingsDataStore.data.map { it[kMix] ?: true }
-    val glass: Flow<Boolean> = context.moonlightSettingsDataStore.data.map { it[kGlass] ?: !(it[kGlassSlow] ?: false) }
+    /** Sem escolha feita: desfocada, ou lisa se o aparelho não deu conta. */
+    val glass: Flow<BarGlass> = context.moonlightSettingsDataStore.data.map { p ->
+        BarGlass.entries.firstOrNull { it.name == p[kBarGlass] }
+            ?: if (p[kGlass] ?: !(p[kGlassSlow] ?: false)) BarGlass.BLUR else BarGlass.SOLID
+    }
     val intro: Flow<Boolean> = context.moonlightSettingsDataStore.data.map { it[kIntro] ?: true }
     val look: Flow<PlayerLook> = context.moonlightSettingsDataStore.data.map { p ->
         val style = PlayerStyle.entries.firstOrNull { it.name == p[kStyle] } ?: PlayerStyle.RETRO
@@ -42,7 +54,7 @@ class AppPrefs(private val context: Context) {
     suspend fun setIntro(on: Boolean) { context.moonlightSettingsDataStore.edit { it[kIntro] = on } }
     /** O aparelho não deu conta do vidro. Uma escolha feita à mão continua valendo mais. */
     suspend fun glassTooSlow() { context.moonlightSettingsDataStore.edit { it[kGlassSlow] = true } }
-    suspend fun setGlass(on: Boolean) { context.moonlightSettingsDataStore.edit { it[kGlass] = on } }
+    suspend fun setGlass(g: BarGlass) { context.moonlightSettingsDataStore.edit { it[kBarGlass] = g.name } }
     /** Trocar de estilo volta capa, barra e fundo para o padrão dele. */
     suspend fun setLook(l: PlayerLook) {
         context.moonlightSettingsDataStore.edit {

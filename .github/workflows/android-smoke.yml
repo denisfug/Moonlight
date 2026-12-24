@@ -31,6 +31,12 @@ jobs:
             sed -i 's#<application#<application android:usesCleartextTraffic="true"#' android/app/src/main/AndroidManifest.xml
           fi
           cd android && chmod +x gradlew && ./gradlew assembleRelease testDebugUnitTest --no-daemon && cd .. && mkdir -p /tmp/dm && python3 tools/ci/profiles.py android/app/build/outputs/apk/release/app-release.apk /tmp/dm
+          cp android/app/build/outputs/apk/release/app-release.apk /tmp/limpo.apk
+          # [tela]: segunda compilação que aceita um addon de teste em http, servido por este computador. O APK entregue é o limpo.
+          if git log -1 --format=%B | grep -q '\[tela\]'; then
+            sed -i 's#<application#<application android:usesCleartextTraffic="true"#' android/app/src/main/AndroidManifest.xml
+            (cd android && ./gradlew assembleRelease --no-daemon -q)
+          fi
       - name: Musicas de teste
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
@@ -38,6 +44,7 @@ jobs:
           # 60 s: cai de 45 a 52 s e termina com 8 s de silencio. A proxima comeca com 2 s de silencio.
           ffmpeg -loglevel error -y -f lavfi -i "sine=440:duration=60" -af "volume=4,afade=t=out:st=45:d=7" "/tmp/mp3/Coldplay - Primeira Volta (Lyrics).mp3"
           ffmpeg -loglevel error -y -f lavfi -i "sine=660:duration=60" -af "volume=4,adelay=2000:all=1" "/tmp/mp3/Coldplay - Segunda Volta.mp3"
+          mkdir -p /tmp/web && ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=640x360:rate=25:duration=90" -f lavfi -i "sine=300:duration=90" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -movflags +faststart /tmp/web/filme.mp4
           ffmpeg -loglevel error -y -f lavfi -i "sine=550:duration=40" "/tmp/mp3/Cometa - Rastro.mp3"
       - name: APK anterior (comparar fluidez)
         run: git fetch -q origin ci-old-apk && git show FETCH_HEAD:old.apk > /tmp/old.apk
@@ -55,7 +62,7 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/out
-          cp android/app/build/outputs/apk/release/app-release.apk /tmp/out/ || true
+          cp /tmp/limpo.apk /tmp/out/app-release.apk || true
           cd /tmp/out && git init -q && git checkout -q -b ci-shots
           git config user.name ci && git config user.email ci@users.noreply.github.com
           git add -A && git commit -qm "prints ${GITHUB_SHA}"

@@ -6,3 +6,6 @@ out/
 *.o
 create-fself
 tests/fixtures/tmp_ytauth*/
+
+# Música de fundo é de cada um
+assets/audio/bg/*.mp3

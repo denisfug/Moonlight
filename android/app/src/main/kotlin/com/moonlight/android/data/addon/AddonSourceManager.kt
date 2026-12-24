@@ -137,6 +137,15 @@ class AddonSourceManager(
                 .let { Stremio.parseManifest(it).getOrNull() }
         } catch (e: Exception) { null }
 
+    /** Catálogos que aceitam busca por texto e não exigem mais nada. */
+    suspend fun searchableCatalogs(type: String): List<Pair<AddonSourceEntity, Stremio.CatalogDecl>> = withContext(Dispatchers.IO) {
+        dao.enabled().flatMap { source ->
+            manifestOf(source)?.catalogs.orEmpty()
+                .filter { c -> c.type == type && c.extra.any { it.name == "search" } && c.extra.none { it.isRequired && it.name != "search" } }
+                .map { source to it }
+        }
+    }
+
     /** Catálogos navegáveis (sem campo extra obrigatório) de todas as fontes habilitadas. */
     suspend fun browsableCatalogs(type: String = ""): List<Pair<AddonSourceEntity, Stremio.CatalogDecl>> =
         withContext(Dispatchers.IO) {
@@ -150,11 +159,12 @@ class AddonSourceManager(
 
     /** Guarda a resposta no aparelho por 6 h: a aba abre com os pôsteres na hora. [fresh] busca de novo. */
     suspend fun fetchCatalog(
-        source: AddonSourceEntity, catalog: Stremio.CatalogDecl, fresh: Boolean = false
+        source: AddonSourceEntity, catalog: Stremio.CatalogDecl, fresh: Boolean = false,
+        extra: List<Pair<String, String>> = emptyList()
     ): Result<List<Stremio.MetaPreview>> = withContext(Dispatchers.IO) {
         try {
             val base = Stremio.baseFromManifestUrl(source.manifestUrl)
-            val url = base + Stremio.resourcePath("catalog", catalog.type, catalog.id)
+            val url = base + Stremio.resourcePath("catalog", catalog.type, catalog.id, extra)
             val req = Request.Builder().url(url).header(KEEP, "1").apply { if (fresh) cacheControl(okhttp3.CacheControl.FORCE_NETWORK) }.build()
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext Result.failure(IllegalStateException("HTTP ${resp.code}"))

@@ -1,6 +1,7 @@
 package com.moonlight.android.ui.viewmodel
 
 import android.app.Application
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,7 +16,6 @@ import com.moonlight.android.data.addon.AddResult
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -85,25 +85,31 @@ class AddonViewModel(application: Application) : AndroidViewModel(application) {
 
 data class CatalogUiState(
     val loading: Boolean = true,
-    val rows: List<CatalogRow> = emptyList(),
-    val error: String? = null
+    val shelves: List<CatalogShelf> = emptyList(),
+    /** Resultado da busca nos addons; nulo = sem busca. */
+    val found: List<CatalogShelf>? = null,
+    val searching: Boolean = false
 )
 
-data class CatalogRow(
-    val sourceId: Long,
-    val sourceName: String,
-    val catalog: Stremio.CatalogDecl,
-    val items: List<Stremio.MetaPreview>
-)
+/**
+ * Uma prateleira. [items] nulo = ainda não carregou, vazio = o addon não tem nada.
+ * O lugar dela na tela existe desde o começo, então nada muda de posição quando chega.
+ */
+@Stable
+class CatalogShelf(val key: String, val source: AddonSourceEntity, val catalog: Stremio.CatalogDecl, first: List<Stremio.MetaPreview>? = null) {
+    var items by mutableStateOf(first)
+    internal var asked = false
+}
 
-/** Carrega os catálogos reais de todas as fontes habilitadas para o tipo (movie/series). */
+/** Catálogos de todas as fontes ligadas para o tipo (movie/series), carregados conforme a pessoa rola. */
 class CatalogViewModel(application: Application, private val type: String) : AndroidViewModel(application) {
     private val manager = AddonSourceManager.get(application)
-
     private val _state = MutableStateFlow(CatalogUiState())
     val state: StateFlow<CatalogUiState> = _state
-
+    private val gate = Semaphore(4)
+    private var fresh = false
     private var job: kotlinx.coroutines.Job? = null
+    private var searchJob: kotlinx.coroutines.Job? = null
 
     init {
         // Adicionou, ligou ou removeu uma fonte: os pôsteres aparecem sem precisar reabrir o app.
@@ -114,35 +120,40 @@ class CatalogViewModel(application: Application, private val type: String) : And
 
     fun reload(fresh: Boolean = false) {
         job?.cancel()
+        this.fresh = fresh
         job = viewModelScope.launch {
-            _state.value = _state.value.copy(loading = _state.value.rows.isEmpty() || fresh)
-            val catalogs = manager.browsableCatalogs(type)
-            if (catalogs.isEmpty()) {
-                _state.value = CatalogUiState(loading = false, rows = emptyList())
-                return@launch
-            }
-            // Todas as fontes ao mesmo tempo; cada prateleira aparece assim que chega, na ordem certa.
-            val got = arrayOfNulls<CatalogRow>(catalogs.size)
-            val gate = Semaphore(6)
-            // Junta o que chegou e desenha no máximo 3 vezes por segundo, não uma vez por prateleira.
-            val painter = launch {
-                var shown = 0
-                while (true) {
-                    delay(330)
-                    val rows = got.filterNotNull()
-                    if (rows.size > shown) { shown = rows.size; _state.value = CatalogUiState(loading = false, rows = rows) }
-                }
-            }
-            catalogs.mapIndexed { i, (source, decl) ->
-                launch {
-                    val items = gate.withPermit { withTimeoutOrNull(20_000) { manager.fetchCatalog(source, decl, fresh).getOrNull() } }
-                    if (!items.isNullOrEmpty()) got[i] = CatalogRow(source.id, source.name, decl, items.distinctBy { it.id })
-                }
-            }.joinAll()
-            painter.cancel()
-            _state.value = CatalogUiState(loading = false, rows = got.filterNotNull())
+            val list = manager.browsableCatalogs(type).map { (s, c) -> CatalogShelf("${s.id}/${c.id}", s, c) }.distinctBy { it.key }
+            _state.value = _state.value.copy(loading = false, shelves = list)
         }
     }
+
+    /** Chamado quando a prateleira entra na tela. */
+    fun want(shelf: CatalogShelf) {
+        if (shelf.asked) return
+        shelf.asked = true
+        viewModelScope.launch { shelf.items = load(shelf.source, shelf.catalog, emptyList()) }
+    }
+
+    private suspend fun load(s: AddonSourceEntity, c: Stremio.CatalogDecl, extra: List<Pair<String, String>>) =
+        gate.withPermit { withTimeoutOrNull(20_000) { manager.fetchCatalog(s, c, fresh && extra.isEmpty(), extra).getOrNull() } }
+            .orEmpty().distinctBy { it.id }.take(MAX_CARDS)
+
+    /** Procura nos próprios addons, não só no que já está na tela. */
+    fun search(text: String) {
+        searchJob?.cancel()
+        val q = text.trim()
+        if (q.length < 2) { _state.value = _state.value.copy(found = null, searching = false); return }
+        _state.value = _state.value.copy(searching = true)
+        searchJob = viewModelScope.launch {
+            delay(450)
+            val hits = manager.searchableCatalogs(type).map { (s, c) ->
+                async { CatalogShelf("busca/${s.id}/${c.id}", s, c, load(s, c, listOf("search" to q))) }
+            }.awaitAll().filter { !it.items.isNullOrEmpty() }.distinctBy { it.key }
+            _state.value = _state.value.copy(found = hits, searching = false)
+        }
+    }
+
+    private companion object { const val MAX_CARDS = 60 }
 
     class Factory(private val application: Application, private val type: String) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")

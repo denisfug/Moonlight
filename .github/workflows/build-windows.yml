@@ -8,9 +8,9 @@ on:
       - 'CMakeLists.txt'
       - 'cmake/mingw-w64-toolchain.cmake'
       - '.github/workflows/build-windows.yml'
-    tags:
-      - 'v*'
   workflow_dispatch:
+  workflow_call:
+    inputs: { tag: { type: string, default: '' } }
 
 permissions:
   contents: write
@@ -80,20 +80,17 @@ jobs:
           zip -r "${PKGDIR}.zip" "$PKGDIR"
 
       - name: Upload artifact (Actions — download temporário)
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: Moonlight-HB-${{ steps.version.outputs.version }}-windows
           path: Moonlight-HB-${{ steps.version.outputs.version }}-windows.zip
           retention-days: 30
 
-      - name: Criar GitHub Release (apenas em tags v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          name: "Moonlight HB v${{ steps.version.outputs.version }}"
-          files: Moonlight-HB-${{ steps.version.outputs.version }}-windows.zip
-          draft: false
-          prerelease: true
+      - name: Anexar à versão publicada
+        if: inputs.tag != ''
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: cp Moonlight-HB-*-windows.zip Moonlight-Windows.zip && gh release upload "${{ inputs.tag }}" Moonlight-Windows.zip --clobber
 
       - name: Info do build
         run: |

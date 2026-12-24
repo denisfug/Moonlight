@@ -29,3 +29,6 @@
 
 # Código aberto: esconder nomes não protege nada e atrapalha ler erros e medir desempenho
 -dontobfuscate
+
+# O Google Cast acha esta classe pelo nome escrito no manifest
+-keep class com.moonlight.android.ui.components.CastOptionsProvider { *; }

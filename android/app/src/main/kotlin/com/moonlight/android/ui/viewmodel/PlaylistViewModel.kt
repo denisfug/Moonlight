@@ -27,17 +27,17 @@ class PlaylistViewModel(application: Application) : AndroidViewModel(application
 
     fun itemsOf(playlistId: Long): Flow<List<PlaylistItemEntity>> = repo.itemsOf(playlistId)
 
-    fun create(name: String) {
+    fun create(name: String, about: String = "") {
         if (name.isBlank()) return
-        viewModelScope.launch { repo.create(name.trim()) }
+        viewModelScope.launch { repo.create(name.trim(), about.trim()) }
     }
 
     fun delete(playlistId: Long) {
         viewModelScope.launch { repo.delete(playlistId) }
     }
 
-    fun rename(playlistId: Long, name: String) {
-        viewModelScope.launch { repo.rename(playlistId, name) }
+    fun edit(playlistId: Long, name: String, about: String) {
+        viewModelScope.launch { repo.edit(playlistId, name, about) }
     }
 
     fun addTrack(playlistId: Long, playlistName: String, title: String, artist: String, uri: String, albumArtUri: String?) {

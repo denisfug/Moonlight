@@ -9,8 +9,9 @@ permissions:
   contents: write
 
 jobs:
-  publicar:
+  android:
     runs-on: ubuntu-latest
+    outputs: { tag: "v${{ steps.v.outputs.v }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -33,3 +34,13 @@ jobs:
           name: Moonlight ${{ steps.v.outputs.v }}
           body_path: RELEASE_NOTES.md
           files: release/*
+
+  # PC e PS4 entram na mesma versão. Se um deles falhar, o Android já está no ar.
+  windows:
+    needs: android
+    uses: ./.github/workflows/build-windows.yml
+    with: { tag: "${{ needs.android.outputs.tag }}" }
+  ps4:
+    needs: android
+    uses: ./.github/workflows/build-pkg.yml
+    with: { tag: "${{ needs.android.outputs.tag }}" }

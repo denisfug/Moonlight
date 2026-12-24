@@ -5,11 +5,19 @@ on:
     branches:
       - 'claude/fase-1-base'
       - 'main'
+      - 'moonlight-v34-entertainment'
+    paths: ['src/**', 'toolchain/**', 'assets/**', 'Makefile', 'CMakeLists.txt', '.github/workflows/build-pkg.yml']
   workflow_dispatch:
+  workflow_call:
+    inputs: { tag: { type: string, default: '' } }
+
+permissions:
+  contents: write
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Fixo na 24.04: o clang mais novo não compila a libc++ 18 do PS4.
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout
@@ -59,7 +67,13 @@ jobs:
           cd $GITHUB_WORKSPACE
           make pkg
 
+      - name: Anexar à versão publicada
+        if: inputs.tag != ''
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: cp out/*.pkg Moonlight-PS4.pkg && gh release upload "${{ inputs.tag }}" Moonlight-PS4.pkg --clobber
+
       - name: Upload PKG artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: Moonlight-HB-PKG

@@ -10,15 +10,17 @@
 [![Android 8+](https://img.shields.io/badge/Android-8%2B-A9C2F7)](https://github.com/denisfug/Moonlight/releases/latest)
 [![Licença GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-F9AFC3)](LICENSE)
 
-### [⬇️ Baixar para Android](https://github.com/denisfug/Moonlight/releases/latest/download/Moonlight.apk)
+### Baixar
+
+[**📱 Android**](https://github.com/denisfug/Moonlight/releases/latest/download/Moonlight.apk) &nbsp;·&nbsp; [**💻 Windows** (teste)](https://github.com/denisfug/Moonlight/releases/latest/download/Moonlight-Windows.zip) &nbsp;·&nbsp; [**🎮 PS4** (teste)](https://github.com/denisfug/Moonlight/releases/latest/download/Moonlight-PS4.pkg)
 
 <img src="docs/img/telas.png" width="820" alt="Telas do Moonlight: música, player, estilos do player e conta">
 
 </div>
 
-## Como instalar
+## Como instalar no Android
 
-1. Toque em **Baixar para Android** e abra o arquivo.
+1. Toque em **Android**, ali em cima, e abra o arquivo.
 2. Se o celular pedir, permita instalar apps do seu navegador.
 3. Toque em **Instalar**.
 
@@ -39,6 +41,7 @@ Depois disso, o próprio app avisa quando sai versão nova. Também dá para pro
 
 - Catálogos por addons do Stremio, com quantos links você quiser de uma vez
 - Guarda onde você parou e os seus favoritos
+- Manda o vídeo para a TV por Chromecast ou Google TV
 - Opções de outros serviços abrem no app deles
 
 O Moonlight não hospeda nem oferece filmes, séries ou músicas. As fontes são escolhidas por você: use só as que tem direito de acessar. Links de torrent não são reproduzidos.
@@ -48,8 +51,8 @@ O Moonlight não hospeda nem oferece filmes, séries ou músicas. As fontes são
 | Plataforma | Situação |
 |---|---|
 | Android | Pronto para usar |
-| PC (Windows e Linux) | Em desenvolvimento |
-| PlayStation 4 com GoldHEN | Em desenvolvimento |
+| Windows | Versão de teste. Música e catálogo funcionam, vídeo ainda não |
+| PlayStation 4 com GoldHEN | Versão de teste |
 
 Detalhes das versões de PS4 e PC em [docs/PS4_E_PC.md](docs/PS4_E_PC.md).
 
