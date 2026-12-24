@@ -51,6 +51,7 @@ fun AccountHubScreen(navController: NavController) {
     val theme by prefs.theme.collectAsStateWithLifecycle()
     val mix by prefs.autoMix.collectAsStateWithLifecycle()
     val glass by prefs.glass.collectAsStateWithLifecycle()
+    val intro by prefs.intro.collectAsStateWithLifecycle()
     val look by prefs.look.collectAsStateWithLifecycle()
     val fx by AudioFx.state.collectAsStateWithLifecycle()
     val google by appViewModel<AccountViewModel>().linkState.collectAsStateWithLifecycle()
@@ -83,21 +84,27 @@ fun AccountHubScreen(navController: NavController) {
             }
         }
         HubRow("Estilo do player", look.style.label, Icons.Filled.Palette, Pink) { navController.navigate("playerstyle") }
-        RetroCard(Modifier.fillMaxWidth(), lift = 3.dp, onClick = { prefs.setGlass(!glass) }) {
-            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconDot(Icons.Filled.BlurOn, Periwinkle, 44.dp)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Barra de vidro", style = MaterialTheme.typography.titleMedium)
-                    Text("Desliga sozinha se pesar no seu celular", style = MaterialTheme.typography.bodySmall, color = LocalRetro.current.inkSoft)
-                }
-                Switch(glass, { prefs.setGlass(it) })
-            }
-        }
+        SwitchRow("Barra de vidro", "Desliga sozinha se pesar no seu celular", Icons.Filled.BlurOn, Periwinkle, glass) { prefs.setGlass(it) }
+        SwitchRow("Abertura animada", "Toque nela para pular", Icons.Filled.RocketLaunch, Yellow, intro != false) { prefs.setIntro(it) }
         SectionTitle("Seus dados")
         HubRow("Biblioteca do Mochy", imported ?: "Trazer suas playlists e curtidas", Icons.Filled.Download, Pink) { playlistsVm.importFromMochy() }
         HubRow("Biblioteca de filmes", "Favoritos e histórico", Icons.Filled.VideoLibrary, Periwinkle) { navController.navigate("library") }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String, icon: ImageVector, color: Color, on: Boolean, onChange: (Boolean) -> Unit) {
+    RetroCard(Modifier.fillMaxWidth(), lift = 3.dp, onClick = { onChange(!on) }) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconDot(icon, color, 44.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LocalRetro.current.inkSoft)
+            }
+            Switch(on, onChange)
+        }
     }
 }
 
@@ -295,7 +302,7 @@ fun SoundScreen(navController: NavController) {
     val colors = SliderDefaults.colors(thumbColor = r.ink, activeTrackColor = r.ink, inactiveTrackColor = r.ink.copy(alpha = 0.2f))
 
     Page("Som", navController) {
-        Panel("Transição automática", "No finzinho da música, ela abaixa enquanto a próxima sobe. O app escuta as duas e escolhe o momento e a duração sozinho, pulando silêncios.") {
+        Panel("Transição automática", "Nos 2 últimos segundos a música abaixa até sumir. Aí a próxima começa e sobe. Silêncios no fim e no começo são pulados.") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (mix) "Ligada" else "Desligada", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Switch(mix, { prefs.setAutoMix(it) })

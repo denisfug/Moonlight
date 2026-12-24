@@ -13,8 +13,8 @@ android {
         applicationId = "com.moonlight.android"
         minSdk = 26          // Android 8.0 — ExoPlayer, MediaSession, Picture-in-Picture
         targetSdk = 34
-        versionCode = 170
-        versionName = "01.70"
+        versionCode = 180
+        versionName = "01.80"
     }
 
     // Assinatura de debug FIXA (versionada). Sem isto cada build da CI gerava uma
@@ -95,6 +95,7 @@ dependencies {
 
     // YouTube Music (busca + áudio via InnerTube), GPL-3.0 — ver NOTICE.md
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.2")
+    implementation("com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")   // a mesma que o extrator usa
     // Blur de vidro na barra/mini-player, Apache-2.0
     implementation("dev.chrisbanes.haze:haze:0.6.2")
 

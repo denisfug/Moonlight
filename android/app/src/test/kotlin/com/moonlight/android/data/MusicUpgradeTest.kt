@@ -3,7 +3,8 @@ package com.moonlight.android.data
 import com.moonlight.android.data.online.SpotifyParser
 import com.moonlight.android.data.online.isYouTubePlaylistLink
 import com.moonlight.android.data.online.normalizePlaylistUrl
-import com.moonlight.android.service.crossfadeVolumes
+import com.moonlight.android.service.fadeDown
+import com.moonlight.android.service.fadeUp
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -19,12 +20,10 @@ class MusicUpgradeTest {
         assertEquals("A - B" to "Banda", TrackMeta.clean("A - B", "Banda"))
     }
 
-    @Test fun `fade comeca em uma musica, termina na outra e nao abre buraco`() {
-        assertEquals(1f, crossfadeVolumes(0f).first, 0.001f)
-        assertEquals(0f, crossfadeVolumes(0f).second, 0.001f)
-        assertEquals(0f, crossfadeVolumes(1f).first, 0.001f)
-        assertEquals(1f, crossfadeVolumes(1f).second, 0.001f)
-        for (i in 0..10) { val (a, b) = crossfadeVolumes(i / 10f); assertEquals(1f, a * a + b * b, 0.001f) }
+    @Test fun `uma some por inteiro e a outra chega ao volume cheio`() {
+        assertEquals(1f, fadeDown(0f), 0.001f); assertEquals(0f, fadeDown(1f), 0.001f); assertEquals(0f, fadeDown(1.4f), 0.001f)
+        assertEquals(0f, fadeUp(0f), 0.001f); assertEquals(1f, fadeUp(1f), 0.001f)
+        for (i in 1..20) { assertTrue(fadeDown(i / 20f) < fadeDown((i - 1) / 20f)); assertTrue(fadeUp(i / 20f) > fadeUp((i - 1) / 20f)) }
     }
 
     @Test fun `presets do equalizador interpolam entre frequencias`() {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Do Android 12 em diante o sistema põe uma tela com o ícone antes do app. Fica só o azul-noite, que é o 1º quadro da abertura. -->
+    <style name="Theme.MoonlightHB" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#FF14284B</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">#FF14284B</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

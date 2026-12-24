@@ -39,7 +39,6 @@ import androidx.navigation.NavController
 import com.moonlight.android.data.*
 import com.moonlight.android.data.online.CardKind
 import com.moonlight.android.data.online.MusicCatalog
-import com.moonlight.android.service.CrossfadeEngine
 import com.moonlight.android.ui.components.*
 import com.moonlight.android.ui.theme.LocalRetro
 import com.moonlight.android.ui.theme.OnColor
@@ -59,7 +58,6 @@ fun PlayerScreen(navController: NavController) {
     val vm = playbackViewModel()
     val s by vm.state.collectAsStateWithLifecycle()
     val look by prefsViewModel().look.collectAsStateWithLifecycle()
-    val mixing by CrossfadeEngine.mixing.collectAsStateWithLifecycle()
     val mood = rememberCoverMood(s.albumArtUri, s.title)
     val p = playerPalette(look, mood.color, LocalRetro.current)
     // Relógio e bateria claros sobre player escuro, e o contrário.
@@ -80,7 +78,7 @@ fun PlayerScreen(navController: NavController) {
             val page = maxHeight
             PlayerBackdrop(look, mood, p, Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                Hero(vm, s, look, p, page, mixing, scroll,
+                Hero(vm, s, look, p, page, scroll,
                     onClose = { navController.popBackStack() }, onAdd = { adding = true },
                     onStyle = { navController.navigate("playerstyle") }, onSound = { navController.navigate("sound") },
                     onArtist = { if (!TrackMeta.isUnknown(s.artist)) navController.openArtist(s.artist) })
@@ -99,7 +97,7 @@ fun PlayerScreen(navController: NavController) {
 
 @Composable
 private fun Hero(
-    vm: PlaybackViewModel, s: PlaybackState, look: PlayerLook, p: PlayerPalette, page: Dp, mixing: Boolean, scroll: ScrollState,
+    vm: PlaybackViewModel, s: PlaybackState, look: PlayerLook, p: PlayerPalette, page: Dp, scroll: ScrollState,
     onClose: () -> Unit, onAdd: () -> Unit, onStyle: () -> Unit, onSound: () -> Unit, onArtist: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -118,7 +116,7 @@ private fun Hero(
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TopButton(Icons.Filled.KeyboardArrowDown, "Fechar", look, p, onClose)
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (mixing) Badge("Passando de uma para a outra", color = Yellow) }
+                Spacer(Modifier.weight(1f))
                 TopButton(Icons.Filled.Palette, "Estilo do player", look, p, onStyle)
                 Spacer(Modifier.width(8.dp))
                 TopButton(Icons.Filled.GraphicEq, "Equalizador e transição", look, p, onSound)

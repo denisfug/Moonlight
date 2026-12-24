@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +33,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.moonlight.android.data.ThemeMode
 import com.moonlight.android.ui.components.BottomChrome
+import com.moonlight.android.ui.components.Intro
 import com.moonlight.android.ui.components.LocalChromeHeight
 import com.moonlight.android.ui.components.playbackViewModel
 import com.moonlight.android.ui.components.prefsViewModel
@@ -50,6 +52,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleLink(intent)
+        // A abertura toca quando o app é aberto do zero, não ao voltar para ele nem vindo de um link.
+        val coldStart = savedInstanceState == null && !opened && intent.data == null
+        opened = true
         watchFrames()
         setContent {
             val mode by prefs.theme.collectAsStateWithLifecycle()
@@ -63,11 +68,18 @@ class MainActivity : ComponentActivity() {
                             else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            if (mode != null) MoonlightTheme(dark) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MoonlightApp() }
+            val intro by prefs.intro.collectAsStateWithLifecycle()
+            var introOver by rememberSaveable { mutableStateOf(!coldStart) }
+            if (mode != null && intro != null) MoonlightTheme(dark) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    MoonlightApp()
+                    Intro(playing = intro == true && !introOver) { introOver = true }
+                }
             }
         }
     }
+
+    private companion object { var opened = false }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

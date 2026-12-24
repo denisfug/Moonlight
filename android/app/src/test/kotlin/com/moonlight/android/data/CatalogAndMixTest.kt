@@ -67,14 +67,14 @@ class CatalogAndMixTest {
 
     @Test fun `silencio no fim nao engole a passagem`() {
         val p = MixPlanner.plan(200_000, tail(200_000) { if (it < 190_000) 0.3f else 0f }, null)!!
-        assertEquals(8000, p.lengthMs)
+        assertEquals(2000, p.lengthMs)
         assertEquals(190_000.0, (p.outStartMs + p.lengthMs).toDouble(), 300.0)
     }
 
-    @Test fun `musica que ja termina sumindo passa junto com a queda`() {
+    @Test fun `musica que ja termina sumindo tambem baixa so no final`() {
         val p = MixPlanner.plan(200_000, tail(200_000) { t -> if (t < 188_000) 0.3f else 0.3f * (1 - (t - 188_000) / 12_000f) }, null)!!
-        assertTrue("começou em ${p.outStartMs}", p.outStartMs in 189_000..196_000)
-        assertTrue(p.lengthMs in 5000..12000)
+        assertTrue("começou em ${p.outStartMs}", p.outStartMs in 196_000..198_000)
+        assertEquals(2000, p.lengthMs)
     }
 
     @Test fun `silencio no comeco da proxima e pulado`() {
@@ -82,9 +82,9 @@ class CatalogAndMixTest {
         assertEquals(2900, MixPlanner.plan(200_000, null, head)!!.inStartMs)
     }
 
-    @Test fun `faixa muito curta nao tem passagem e a curta tem uma menor`() {
+    @Test fun `faixa muito curta nao tem passagem`() {
         assertNull(MixPlanner.plan(8_000, null, null))
-        assertEquals(6000, MixPlanner.plan(24_000, null, null)!!.lengthMs)
+        assertEquals(21_850, MixPlanner.plan(24_000, null, null)!!.outStartMs)
     }
 
     @Test fun `capas sao pedidas no tamanho certo`() {

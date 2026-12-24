@@ -67,7 +67,10 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
         searchJob = viewModelScope.launch {
             _search.value = try {
                 val artists = async { runCatching { MusicCatalog.searchArtists(q) }.getOrDefault(emptyList()) }
-                SearchState(results = OnlineMusic.search(q), searched = q, artists = artists.await().take(3))
+                val found = OnlineMusic.search(q)
+                // Quase sempre é a primeira que se toca: já deixa o link dela pronto.
+                found.firstOrNull()?.let { launch { OnlineMusic.prefetch(it.uri) } }
+                SearchState(results = found, searched = q, artists = artists.await().take(3))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -139,6 +142,8 @@ class PrefsViewModel(app: Application) : AndroidViewModel(app) {
     val autoMix = prefs.autoMix.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val glass = prefs.glass.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val look = prefs.look.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerLook.of(PlayerStyle.RETRO))
+    val intro: StateFlow<Boolean?> = prefs.intro.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    fun setIntro(on: Boolean) { viewModelScope.launch { prefs.setIntro(on) } }
     fun setTheme(m: ThemeMode) { viewModelScope.launch { prefs.setTheme(m) } }
     fun setAutoMix(on: Boolean) { viewModelScope.launch { prefs.setAutoMix(on) } }
     fun setGlass(on: Boolean) { viewModelScope.launch { prefs.setGlass(on) } }

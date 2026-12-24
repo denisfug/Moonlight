@@ -24,7 +24,7 @@ class LoudnessReader(private val context: Context, private val source: DataSourc
     fun read(uri: String, fromMs: Long, lengthMs: Long): Loudness? = try {
         decode(uri, fromMs.coerceAtLeast(0), lengthMs)
     } catch (e: Exception) {
-        Log.i("Crossfade", "sem medição: ${e.javaClass.simpleName} ${e.message}")
+        Log.i("Fade", "sem medição: ${e.javaClass.simpleName} ${e.message}")
         null
     }
 

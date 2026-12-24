@@ -11,6 +11,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -31,27 +32,25 @@ import kotlinx.coroutines.launch
 
 /**
  * Reprodução em segundo plano: arquivos locais, streams e YouTube Music, com
- * fade entre faixas (ver CrossfadeEngine) e equalizador (ver AudioFx).
+ * passagem suave entre faixas (ver FadeEngine) e equalizador (ver AudioFx).
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 class MoonlightPlaybackService : MediaSessionService() {
 
     private lateinit var player: ExoPlayer
     private lateinit var mediaSession: MediaSession
-    private lateinit var crossfade: CrossfadeEngine
+    private lateinit var fade: FadeEngine
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var retriedUri: String? = null
 
     override fun onCreate() {
         super.onCreate()
-        player = buildPlayer(primary = true)
-        val tail = buildPlayer(primary = false)
-        // Mesma sessão de áudio nos dois: o equalizador vale também durante o fade.
-        tail.audioSessionId = player.audioSessionId
+        player = buildPlayer()
         AudioFx.attach(this, player.audioSessionId)
 
-        crossfade = CrossfadeEngine(player, tail, LoudnessReader(applicationContext, dataSource()), scope).also { it.start() }
-        scope.launch { AppPrefs(this@MoonlightPlaybackService).autoMix.collect { crossfade.enabled = it } }
+        scope.launch { OnlineMusic.warmUp() }
+        fade = FadeEngine(player, LoudnessReader(applicationContext, dataSource()), scope).also { it.start() }
+        scope.launch { AppPrefs(this@MoonlightPlaybackService).autoMix.collect { fade.enabled = it } }
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -64,7 +63,7 @@ class MoonlightPlaybackService : MediaSessionService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying) { retriedUri = null; keepQueueGoing() }
+                if (isPlaying) { retriedUri = null; keepQueueGoing(); prefetchNext() }
             }
         })
 
@@ -89,6 +88,12 @@ class MoonlightPlaybackService : MediaSessionService() {
             .build()
     }
 
+    /** Com a atual já tocando, deixa pronto o link da próxima. */
+    private fun prefetchNext() {
+        val i = player.nextMediaItemIndex
+        if (i != C.INDEX_UNSET) player.getMediaItemAt(i).mediaId.let { scope.launch { OnlineMusic.prefetch(it) } }
+    }
+
     /** Última música online da fila: acrescenta parecidas, para o som (e a transição) não acabar. */
     private var radioFor: String? = null
     private fun keepQueueGoing() {
@@ -108,17 +113,20 @@ class MoonlightPlaybackService : MediaSessionService() {
         DefaultDataSource.Factory(this, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)), OnlineMusic.resolver
     )
 
-    private fun buildPlayer(primary: Boolean): ExoPlayer {
+    private fun buildPlayer(): ExoPlayer {
         return ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource()))
+            // Começa com meio segundo carregado (o padrão espera 2,5 s) e guarda até
+            // 4 min à frente: a música inteira desce e a próxima já entra na fila.
+            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(60_000, 240_000, 500, 1_500).build())
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build(),
-                /* handleAudioFocus= */ primary
+                /* handleAudioFocus= */ true
             )
-            .setHandleAudioBecomingNoisy(primary)   // pausa ao tirar o fone
+            .setHandleAudioBecomingNoisy(true)   // pausa ao tirar o fone
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
     }
@@ -131,7 +139,7 @@ class MoonlightPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         scope.cancel()
-        crossfade.release()
+        fade.release()
         AudioFx.release()
         mediaSession.release()
         player.release()

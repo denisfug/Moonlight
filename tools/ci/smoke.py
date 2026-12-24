@@ -45,7 +45,7 @@ def back(): sh("input", "keyevent", 4); time.sleep(1.2)
 def texts(n=8): return [x.get("text") for x in nodes() if x.get("text")][:n]
 
 def launch():
-    sh("am", "force-stop", PKG); sh("am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); time.sleep(7)
+    sh("am", "force-stop", PKG); sh("am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); time.sleep(9)
 
 def install(apk):
     adb("uninstall", PKG); note(apk, adb("install", "-r", apk).split()[-1:])
@@ -81,10 +81,12 @@ for i in range(12):
     q = sh("content", "query", "--uri", "content://media/external/audio/media", "--projection", "title:duration:is_music")
     if q.count("Row:") >= 3: break
 note("midia:", i, q.strip()[:300], sh("ls", "/sdcard/Music").split("\n"))
-if os.path.exists("/tmp/old.apk"):
-    install("/tmp/old.apk"); perf("ANTES (01.60)")
 install(NEW); perf("AGORA")
 
+sh("input", "keyevent", 3); time.sleep(2); swipe(1700, 500); time.sleep(2); shot("00_icone"); sh("input", "keyevent", 3)
+sh("rm", "-f", "/sdcard/i.mp4"); sh("am", "force-stop", PKG)
+rec = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "10", "/sdcard/i.mp4"]); time.sleep(1.5)
+sh("am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); rec.wait(); time.sleep(1); adb("pull", "/sdcard/i.mp4", f"{OUT}/intro.mp4")
 adb("logcat", "-c"); launch(); shot("01_musica")
 tap("Primeira Volta"); time.sleep(4); shot("02_player_retro")
 sh("cmd", "media_session", "dispatch", "play") if "state=PLAYING" not in sh("dumpsys", "media_session") and "state=3" not in sh("dumpsys", "media_session") else None
@@ -92,9 +94,9 @@ swipe(1700, 500); swipe(1700, 500); time.sleep(3); shot("03_player_rolado"); not
 swipe(1700, 500); shot("04_player_artista")
 swipe(400, 1900, 200); swipe(400, 1900, 200); swipe(400, 1900, 200)
 for _ in range(20):
-    if "passagem em" in adb("logcat", "-d", "-s", "Crossfade"): break
+    if "sumiu em" in adb("logcat", "-d", "-s", "Fade"): break
     time.sleep(1.5)
-shot("05_passagem"); time.sleep(14); note("transicao:", [l.split("Crossfade: ")[-1] for l in adb("logcat", "-d", "-s", "Crossfade").splitlines() if "Crossfade: " in l])
+shot("05_passagem"); time.sleep(14); note("transicao:", [l.split("Fade")[-1] for l in adb("logcat", "-d", "-v", "time", "-s", "Fade").splitlines() if "Fade" in l])
 tap("Estilo do player"); shot("06_estilos")
 for i, st in enumerate(["Vidro", "Tonal", "Vinil", "Pôster", "Letra"]):
     if not any(st == (n.get("text") or "") for n in nodes()): sh("input", "swipe", 900, 700, 350, 700, 300); time.sleep(1)
@@ -115,5 +117,5 @@ time.sleep(1); shot("13_historia")
 launch(); tap("Conta", last=True); find("Escuro"); tap("Escuro"); tap("Música", last=True); shot("14_escuro")
 raw = adb("logcat", "-d")
 with open(f"{OUT}/log.txt", "w") as f:
-    f.write("\n".join(l for l in raw.splitlines() if re.search(r"Crossfade|FATAL|E AndroidRuntime|ExoPlayerImpl|newpipe", l))[-60000:])
+    f.write("\n".join(l for l in raw.splitlines() if re.search(r"Fade|OnlineMusic|FATAL|E AndroidRuntime|ExoPlayerImpl|newpipe", l))[-60000:])
 note("CRASH" if "FATAL EXCEPTION" in raw else "sem crash")

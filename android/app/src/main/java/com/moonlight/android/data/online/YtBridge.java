@@ -1,5 +1,9 @@
 package com.moonlight.android.data.online;
 
+import com.grack.nanojson.JsonArray;
+import com.grack.nanojson.JsonObject;
+import com.grack.nanojson.JsonWriter;
+
 import org.schabi.newpipe.extractor.Image;
 import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.ListExtractor;
@@ -15,14 +19,18 @@ import org.schabi.newpipe.extractor.localization.ContentCountry;
 import org.schabi.newpipe.extractor.localization.Localization;
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo;
 import org.schabi.newpipe.extractor.search.SearchInfo;
+import org.schabi.newpipe.extractor.services.youtube.InnertubeClientRequestInfo;
+import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager;
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper;
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.DeliveryMethod;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
+import org.schabi.newpipe.extractor.utils.JsonUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -122,7 +130,85 @@ public final class YtBridge {
     }
 
     /** Melhor áudio direto (sem vídeo) para um ID do YouTube. */
+    private static final Localization LANG = new Localization("pt", "BR");
+    private static final ContentCountry COUNTRY = new ContentCountry("BR");
+    private static final long VISITOR_TTL_MS = 60 * 60 * 1000L;
+    private static String visitor;
+    private static long visitorAt;
+
+    private static Map<String, List<String>> visionHeaders() {
+        return Map.of("User-Agent", Collections.singletonList(YoutubeParsingHelper.getVisionOsUserAgent(LANG)),
+                "X-Goog-Api-Format-Version", Collections.singletonList("2"));
+    }
+
+    private static synchronized String visitor() throws Exception {
+        if (visitor == null || System.currentTimeMillis() - visitorAt > VISITOR_TTL_MS) {
+            visitor = YoutubeParsingHelper.getVisitorDataFromInnertube(InnertubeClientRequestInfo.ofVisionOsClient(),
+                    LANG, COUNTRY, visionHeaders(), YoutubeParsingHelper.YOUTUBEI_V1_URL, null, false);
+            visitorAt = System.currentTimeMillis();
+        }
+        return visitor;
+    }
+
+    /** Deixa a conexão aberta e a sessão pronta antes do primeiro toque. */
+    public static void warmUp() throws Exception {
+        service();
+        visitor();
+    }
+
+    /**
+     * Link do áudio. O caminho completo da biblioteca faz de cinco a sete
+     * pedidos em fila (capas, descrição, comentários, recomendações...) e só um
+     * deles serve para tocar. Aqui vai só esse; se falhar, usa o completo.
+     */
     public static Audio audio(final String videoId) throws Exception {
+        service();
+        try {
+            return quickAudio(videoId);
+        } catch (final Exception e) {
+            synchronized (YtBridge.class) {
+                visitor = null;
+            }
+            return fullAudio(videoId);
+        }
+    }
+
+    private static Audio quickAudio(final String videoId) throws Exception {
+        final InnertubeClientRequestInfo client = InnertubeClientRequestInfo.ofVisionOsClient();
+        client.clientInfo.visitorData = visitor();
+        final String cpn = YoutubeParsingHelper.generateContentPlaybackNonce();
+        final byte[] body = JsonWriter.string(YoutubeParsingHelper.prepareJsonBuilder(LANG, COUNTRY, client, null)
+                .value("videoId", videoId).value("cpn", cpn)
+                .value("contentCheckOk", true).value("racyCheckOk", true)
+                .done()).getBytes(StandardCharsets.UTF_8);
+        final JsonObject r = JsonUtils.toJsonObject(YoutubeParsingHelper.getValidJsonResponseBody(
+                NewPipe.getDownloader().postWithContentTypeJson(YoutubeParsingHelper.YOUTUBEI_V1_GAPIS_URL + "player?"
+                        + YoutubeParsingHelper.DISABLE_PRETTY_PRINT_PARAMETER + "&t=" + YoutubeParsingHelper.generateTParameter()
+                        + "&id=" + videoId, visionHeaders(), body, LANG)));
+        if (!"OK".equalsIgnoreCase(r.getObject("playabilityStatus").getString("status"))
+                || !videoId.equals(r.getObject("videoDetails").getString("videoId"))) {
+            throw new IOException("resposta sem áudio");
+        }
+        String url = null;
+        int best = -1;
+        final JsonArray formats = r.getObject("streamingData").getArray("adaptiveFormats");
+        for (int i = 0; i < formats.size(); i++) {
+            final JsonObject f = formats.getObject(i);
+            // Faixas dubladas por IA ficam de fora: só a original.
+            final boolean dubbed = f.has("audioTrack") && !f.getObject("audioTrack").getBoolean("audioIsDefault", true);
+            if (f.getString("mimeType", "").startsWith("audio/") && f.has("url") && !dubbed && f.getInt("bitrate", 0) > best) {
+                best = f.getInt("bitrate", 0);
+                url = f.getString("url");
+            }
+        }
+        if (url == null) {
+            throw new IOException("resposta sem link de áudio");
+        }
+        url = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(videoId, url) + "&cpn=" + cpn;
+        return new Audio(url, YoutubeParsingHelper.getVisionOsUserAgent(null), false);
+    }
+
+    private static Audio fullAudio(final String videoId) throws Exception {
         final StreamingService yt = service();
         final StreamInfo info = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=" + videoId);
         AudioStream best = null;

@@ -1,6 +1,8 @@
 package com.moonlight.android.data.online
 
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.ResolvingDataSource
@@ -62,6 +64,30 @@ object OnlineMusic {
         return if (u.scheme == MATCH) matchCache[u.schemeSpecificPart] else u.schemeSpecificPart
     }
 
+    private val locks = ConcurrentHashMap<String, Any>()
+
+    /** Um pedido por faixa de cada vez: se o adiantado já está a caminho, quem chega espera por ele. */
+    private fun link(match: Boolean, key: String): YtBridge.Audio = synchronized(locks.getOrPut(key) { Any() }) {
+        val t0 = SystemClock.elapsedRealtime()
+        val id = if (!match) key else matchCache.getOrPut(key) {
+            YtBridge.searchSongs(key).firstOrNull()?.id ?: throw IOException("Não achei \"$key\" no YouTube Music")
+        }
+        audioCache[id]?.takeIf { System.currentTimeMillis() - it.at < TTL_MS }?.audio ?: YtBridge.audio(id).also {
+            audioCache[id] = Cached(it, System.currentTimeMillis())
+            Log.i("OnlineMusic", "link de $id em ${SystemClock.elapsedRealtime() - t0} ms")
+        }
+    }
+
+    /** Busca o link antes da hora, para a faixa começar assim que for a vez dela. */
+    suspend fun prefetch(uri: String) {
+        if (isOnline(uri)) withContext(Dispatchers.IO) {
+            val u = Uri.parse(uri)
+            runCatching { link(u.scheme == MATCH, u.schemeSpecificPart) }
+        }
+    }
+
+    suspend fun warmUp() = withContext(Dispatchers.IO) { runCatching { YtBridge.warmUp() }; Unit }
+
     /** Roda na thread de carregamento do ExoPlayer, por isso pode bloquear. */
     @androidx.annotation.OptIn(UnstableApi::class)
     val resolver = ResolvingDataSource.Resolver { spec: DataSpec ->
@@ -69,14 +95,7 @@ object OnlineMusic {
         if (uri.scheme != YT && uri.scheme != MATCH) return@Resolver spec
         try {
             val key = uri.schemeSpecificPart
-            val id = if (uri.scheme == YT) key else matchCache.getOrPut(key) {
-                YtBridge.searchSongs(key).firstOrNull()?.id
-                    ?: throw IOException("Não achei \"$key\" no YouTube Music")
-            }
-            val cached = audioCache[id]?.takeIf { System.currentTimeMillis() - it.at < TTL_MS }
-            val audio = cached?.audio ?: YtBridge.audio(id).also {
-                audioCache[id] = Cached(it, System.currentTimeMillis())
-            }
+            val audio = link(uri.scheme == MATCH, key)
             val headers = buildMap {
                 put("User-Agent", audio.userAgent)
                 if (audio.web) {

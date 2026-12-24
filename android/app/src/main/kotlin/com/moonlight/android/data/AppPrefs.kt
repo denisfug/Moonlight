@@ -15,6 +15,7 @@ class AppPrefs(private val context: Context) {
     private val kMix = booleanPreferencesKey("auto_mix")
     private val kGlass = booleanPreferencesKey("glass_blur")
     private val kGlassSlow = booleanPreferencesKey("glass_too_slow")
+    private val kIntro = booleanPreferencesKey("intro")
     private val kStyle = stringPreferencesKey("player_style")
     private val kCover = stringPreferencesKey("player_cover")
     private val kBar = stringPreferencesKey("player_bar")
@@ -25,6 +26,7 @@ class AppPrefs(private val context: Context) {
     }
     val autoMix: Flow<Boolean> = context.moonlightSettingsDataStore.data.map { it[kMix] ?: true }
     val glass: Flow<Boolean> = context.moonlightSettingsDataStore.data.map { it[kGlass] ?: !(it[kGlassSlow] ?: false) }
+    val intro: Flow<Boolean> = context.moonlightSettingsDataStore.data.map { it[kIntro] ?: true }
     val look: Flow<PlayerLook> = context.moonlightSettingsDataStore.data.map { p ->
         val style = PlayerStyle.entries.firstOrNull { it.name == p[kStyle] } ?: PlayerStyle.RETRO
         PlayerLook(
@@ -37,6 +39,7 @@ class AppPrefs(private val context: Context) {
 
     suspend fun setTheme(m: ThemeMode) { context.moonlightSettingsDataStore.edit { it[kTheme] = m.name } }
     suspend fun setAutoMix(on: Boolean) { context.moonlightSettingsDataStore.edit { it[kMix] = on } }
+    suspend fun setIntro(on: Boolean) { context.moonlightSettingsDataStore.edit { it[kIntro] = on } }
     /** O aparelho não deu conta do vidro. Uma escolha feita à mão continua valendo mais. */
     suspend fun glassTooSlow() { context.moonlightSettingsDataStore.edit { it[kGlassSlow] = true } }
     suspend fun setGlass(on: Boolean) { context.moonlightSettingsDataStore.edit { it[kGlass] = on } }
