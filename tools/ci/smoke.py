@@ -136,14 +136,14 @@ def films(name):
     note(f"  CRASH DO FILME em {name}:", "SIM" if "FATAL EXCEPTION" in adb("logcat", "-d") else "nao", texts(12))
     adb("logcat", "-c")
 
-def dexopt(label): note(f"  {label}:", [l.strip() for l in sh("dumpsys", "package", "dexopt").split(PKG)[-1].splitlines()[:6]])
+def dexopt(label): note(f"  {label}:", [l.strip() for l in sh("dumpsys", "package", "dexopt").split(f"[{PKG}]")[-1].splitlines()[:6] if "status" in l or "path" in l])
 
 if PROFILE:
-    note(subprocess.run("ls -R android/app/build/outputs/apk/release; cat android/app/build/outputs/apk/release/output-metadata.json; mkdir -p /tmp/dm; python3 tools/ci/profiles.py /tmp/dm; ls -la /tmp/dm", shell=True, capture_output=True, text=True))
+    os.makedirs("/tmp/dm", exist_ok=True); note(subprocess.run(["python3", "tools/ci/profiles.py", NEW, "/tmp/dm"], capture_output=True, text=True))
     install(NEW); launch(); dexopt("instalado do jeito comum"); profile()
     adb("uninstall", PKG); import shutil; shutil.copy(NEW, "/tmp/dm/base.apk"); dm = "/tmp/dm/Moonlight-31.dm"
     if os.path.exists(dm): shutil.copy(dm, "/tmp/dm/base.dm")
-    note("com perfil:", adb("install-multiple", "/tmp/dm/base.apk", "/tmp/dm/base.dm")); dexopt("instalado com perfil"); profile()
+    note("com perfil:", subprocess.run(["adb", "install-multiple", "/tmp/dm/base.apk", "/tmp/dm/base.dm"], capture_output=True, text=True)); dexopt("instalado com perfil"); profile()
     raise SystemExit
 if COMPARE and os.path.exists("/tmp/old.apk"): install("/tmp/old.apk"); perf("ANTES"); films("ANTES")
 install(NEW)
