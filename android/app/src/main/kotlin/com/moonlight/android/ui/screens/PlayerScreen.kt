@@ -48,7 +48,7 @@ fun PlayerScreen(navController: NavController) {
         // Capa desfocada ao fundo. O blur nativo existe do Android 12 em diante; antes disso, só a cor.
         if (Build.VERSION.SDK_INT >= 31) {
             Cover(s.albumArtUri, s.title, Modifier.fillMaxSize().scale(1.2f).blur(60.dp))
-            Box(Modifier.fillMaxSize().background(r.paper.copy(alpha = if (r.dark) 0.62f else 0.55f)))
+            Box(Modifier.fillMaxSize().background(r.paper.copy(alpha = if (r.dark) 0.70f else 0.74f)))
         }
         Column(
             Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),

@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -104,16 +105,17 @@ fun RetroButton(
     fill: Color = Yellow,
     enabled: Boolean = true
 ) {
-    RetroCard(modifier, PillShape, if (enabled) fill else fill.copy(alpha = 0.4f), 3.dp, if (enabled) onClick else null) {
+    val ink = if (enabled) OnColor else LocalRetro.current.inkSoft
+    RetroCard(modifier, PillShape, if (enabled) fill else fill.copy(alpha = 0.35f).compositeOver(LocalRetro.current.card), 3.dp, if (enabled) onClick else null) {
         Row(
             Modifier.heightIn(min = 48.dp).padding(horizontal = 20.dp).align(Alignment.Center),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
-                Icon(icon, null, Modifier.size(20.dp), tint = OnColor)
+                Icon(icon, null, Modifier.size(20.dp), tint = ink)
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, style = MaterialTheme.typography.labelLarge, color = OnColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -331,13 +333,13 @@ fun SpaceHeader(title: String, subtitle: String, modifier: Modifier = Modifier, 
             listOf(r.ink, Periwinkle, Yellow).forEachIndexed { i, color ->
                 val d = i * 15.dp.toPx()
                 val p = Path().apply {
-                    moveTo(w * 0.30f, h + 10f)
-                    cubicTo(w * 0.52f, h * 0.55f + d, w * 0.60f, h * 0.10f + d, w + 20f, h * 0.02f + d)
+                    moveTo(w * 0.50f, h * 0.60f + d)
+                    cubicTo(w * 0.60f, h * 0.02f + d, w * 0.78f, h * 0.34f + d, w + 40f, -h * 0.04f + d)
                 }
-                drawPath(p, color, style = Stroke(16.dp.toPx()))
+                drawPath(p, color, style = Stroke(15.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
             planet(Offset(w - 78.dp.toPx(), h - 46.dp.toPx()), 25.dp.toPx(), Color(0xFFFDF0D5), OnColor, Pink, OnColor, st * 1.2f)
-            star(Offset(w * 0.52f, h * 0.24f), 9.dp.toPx(), Yellow, r.ink, st)
+            star(Offset(w * 0.40f, h * 0.22f), 9.dp.toPx(), Yellow, r.ink, st)
             star(Offset(w * 0.64f, h * 0.90f), 7.dp.toPx(), Pink, r.ink, st)
         }
         Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)

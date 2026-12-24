@@ -219,6 +219,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     fun togglePause() {
         val c = controller ?: return
+        if (c.playerError != null) { retry(); return }
         if (c.isPlaying) c.pause() else c.play()
     }
 

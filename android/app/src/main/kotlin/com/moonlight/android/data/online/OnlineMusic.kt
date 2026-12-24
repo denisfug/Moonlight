@@ -92,9 +92,18 @@ object OnlineMusic {
         } catch (e: IOException) {
             throw e
         } catch (e: Exception) {
-            throw IOException(e.message ?: "Falha ao abrir a faixa no YouTube Music", e)
+            throw IOException(friendly(e))
         }
     }
+}
+
+private fun friendly(e: Exception): String = when (e.javaClass.simpleName) {
+    "SignInConfirmNotBotException", "ReCaptchaException" ->
+        "o YouTube bloqueou esta rede por um tempo. Troque entre Wi-Fi e dados móveis ou tente mais tarde."
+    "GeographicRestrictionException" -> "esta música não está liberada no seu país."
+    "AgeRestrictedContentException" -> "esta música tem restrição de idade."
+    "YoutubeMusicPremiumContentException", "PaidContentException" -> "esta música é só para assinantes do YouTube."
+    else -> "o YouTube Music não entregou o áudio desta faixa."
 }
 
 private val LIST_ID = Regex("""[?&]list=([A-Za-z0-9_-]+)""")
