@@ -1,6 +1,9 @@
 package com.moonlight.android.ui.viewmodel
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -24,7 +27,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class AddonUiState(
-    val draft: String = "",
     val adding: Boolean = false,
     val results: List<AddResult> = emptyList()
 )
@@ -41,17 +43,19 @@ class AddonViewModel(application: Application) : AndroidViewModel(application) {
     private val _ui = MutableStateFlow(AddonUiState())
     val ui: StateFlow<AddonUiState> = _ui
 
-    fun setDraft(text: String) { _ui.value = _ui.value.copy(draft = text) }
+    /** Estado do Compose, e não fluxo: um campo de texto que atualiza atrasado perde letras. */
+    var draft by mutableStateOf("")
 
     /** Junta ao que já estava no campo, para ir copiando vários. */
     fun paste(text: String) {
-        val now = _ui.value.draft.trimEnd()
+        val now = draft.trimEnd()
         val all = if (now.isBlank()) text.trim() else now + "\n" + text.trim()
-        _ui.value = _ui.value.copy(draft = all + "\n", results = emptyList())
+        draft = all + "\n"
+        _ui.value = _ui.value.copy(results = emptyList())
     }
 
     /** Adiciona todos os links do texto ao mesmo tempo. Os que falharem ficam no campo. */
-    fun addAll(text: String = _ui.value.draft) {
+    fun addAll(text: String = draft) {
         if (_ui.value.adding) return
         val links = Stremio.linksIn(text)
         if (links.isEmpty()) {
@@ -62,7 +66,8 @@ class AddonViewModel(application: Application) : AndroidViewModel(application) {
             _ui.value = _ui.value.copy(adding = true, results = emptyList())
             val gate = Semaphore(6)
             val done = links.map { async { gate.withPermit { manager.add(it) } } }.awaitAll()
-            _ui.value = AddonUiState(draft = done.filter { !it.ok }.joinToString("\n") { it.link }, results = done)
+            if (text == draft) draft = done.filter { !it.ok }.joinToString("\n") { it.link }
+            _ui.value = AddonUiState(results = done)
         }
     }
 

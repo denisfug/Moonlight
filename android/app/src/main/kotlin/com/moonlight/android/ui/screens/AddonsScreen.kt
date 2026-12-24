@@ -33,7 +33,7 @@ fun AddonsScreen(navController: NavController) {
     val inbox by AddonInbox.link.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
     LaunchedEffect(inbox) { inbox?.let { vm.paste(it); AddonInbox.link.value = null } }
-    val count = remember(ui.draft) { Stremio.linksIn(ui.draft).size }
+    val count = remember(vm.draft) { Stremio.linksIn(vm.draft).size }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text("Fontes de catálogo") }, navigationIcon = {
@@ -46,14 +46,14 @@ fun AddonsScreen(navController: NavController) {
                     Text("Cole quantos links quiser, um por linha. Vale o link do addon ou a página dele. No site, o botão Install também abre o Moonlight.",
                         style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(
-                        ui.draft, vm::setDraft, Modifier.fillMaxWidth(), enabled = !ui.adding,
+                        vm.draft, { vm.draft = it }, Modifier.fillMaxWidth(), enabled = !ui.adding,
                         label = { Text("Links dos addons") }, minLines = 3, maxLines = 8
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         RetroButton("Colar", { clipboard.getText()?.text?.let(vm::paste) }, icon = Icons.Filled.ContentPaste)
                         RetroButton(
                             when { ui.adding -> "Adicionando..."; count > 1 -> "Adicionar $count"; else -> "Adicionar" },
-                            { if (ui.draft.isNotBlank()) vm.addAll() }, icon = Icons.Filled.Add)
+                            { if (vm.draft.isNotBlank()) vm.addAll() }, icon = Icons.Filled.Add)
                     }
                     if (ui.adding) LinearProgressIndicator(Modifier.fillMaxWidth())
                     val ok = ui.results.count { it.ok }
