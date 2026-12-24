@@ -75,15 +75,26 @@ def trace(name, action):
     sh("am", "profile", "start", "--sampling", "500", PKG, f"/data/local/tmp/{name}.trace"); time.sleep(1); action()
     sh("am", "profile", "stop", PKG); time.sleep(4); adb("pull", f"/data/local/tmp/{name}.trace", f"{OUT}/{name}.trace")
 
-def profile():
-    tabs = lambda n=10, w=1.2: [(sh("input", "tap", [130, 335, 540, 745, 950][i % 5], 2210), time.sleep(w)) for i in range(n)]
+def cpu():
+    """Processador já gasto pela thread da tela, em ms: não depende da GPU simulada nem de quem mais usa a máquina."""
+    pid = sh("pidof", PKG).strip()
+    t = sh(f"cat /proc/{pid}/task/{pid}/schedstat").split()
+    return int(t[0]) / 1e6 if t else 0
+
+def measure(label):
+    launch(); a = cpu()
+    for i in range(5): sh("input", "tap", [335, 540, 745, 950, 130][i], 2210); time.sleep(1.5)
+    b = cpu()
+    for i in range(10): sh("input", "tap", [335, 540, 745, 950, 130][i % 5], 2210); time.sleep(1.2)
+    c = cpu(); sh("input", "tap", 540, 2210); time.sleep(2); d = cpu()
+    for _ in range(6): swipe(1600, 900, 150, .5); swipe(900, 1600, 150, .5)
+    e = cpu()
+    note(f"  {label}: abrir={a:.0f}ms 1a volta nas abas={b-a:.0f}ms 2 voltas={c-b:.0f}ms rolar filmes={e-d:.0f}ms")
+    return b - a, c - b, e - d
+
+def setup():
     launch(); sh("am", "start", "-a", "android.intent.action.VIEW", "-d", "stremio://v3-cinemeta.strem.io/manifest.json", PKG); time.sleep(3)
-    tap("Adicionar"); time.sleep(8); launch(); tabs()
-    for rep in range(2):
-        sh("dumpsys", "gfxinfo", PKG, "reset"); tabs(5); ui_time(f"abas {rep}")
-    tap("Filmes", last=True); time.sleep(4); sh("dumpsys", "gfxinfo", PKG, "reset")
-    for _ in range(4): swipe(1600, 900, 150, .5); swipe(900, 1600, 150, .5)
-    ui_time("rolar filmes")
+    tap("Adicionar"); time.sleep(8); launch(); tap("Filmes", last=True); time.sleep(6)
 
 def perf(name):
     note("FLUIDEZ", name); launch()
@@ -139,11 +150,16 @@ def films(name):
 def dexopt(label): note(f"  {label}:", [l.strip() for l in sh("dumpsys", "package", "dexopt").split(f"[{PKG}]")[-1].splitlines()[:6] if "status" in l or "path" in l])
 
 if PROFILE:
-    note(os.listdir("/tmp/dm"))
-    install(NEW); launch(); dexopt("instalado do jeito comum"); profile()
-    adb("uninstall", PKG); import shutil; shutil.copy(NEW, "/tmp/dm/base.apk"); dm = "/tmp/dm/Moonlight-31.dm"
-    if os.path.exists(dm): shutil.copy(dm, "/tmp/dm/base.dm")
-    note("com perfil:", subprocess.run(["adb", "install-multiple", "/tmp/dm/base.apk", "/tmp/dm/base.dm"], capture_output=True, text=True)); dexopt("instalado com perfil"); profile()
+    adb("root"); time.sleep(4); adb("wait-for-device")
+    if os.path.exists("/tmp/old.apk"):
+        install("/tmp/old.apk"); setup()
+        for i in range(2): sh("cmd", "package", "compile", "--reset", PKG); measure(f"01.82 sem compilar {i}")
+    adb("uninstall", PKG); import shutil; shutil.copy(NEW, "/tmp/dm/base.apk"); shutil.copy("/tmp/dm/Moonlight-31.dm", "/tmp/dm/base.dm")
+    subprocess.run(["adb", "install-multiple", "/tmp/dm/base.apk", "/tmp/dm/base.dm"]); dexopt("instalado com perfil"); setup()
+    for i in range(3):
+        measure(f"nova, como instalou com perfil {i}") if i == 0 else None
+        sh("cmd", "package", "compile", "--reset", PKG); sh("cmd", "package", "compile", "-m", "verify", "-f", PKG); dexopt("agora"); measure(f"nova sem compilar {i}")
+        sh("cmd", "package", "compile", "-m", "speed", "-f", PKG); dexopt("agora"); measure(f"nova compilada {i}")
     raise SystemExit
 if COMPARE and os.path.exists("/tmp/old.apk"): install("/tmp/old.apk"); perf("ANTES"); films("ANTES")
 install(NEW)
