@@ -4,6 +4,12 @@ Repositório estudado: https://github.com/realidkroo/Mochy-Music (GPL-3.0, clona
 em `/tmp/refs/Mochy-Music` para leitura — **não foi copiado código para o
 Moonlight**, nem incluído na árvore do projeto).
 
+> **Atualização (23/12/2026):** por decisão explícita do dono do projeto, o app
+> Android passou a usar InnerTube (via NewPipeExtractor, GPL-3.0) para buscar e
+> tocar YouTube Music, e a importar playlists do Spotify (por link e por OAuth
+> oficial). Também entrou o fade entre faixas. As linhas abaixo que dizem "não
+> implementado" sobre isso são históricas. Ver NOTICE.md para a licença.
+
 ## O que é o Mochy
 
 App de música Android (fork de ViviMusic/Metrolist), com YouTube Music via

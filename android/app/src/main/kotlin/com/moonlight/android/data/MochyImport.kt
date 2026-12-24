@@ -64,7 +64,7 @@ object MochyImport {
         var skipped = 0
         for (pl in playlists) {
             if (pl.tracks.isEmpty()) continue
-            val id = repo.findOrCreate("${pl.name} (Mochy)")
+            val id = repo.findOrCreate(if (pl.name.endsWith("(Mochy)")) pl.name else "${pl.name} (Mochy)")
             created++
             for (t in pl.tracks) {
                 val wasAdded = repo.addTrack(
