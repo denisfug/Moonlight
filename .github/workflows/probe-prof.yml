@@ -4,17 +4,8 @@ jobs:
   p:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - run: |
-          git clone -q --depth 1 -b ci-shots https://github.com/${GITHUB_REPOSITORY} s && cd s
-          G=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/profgen | tail -1); echo "@@ $G"
-          $G --help 2>&1 | sed 's/^/@@ /'
-          for c in bin expandWildcards extractProfile dumpProfile; do echo "@@ == $c"; $G $c --help 2>&1 | sed 's/^/@@ /'; done
-          t(){ printf "$2" > r.txt; $G bin r.txt --apk app-release.apk --output p.prof --output-meta p.profm 2>&1 | head -5 | sed 's/^/@@ e /'; echo "@@ $1 $(stat -c %s p.prof)"; }
-          t semicolon 'HSPLcom/moonlight/android/**;->**(**)**\n'
-          t nosemi 'HSPLcom/moonlight/android/**->**(**)**\n'
-          t both 'HSPLcom/moonlight/android/**->**(**)**\nLcom/moonlight/android/**\n'
-          t cls 'Lcom/moonlight/android/**;\n'
-          t one 'HSPLcom/moonlight/android/ui/MainActivityKt;->**(**)**\n'
-          t star 'HSPLcom/moonlight/android/ui/*;->**(**)**\n'
-          printf 'HSPLcom/moonlight/android/**->**(**)**\nLcom/moonlight/android/**;\n' > w.txt
-          $G expandWildcards w.txt --output x.txt app-release.apk 2>&1 | head -12 | sed 's/^/@@ x /'; wc -l x.txt | sed 's/^/@@ /'; head -3 x.txt | sed 's/^/@@ /'
+          git clone -q --depth 1 -b ci-shots https://github.com/${GITHUB_REPOSITORY} s
+          sed -i 's#{HERE}/../../android/app/debug.keystore#{HERE}/k/debug.keystore#' profiles.py; mkdir -p dm
+          python3 profiles.py s/app-release.apk dm 2>&1 | sed 's/^/@@ /'; ls -la dm s/app-release.apk* | sed 's/^/@@ /'
