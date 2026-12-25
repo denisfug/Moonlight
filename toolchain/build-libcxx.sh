@@ -46,7 +46,7 @@ fi
 F="--target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
    -U__FreeBSD__ -D_DEFAULT_SOURCE -D__GLIBC__=2 -D__GLIBC_MINOR__=31 \
    -nostdinc++ \
-   -isystem /usr/include -isystem $here/overlay -isystem $T/include -isystem $RES"
+   -isystem /usr/include -isystem /usr/include/x86_64-linux-gnu -isystem $here/overlay -isystem $T/include -isystem $RES"
 rm -rf "$W/build" && mkdir -p "$W/build"
 cmake -S "$W/src/runtimes" -B "$W/build" -G "Unix Makefiles" \
   -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" -DCMAKE_BUILD_TYPE=Release \
