@@ -199,6 +199,13 @@ if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
     json.dump({"metas": [{"id": "tt0000001", "type": "movie", "name": "Filme de teste"}]}, open("/tmp/web/catalog/movie/t.json", "w"))
     json.dump({"streams": [{"name": "Direto", "url": base + "/filme.mp4"}]}, open("/tmp/web/stream/movie/tt0000001.json", "w"))
     web = subprocess.Popen(["python3", "-m", "http.server", "8000", "--directory", "/tmp/web"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if "[tv]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+        # Só o vídeo e a folha da TV. Toques por posição: com vídeo rodando o uiautomator não enxerga a tela.
+        install(NEW); launch(); tap("Depois", tries=2); add_links([base + "/manifest.json"], 1); launch(); tap("Depois", tries=1); tap("Filmes", last=True); time.sleep(4)
+        tap("Filme de teste"); time.sleep(4); tap("Assistir"); time.sleep(6); tap("Direto"); time.sleep(3); adb("logcat", "-c")
+        sh("input", "tap", 974, 212); time.sleep(4); shot("63_tv"); note("tv:", texts(12)); sh("input", "tap", 540, 600); time.sleep(3); shot("64_volta")
+        sh("input", "tap", 974, 212); time.sleep(3); shot("65_tv"); tap("Espelhar a tela"); time.sleep(4); shot("66_espelhar"); note("espelhar:", texts(10)); back(); time.sleep(2); shot("67_volta"); back(); time.sleep(3); shot("68_sair")
+        note("app vivo:", sh("pidof", PKG).strip(), [l[-200:] for l in adb("logcat", "-d").splitlines() if "AndroidRuntime" in l and PKG in l][:4]); web.kill(); raise SystemExit
     adb("root"); time.sleep(4); adb("wait-for-device")
     install("/tmp/old.apk"); add_links(LINKS, len(LINKS)); note("fontes:", texts(30)); cinema("01.90, seus addons")
     # Atualização por cima: a playlist criada na versão antiga tem que continuar.
