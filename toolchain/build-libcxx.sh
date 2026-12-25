@@ -43,10 +43,12 @@ fi
 #                                        OpenOrbis $T/include comes last and is what we want to override
 #   -U__FreeBSD__                      : prevents libc++ from taking FreeBSD-specific paths
 #                                        (xlocale.h, arc4random) that don't exist in musl
+# Dez/2026: só cabeçalhos do musl (os do PS4 e os de toolchain/musl-include). Misturar com a
+# glibc do computador quebrava a cada versão nova do Ubuntu.
 F="--target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
-   -U__FreeBSD__ -D_DEFAULT_SOURCE -D__GLIBC__=2 -D__GLIBC_MINOR__=31 \
-   -nostdinc++ \
-   -isystem /usr/include -isystem /usr/include/x86_64-linux-gnu -isystem $here/overlay -isystem $T/include -isystem $RES"
+   -U__FreeBSD__ -D_GNU_SOURCE -D_DEFAULT_SOURCE \
+   -nostdinc++ -nostdlibinc \
+   -isystem $here/overlay -isystem $T/include -isystem $here/musl-include"
 rm -rf "$W/build" && mkdir -p "$W/build"
 cmake -S "$W/src/runtimes" -B "$W/build" -G "Unix Makefiles" \
   -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" -DCMAKE_BUILD_TYPE=Release \

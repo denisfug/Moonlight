@@ -181,7 +181,9 @@ def add_links(links, n):
 def cinema(label):
     """Aba Filmes com os addons de verdade: processador da tela e memória, da abertura ao fim das prateleiras."""
     for i in range(2):
-        adb("logcat", "-c"); launch(); a = cpu(); sh("input", "tap", 540, 2210); time.sleep(12); b = cpu()
+        # Rodada 0 sem nada guardado, como depois de instalar um addon; rodada 1 com os catálogos já no aparelho.
+        if i == 0: sh("am", "force-stop", PKG); sh(f"rm -rf /data/data/{PKG}/cache/catalogs /data/data/{PKG}/cache/image_cache")
+        adb("logcat", "-c"); launch(); sh("dumpsys", "gfxinfo", PKG, "reset"); a = cpu(); sh("input", "tap", 540, 2210); time.sleep(12); b = cpu(); ui_time(f"{label} {i} abrindo")
         for _ in range(14): swipe(1700, 700, 200, .5)
         c = cpu()
         for _ in range(14): swipe(700, 1700, 200, .5)
@@ -191,13 +193,14 @@ def cinema(label):
 if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     import json
     base = "http://10.0.2.2:8000"
+    LINKS = LINKS[:2] + LINKS[3:]     # streaming-catalogs é longo e o teclado do emulador corta
     os.makedirs("/tmp/web/catalog/movie", exist_ok=True); os.makedirs("/tmp/web/stream/movie", exist_ok=True)
     json.dump({"id": "teste", "version": "1.0.0", "name": "Addon de teste", "types": ["movie"], "resources": ["catalog", "stream"], "catalogs": [{"type": "movie", "id": "t", "name": "Prateleira de teste"}]}, open("/tmp/web/manifest.json", "w"))
     json.dump({"metas": [{"id": "tt0000001", "type": "movie", "name": "Filme de teste"}]}, open("/tmp/web/catalog/movie/t.json", "w"))
     json.dump({"streams": [{"name": "Direto", "url": base + "/filme.mp4"}]}, open("/tmp/web/stream/movie/tt0000001.json", "w"))
     web = subprocess.Popen(["python3", "-m", "http.server", "8000", "--directory", "/tmp/web"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     adb("root"); time.sleep(4); adb("wait-for-device")
-    install("/tmp/old.apk"); add_links(LINKS, 9); note("fontes:", texts(30)); cinema("01.90, seus addons")
+    install("/tmp/old.apk"); add_links(LINKS, len(LINKS)); note("fontes:", texts(30)); cinema("01.90, seus addons")
     # Atualização por cima: a playlist criada na versão antiga tem que continuar.
     sh("am", "force-stop", PKG); db = f"/data/data/{PKG}/databases/moonlight.db"
     def sql(q): return sh("sqlite3", db, f"'{q}'").strip()
@@ -206,6 +209,7 @@ if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
         sql(f'insert into playlist_item(playlistId,title,artist,uri,albumArtUri,position,addedAt) values(1,"{t}","{a}","youtube:abc{i}","https://picsum.photos/seed/{i}/400",{i},{i})')
     sh(f"chown $(stat -c %u:%g {db}) {db}*; restorecon {db}*")
     note("atualizar por cima:", adb("install", "-r", NEW).split()[-1:]); cinema("nova, seus addons")
+    dexopt("antes"); sh("appops", "set", PKG, "REQUEST_INSTALL_PACKAGES", "allow"); launch(); time.sleep(12); shot("39_otimizar"); note("aviso:", texts(6)); tap("Otimizar"); time.sleep(8); note("sistema:", texts(6)); tap("Update"); time.sleep(25); dexopt("depois"); cinema("nova otimizada, seus addons")
     launch(); tap("Filmes", last=True); time.sleep(8); shot("40_filmes"); swipe(1800, 500); time.sleep(4); shot("41_filmes")
     tap("Buscar em Filmes") if any("Buscar em Filmes" in (x.get("text") or "") for x in nodes()) else (swipe(700, 1900), swipe(700, 1900), tap("Buscar em Filmes"))
     sh("input", "text", "matrix"); time.sleep(8); back(); shot("42_busca"); note("busca:", texts(20))

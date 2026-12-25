@@ -98,7 +98,7 @@ data class CatalogUiState(
 @Stable
 class CatalogShelf(val key: String, val source: AddonSourceEntity, val catalog: Stremio.CatalogDecl, first: List<Stremio.MetaPreview>? = null) {
     var items by mutableStateOf(first)
-    internal var asked = false
+    internal var asked = first != null
 }
 
 /** Catálogos de todas as fontes ligadas para o tipo (movie/series), carregados conforme a pessoa rola. */

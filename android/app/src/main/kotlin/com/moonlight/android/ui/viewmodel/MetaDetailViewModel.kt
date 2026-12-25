@@ -61,7 +61,13 @@ class MetaDetailViewModel(
             val result = manager.fetchMetaById(sourceId, type, itemId)
             result.fold(
                 onSuccess = { meta -> _state.value = _state.value.copy(loading = false, meta = meta, isFavorite = fav) },
-                onFailure = { e -> _state.value = _state.value.copy(loading = false, isFavorite = fav, error = e.message ?: "Falha ao buscar detalhes") }
+                onFailure = { e ->
+                    // Addon sem página de detalhes ainda pode ter o vídeo: mostra o que já se sabe.
+                    if (type == "movie" && fallbackName.isNotBlank()) {
+                        val known = Stremio.MetaPreview(itemId, type, fallbackName, fallbackPoster, "poster", "", "", "", emptyList())
+                        _state.value = _state.value.copy(loading = false, isFavorite = fav, meta = Stremio.MetaDetail(known, "", "", emptyList(), emptyList(), emptyList(), false))
+                    } else _state.value = _state.value.copy(loading = false, isFavorite = fav, error = e.message ?: "Falha ao buscar detalhes")
+                }
             )
         }
     }

@@ -35,7 +35,7 @@ jobs:
           # [tela]: segunda compilação que aceita um addon de teste em http, servido por este computador. O APK entregue é o limpo.
           if git log -1 --format=%B | grep -q '\[tela\]'; then
             sed -i 's#<application#<application android:usesCleartextTraffic="true"#' android/app/src/main/AndroidManifest.xml
-            (cd android && ./gradlew assembleRelease --no-daemon -q)
+            (cd android && ./gradlew assembleRelease --no-daemon -q) && python3 tools/ci/profiles.py android/app/build/outputs/apk/release/app-release.apk /tmp/dm
           fi
       - name: Musicas de teste
         run: |

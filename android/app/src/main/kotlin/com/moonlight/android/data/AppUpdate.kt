@@ -66,10 +66,9 @@ object AppUpdate {
                 }
                 val r = newest(body)
                 if (r != null && isNewer(r.version, mine)) UpdateState.Available(r)
-                else if (r != null && r.version == mine && r.profileUrl() != null && !compiled()) UpdateState.Slow(r)
-                else UpdateState.Latest
+                else slow(context, mine) ?: UpdateState.Latest
             } catch (e: Exception) {
-                if (quiet) UpdateState.Idle
+                slow(context, mine) ?: if (quiet) UpdateState.Idle
                 else UpdateState.Failed(if (e is IllegalStateException) e.message.orEmpty() else "Não consegui falar com o GitHub. Confira a internet.")
             }
         }
@@ -82,14 +81,14 @@ object AppUpdate {
         scope.launch {
             _state.value = try {
                 val dir = app.cacheDir.resolve("updates").apply { mkdirs() }
-                val profile = r.profileUrl()?.let { u -> runCatching { fetch(u, File(dir, "Moonlight.dm")) }.getOrNull() }
                 if (r.version == current(app)) {
+                    val profile = profileFrom(File(app.applicationInfo.sourceDir), dir)
                     // Já é esta versão: reinstala o próprio APK, agora com a lista do que compilar.
                     _state.value = UpdateState.Ready(r, File(app.applicationInfo.sourceDir), profile)
                     launch(Dispatchers.Main) { install(app, r, File(app.applicationInfo.sourceDir), profile) }
                     return@launch
                 }
-                val file = File(app.cacheDir.resolve("updates").apply { mkdirs() }, "Moonlight.apk")
+                val file = File(dir, "Moonlight.apk")
                 val hash = MessageDigest.getInstance("SHA-256")
                 http.newCall(Request.Builder().url(r.url).build()).execute().use { resp ->
                     check(resp.isSuccessful) { "O download falhou (${resp.code})." }
@@ -111,7 +110,7 @@ object AppUpdate {
                 }
                 val sum = hash.digest().joinToString("") { "%02x".format(it) }
                 check(r.sha256 == null || r.sha256 == sum) { "O arquivo chegou com defeito. Tente de novo." }
-                UpdateState.Ready(r, file, profile)
+                UpdateState.Ready(r, file, profileFrom(file, dir) ?: r.profileUrl()?.let { u -> runCatching { fetch(u, File(dir, "Moonlight.dm")) }.getOrNull() })
             } catch (e: IllegalStateException) {
                 UpdateState.Failed(e.message.orEmpty(), r)
             } catch (e: Exception) {
@@ -130,6 +129,20 @@ object AppUpdate {
         return to
     }
 
+    /** A lista do que compilar viaja dentro do próprio APK (tools/ci/profiles.py), então otimizar não precisa de internet. */
+    private fun profileFrom(apk: File, dir: File): File? = runCatching {
+        java.util.zip.ZipFile(apk).use { zip ->
+            val e = zip.getEntry("assets/turbo/${if (Build.VERSION.SDK_INT >= 31) 31 else 28}.dm") ?: return@use null
+            File(dir, "Moonlight.dm").also { f -> zip.getInputStream(e).use { i -> f.outputStream().use { i.copyTo(it) } } }
+        }
+    }.getOrNull()
+
+    private fun slow(context: Context, mine: String): UpdateState? {
+        if (Build.VERSION.SDK_INT < 28 || compiled()) return null
+        val has = runCatching { context.assets.open("turbo/31.dm").close(); true }.getOrDefault(false)
+        return if (has) UpdateState.Slow(AppRelease(mine, "", "", null)) else null
+    }
+
     /** Na dúvida responde que sim, para nunca pedir uma reinstalação à toa. */
     private fun compiled(): Boolean = runCatching {
         ProfileVerifier.getCompilationStatusAsync().get(8, TimeUnit.SECONDS).isCompiledWithProfile
@@ -144,6 +157,13 @@ object AppUpdate {
         val app = context.applicationContext
         if (!app.packageManager.canRequestPackageInstalls()) {
             app.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // Liberou na tela do sistema: segue sozinho, sem pedir para tocar de novo.
+            scope.launch {
+                repeat(150) {
+                    kotlinx.coroutines.delay(800)
+                    if (app.packageManager.canRequestPackageInstalls()) { install(app, r, apk, profile); return@launch }
+                }
+            }
             return
         }
         scope.launch {

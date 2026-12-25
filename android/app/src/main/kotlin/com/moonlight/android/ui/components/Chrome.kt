@@ -61,7 +61,7 @@ fun BottomChrome(
         modifier.padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 10.dp).fillMaxWidth()
             .clip(shape)
             .then(
-                if (liquid != null && android.os.Build.VERSION.SDK_INT >= 33) Modifier.liquidGlass(liquid, corner, r.card.copy(alpha = if (r.dark) 0.34f else 0.42f))
+                if (liquid != null && android.os.Build.VERSION.SDK_INT >= 33) Modifier.liquidGlass(liquid, corner, r.card.copy(alpha = if (r.dark) 0.46f else 0.54f))
                 else if (haze != null) Modifier.hazeChild(haze, shape, HazeStyle(tint = r.glass, blurRadius = 18.dp, noiseFactor = 0f))
                 else Modifier.background(r.card)
             )

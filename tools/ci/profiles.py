@@ -63,14 +63,21 @@ if "--so-regras" in sys.argv: sys.exit()
 prof, meta = f"{out}/baseline.prof", f"{out}/baseline.profm"
 run(gen, "bin", rules, "--apk", apk, "--output", prof, "--output-meta", meta)
 mid = f"{out}/mid.apk"
-with zipfile.ZipFile(apk) as a, zipfile.ZipFile(mid, "w") as b:
-    for i in a.infolist():
-        if not i.filename.startswith(("assets/dexopt/", "META-INF/")) or i.filename.startswith("META-INF/services/"): b.writestr(i, a.read(i), i.compress_type)
-    b.write(prof, "assets/dexopt/baseline.prof", zipfile.ZIP_STORED); b.write(meta, "assets/dexopt/baseline.profm", zipfile.ZIP_STORED)
-run(f"{bt}/zipalign", "-f", "-p", "4", mid, apk)
-run(f"{bt}/apksigner", "sign", "--v4-signing-enabled", "false", "--ks", KEY, "--ks-pass", "pass:android", "--key-pass", "pass:android", "--ks-key-alias", "androiddebugkey", apk)
+def pack(extra):
+    """Põe os arquivos no APK, alinha e assina de novo."""
+    with zipfile.ZipFile(apk) as a, zipfile.ZipFile(mid, "w") as b:
+        for i in a.infolist():
+            sig = i.filename.startswith("META-INF/") and not i.filename.startswith("META-INF/services/")
+            if not sig and i.filename not in extra: b.writestr(i, a.read(i), i.compress_type)
+        for name, f in extra.items(): b.write(f, name, zipfile.ZIP_STORED)
+    run(f"{bt}/zipalign", "-f", "-p", "4", mid, apk)
+    run(f"{bt}/apksigner", "sign", "--v4-signing-enabled", "false", "--ks", KEY, "--ks-pass", "pass:android", "--key-pass", "pass:android", "--ks-key-alias", "androiddebugkey", apk)
+pack({"assets/dexopt/baseline.prof": prof, "assets/dexopt/baseline.profm": meta})
+dms = {}
 for api, fmt in ((28, "V0_1_0_P"), (31, "V0_1_5_S")):
-    run(gen, "extractProfile", "--apk", apk, "--output-dex-metadata", f"{out}/Moonlight-{api}.dm", "--profile-format", fmt)
+    dm = dms[f"assets/turbo/{api}.dm"] = f"{out}/Moonlight-{api}.dm"
+    run(gen, "extractProfile", "--apk", apk, "--output-dex-metadata", dm, "--profile-format", fmt)
+pack(dms)      # o .dm só depende do código, então pode morar no próprio APK
 for f in (rules, prof, meta, mid): print(os.path.basename(f), os.path.getsize(f)); os.remove(f)
 for f in sorted(glob.glob(f"{out}/*.dm")): print(os.path.basename(f), os.path.getsize(f))
 print(run(f"{bt}/apksigner", "verify", "--print-certs", "--min-sdk-version", "26", apk).splitlines()[1:3])
