@@ -1,8 +1,7 @@
 #include "account/account.hpp"
 
 #include <cstdint>
-#include <sstream>
-#include <iomanip>
+#include <cstdio>
 
 namespace ml {
 
@@ -23,9 +22,9 @@ uint64_t splitmix64(uint64_t &state)
 
 std::string toHex16(uint64_t v)
 {
-    std::ostringstream oss;
-    oss << std::hex << std::setw(16) << std::setfill('0') << v;
-    return oss.str();
+    char hex[17];      // sem iostream: a libc++ do PS4 é compilada sem ela
+    std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(v));
+    return hex;
 }
 
 }  // namespace
