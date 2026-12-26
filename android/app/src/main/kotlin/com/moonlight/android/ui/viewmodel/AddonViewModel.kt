@@ -72,6 +72,19 @@ class AddonViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Loja: um toque adiciona. [storeProblem] guarda qual não entrou e por quê. */
+    var storeBusy by mutableStateOf<String?>(null); private set
+    var storeProblem by mutableStateOf<Pair<String, String>?>(null); private set
+    fun install(link: String) {
+        if (storeBusy != null) return
+        storeBusy = link; storeProblem = null
+        viewModelScope.launch {
+            val r = manager.add(link)
+            if (!r.ok) storeProblem = link to r.error
+            storeBusy = null
+        }
+    }
+
     fun remove(source: AddonSourceEntity) {
         viewModelScope.launch { manager.remove(source) }
     }

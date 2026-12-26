@@ -150,6 +150,33 @@ public final class YtBridge {
         return visitor;
     }
 
+    /** Sessão anônima nova. A antiga foi recusada: pedir outro link com ela dá na mesma. */
+    public static synchronized void newSession() {
+        visitor = null;
+    }
+
+    private static final OkHttpClient PROBE = new OkHttpClient.Builder().callTimeout(6, TimeUnit.SECONDS).build();
+    private static final java.util.regex.Pattern LENGTH = java.util.regex.Pattern.compile("[?&]clen=(\\d+)");
+
+    /**
+     * O YouTube às vezes entrega o começo da música e recusa (403) o resto. Pede dois
+     * bytes lá do fim: se vierem, o link serve para a faixa inteira.
+     */
+    public static boolean wholeFile(final Audio a) {
+        final java.util.regex.Matcher m = LENGTH.matcher(a.url);
+        final long at = m.find() ? Long.parseLong(m.group(1)) * 9 / 10 : 1_500_000L;
+        final okhttp3.Request.Builder b = new okhttp3.Request.Builder().url(a.url).post(RequestBody.create(new byte[]{0x78, 0}))
+                .header("User-Agent", a.userAgent).header("Range", "bytes=" + at + "-" + (at + 1));
+        if (a.web) {
+            b.header("Origin", "https://www.youtube.com").header("Referer", "https://www.youtube.com");
+        }
+        try (okhttp3.Response r = PROBE.newCall(b.build()).execute()) {
+            return r.code() != 403;
+        } catch (final IOException e) {
+            return true;      // internet falhando não é recusa: quem decide é o player
+        }
+    }
+
     /** Deixa a conexão aberta e a sessão pronta antes do primeiro toque. */
     public static void warmUp() throws Exception {
         service();
@@ -208,6 +235,12 @@ public final class YtBridge {
         }
         url = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(videoId, url) + "&cpn=" + cpn;
         return new Audio(url, YoutubeParsingHelper.getVisionOsUserAgent(null), false);
+    }
+
+    /** Segunda opinião: o caminho completo do extrator, para quando o curto vem recusado. */
+    public static Audio audioAgain(final String videoId) throws Exception {
+        service();
+        return fullAudio(videoId);
     }
 
     private static Audio fullAudio(final String videoId) throws Exception {

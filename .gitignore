@@ -9,3 +9,7 @@ tests/fixtures/tmp_ytauth*/
 
 # Música de fundo é de cada um
 assets/audio/bg/*.mp3
+
+# Chaves de assinatura: nunca no repositório
+*.p12
+chave-moonlight*

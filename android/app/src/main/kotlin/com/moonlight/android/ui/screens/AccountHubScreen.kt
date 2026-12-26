@@ -52,10 +52,20 @@ import com.moonlight.android.ui.viewmodel.AccountViewModel
 import com.moonlight.android.ui.viewmodel.GoogleLinkState
 import com.moonlight.android.ui.viewmodel.PlaylistViewModel
 import com.moonlight.android.ui.viewmodel.PlaylistsState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private const val GOOGLE_PACKAGE = "com.moonlight.android.debug"
-private const val GOOGLE_SHA1 = "E6:10:A1:17:F4:AD:9F:54:33:F0:E7:DF:D9:3A:C4:25:50:00:B6:8E"
+/** Lida do próprio app instalado: é o que o Google confere, e muda se a chave de assinatura mudar. */
+@Suppress("DEPRECATION")
+private fun signatureSha1(context: android.content.Context): String = runCatching {
+    val pm = context.packageManager
+    val cert = if (android.os.Build.VERSION.SDK_INT >= 28)
+        pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).signingInfo.apkContentsSigners[0]
+    else pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNATURES).signatures[0]
+    java.security.MessageDigest.getInstance("SHA-1").digest(cert.toByteArray()).joinToString(":") { "%02X".format(it) }
+}.getOrDefault("")
 
 /** Aba Conta: tudo em quatro grupos, cada um num cartão só. */
 @Composable
@@ -93,17 +103,50 @@ fun AccountHubScreen(navController: NavController) {
                 Icons.Filled.GraphicEq, Yellow, go("sound")
             )
             Line("Last.fm e ListenBrainz", "Registrar o que você ouve", Icons.Filled.Headset, Pink, go("scrobble"))
-            Line("Outras fontes", "Navidrome, Audius, Internet Archive", Icons.Filled.Dns, Periwinkle, go("sources"))
+            Line("Mais fontes de música", "Audius, rádios ao vivo, Navidrome", Icons.Filled.Storefront, Periwinkle, go("sources"))
             Line("Biblioteca do Mochy", imported ?: "Trazer playlists e curtidas", Icons.Filled.Download, Yellow) { playlistsVm.importFromMochy() }
         }
         SectionTitle("Filmes e séries")
         Group {
-            Line("Addons", "Onde o app busca filmes e séries", Icons.Filled.Extension, Yellow, go("addons"))
+            Line("Loja de fontes", "Escolha de onde vêm os filmes", Icons.Filled.Storefront, Yellow, go("store"))
             Line("Favoritos e histórico", "O que você salvou e já viu", Icons.Filled.VideoLibrary, Pink, go("library"))
         }
         SectionTitle("Aplicativo")
+        BackupLines()
+        Spacer(Modifier.height(4.dp))
         UpdateRow()
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** Guarda e traz de volta as playlists, para trocar de celular ou reinstalar sem perder nada. */
+@Composable
+private fun BackupLines() {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var said by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun work(block: suspend () -> String) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            said = runCatching { withContext(Dispatchers.IO) { block() } }.getOrDefault("Não deu certo. Tente de novo.")
+            busy = false
+        }
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) work {
+            val text = com.moonlight.android.data.Backup.export(context)
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+            "Cópia salva"
+        }
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) work { com.moonlight.android.data.Backup.restore(context, context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }) }
+    }
+    Group {
+        Line("Salvar cópia", if (busy) "Um instante..." else said ?: "Playlists, favoritos e fontes num arquivo", Icons.Filled.Save, Periwinkle) { runCatching { save.launch("moonlight-copia.json") } }
+        Line("Restaurar cópia", "Traz de volta sem apagar o que já tem", Icons.Filled.Restore, Pink) { runCatching { open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } }
     }
 }
 
@@ -289,8 +332,9 @@ fun YouTubeScreen(navController: NavController) {
                         "Na tela de consentimento, adicione seu e-mail como usuário de teste.",
                         "Crie um ID do cliente OAuth do tipo Android com os dados abaixo."
                     )
-                    CopyLine("Nome do pacote", GOOGLE_PACKAGE)
-                    CopyLine("SHA-1", GOOGLE_SHA1)
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    CopyLine("Nome do pacote", context.packageName)
+                    CopyLine("SHA-1", remember { signatureSha1(context) })
                 }
             }
         }

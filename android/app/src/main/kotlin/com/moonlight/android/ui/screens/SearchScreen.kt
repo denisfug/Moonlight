@@ -37,7 +37,7 @@ fun SearchScreen(navController: NavController) {
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(top = 12.dp, bottom = LocalChromeHeight.current)
     ) {
-        item { SpaceHeader("Buscar", "Todo o YouTube Music", side) }
+        item { SpaceHeader("Buscar", "YouTube Music e suas fontes", side) }
         item { RetroSearch(text, { text = it }, "Música, artista ou link de playlist", side.padding(vertical = 6.dp)) { vm.search(text) } }
         item { MessageCard(side) }
         if (isLink) item {
@@ -50,7 +50,8 @@ fun SearchScreen(navController: NavController) {
                     listOf(
                         QuickChip("YT Music", Icons.Filled.PlayCircle, Pink) { navController.navigate("youtube") },
                         QuickChip("Spotify", Icons.Filled.LibraryMusic, Periwinkle) { navController.navigate("spotify") },
-                        QuickChip("Playlists", Icons.Filled.QueueMusic, Yellow) { navController.navigate("playlists") }
+                        QuickChip("Playlists", Icons.Filled.QueueMusic, Yellow) { navController.navigate("playlists") },
+                        QuickChip("Mais fontes", Icons.Filled.Storefront, Pink) { navController.navigate("sources") }
                     )
                 )
             }
@@ -59,7 +60,7 @@ fun SearchScreen(navController: NavController) {
             Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
         s.error?.let { e -> item { EmptyCard("A busca falhou", e, "Tentar de novo", Icons.Filled.Refresh) { vm.search(s.searched) } } }
-        if (!s.loading && s.error == null && s.searched.isNotBlank() && s.results.isEmpty()) item {
+        if (!s.loading && s.error == null && s.searched.isNotBlank() && s.results.isEmpty() && s.others.isEmpty()) item {
             Text("Nenhuma música com \"${s.searched}\".", side.padding(vertical = 24.dp), style = MaterialTheme.typography.bodyLarge)
         }
         if (s.artists.isNotEmpty()) item {
@@ -77,6 +78,20 @@ fun SearchScreen(navController: NavController) {
                     navController.navigate("player")
                 }
             ) { IconButton(onClick = { adding = t }) { Icon(Icons.Filled.PlaylistAdd, "Adicionar à playlist") } }
+        }
+        s.others.forEach { shelf ->
+            item { SectionTitle(shelf.source, side) }
+            itemsIndexed(shelf.tracks, contentType = { _, _ -> "track" }) { i, t ->
+                TrackRow(
+                    t.title, t.artist, t.coverUrl, active = playback.uri == t.uri,
+                    meta = if (t.durationMs > 0) formatMs(t.durationMs) else null,
+                    modifier = side.padding(vertical = 4.dp),
+                    onClick = {
+                        pbVm.playQueue(shelf.tracks.map { it.toMediaItem() }, i)
+                        navController.navigate("player")
+                    }
+                ) { IconButton(onClick = { adding = t }) { Icon(Icons.Filled.PlaylistAdd, "Adicionar à playlist") } }
+            }
         }
     }
 }

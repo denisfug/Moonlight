@@ -13,6 +13,8 @@ import com.moonlight.android.data.PlaylistRepository
 import com.moonlight.android.data.ThemeMode
 import com.moonlight.android.data.online.CatalogCard
 import com.moonlight.android.data.online.MusicCatalog
+import com.moonlight.android.data.online.MusicShelf
+import com.moonlight.android.data.online.MusicSources
 import com.moonlight.android.data.online.OnlineMusic
 import com.moonlight.android.data.online.OnlinePlaylist
 import com.moonlight.android.data.online.OnlineTrack
@@ -35,7 +37,9 @@ data class SearchState(
     val results: List<OnlineTrack> = emptyList(),
     val error: String? = null,
     val searched: String = "",
-    val artists: List<CatalogCard> = emptyList()
+    val artists: List<CatalogCard> = emptyList(),
+    /** Achados nas outras fontes ligadas na loja. */
+    val others: List<MusicShelf> = emptyList()
 )
 
 /** Busca no YouTube Music, importação por link e conta Spotify. Vive na Activity. */
@@ -76,6 +80,13 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 SearchState(error = e.message ?: "Sem resposta do YouTube Music", searched = q)
             }
+        }
+        val wanted = searchJob
+        viewModelScope.launch {
+            val others = MusicSources.search(q, MoonlightDatabase.get(getApplication()).sourceDao().all().distinctBy { it.type to it.baseUrl })
+            wanted?.join()
+            // O YouTube fora do ar não esconde o que as outras acharam.
+            if (_search.value.searched == q) _search.value = _search.value.copy(others = others)
         }
     }
 

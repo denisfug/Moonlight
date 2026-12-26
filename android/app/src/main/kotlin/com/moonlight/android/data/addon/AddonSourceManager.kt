@@ -7,6 +7,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -61,8 +63,8 @@ data class AddResult(val link: String, val name: String = "", val error: String 
     val ok get() = error.isBlank()
 }
 
-/** [torrents]: opções que existem mas o Moonlight não toca. [asked]: quantas fontes foram consultadas. */
-data class StreamResult(val streams: List<Stremio.Stream>, val torrents: Int, val asked: Int, val done: Boolean)
+/** [streams]: só o que passou no teste. [testing]: ainda sendo testados. [torrents]: existem, mas não tocam aqui. */
+data class StreamResult(val streams: List<Stremio.Stream>, val testing: Int, val torrents: Int, val asked: Int, val done: Boolean)
 
 class AddonSourceManager(
     private val dao: AddonSourceDao,
@@ -222,34 +224,67 @@ class AddonSourceManager(
         }
     }
 
-    /** Opções de vídeo de todas as fontes ligadas, consultadas ao mesmo tempo e entregues conforme respondem. */
+    /** Opções de vídeo de todas as fontes ligadas. Cada link é testado antes: só aparece o que funciona. */
     fun streams(type: String, id: String): Flow<StreamResult> = channelFlow {
         val asked = dao.enabled().filter { manifestOf(it)?.supports("stream", type, id) == true }
-        val got = arrayOfNulls<List<Stremio.Stream>>(asked.size)
+        val good = java.util.TreeMap<Int, Stremio.Stream>()      // a ordem das fontes, não a de chegada
+        var answered = 0; var testing = 0; var torrents = 0
         val lock = Mutex()
-        fun now(done: Boolean): StreamResult {
-            val all = got.filterNotNull().flatten()
-            return StreamResult(all.filter { it.playableHere } + all.filter { it.opensOutside },
-                all.count { it.kind == Stremio.StreamKind.TORRENT }, asked.size, done)
-        }
-        send(now(asked.isEmpty()))
-        asked.mapIndexed { i, s ->
+        val gate = Semaphore(8)
+        fun now() = StreamResult(good.values.toList(), testing, torrents, asked.size, answered == asked.size && testing == 0)
+        send(now())
+        asked.forEachIndexed { i, s ->
             launch(Dispatchers.IO) {
                 val list = runCatching {
                     val url = Stremio.baseFromManifestUrl(s.manifestUrl) + Stremio.resourcePath("stream", type, id)
                     Stremio.parseStreams(Json.parseToJsonElement(get(url)).jsonObject).getOrThrow()
                         .map { if (it.name.isBlank()) it.copy(name = s.name) else it }
                 }.getOrDefault(emptyList())
-                lock.withLock { got[i] = list; send(now(got.all { it != null })) }
+                val direct = list.filter { it.playableHere }.distinctBy { it.url }.take(30)
+                val outside = list.filter { it.opensOutside }
+                lock.withLock {
+                    answered++; testing += direct.size; torrents += list.count { it.kind == Stremio.StreamKind.TORRENT }
+                    outside.forEachIndexed { n, x -> good[100_000 + i * 1000 + n] = x }
+                    send(now())
+                }
+                direct.forEachIndexed { n, x ->
+                    launch {
+                        val ok = gate.withPermit { works(x) }
+                        lock.withLock { testing--; if (ok) good[i * 1000 + n] = x; send(now()) }
+                    }
+                }
             }
         }
     }
 
+    /** Na primeira vez, o app já vem com o que toca de graça. Depois disso, quem manda é a pessoa. */
+    suspend fun seed(context: Context) {
+        val p = context.getSharedPreferences("sources", 0)
+        if (p.getBoolean("seeded", false)) return
+        if (add(FreeCinema.MANIFEST).ok) p.edit().putBoolean("seeded", true).apply()
+    }
+
     companion object {
+        /** O teste e o player se apresentam igual: tem servidor que só libera para quem testou. */
+        const val VIDEO_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
+        private val PROBE by lazy { OkHttpClient.Builder().connectTimeout(7, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build() }
+
+        /** Baixa um pedacinho para saber se o link está vivo e é vídeo mesmo, não página de erro. */
+        fun works(s: Stremio.Stream): Boolean = runCatching {
+            val b = Request.Builder().url(s.url).header("User-Agent", VIDEO_UA).header("Range", "bytes=0-2047")
+            s.requestHeaders.forEach { (k, v) -> b.header(k, v) }
+            PROBE.newCall(b.build()).execute().use { r ->
+                val type = r.header("Content-Type").orEmpty().lowercase()
+                val list = "mpegurl" in type || r.request.url.encodedPath.endsWith(".m3u8")
+                r.isSuccessful && "text/html" !in type && "application/json" !in type && (!list || r.peekBody(2048).string().trimStart('\uFEFF', ' ', '\n').startsWith("#EXTM3U"))
+            }
+        }.getOrDefault(false)
+
         // Um cliente só. Alguns sites barram quem não se identifica como navegador; servidor grátis demora a acordar.
         private const val KEEP = "X-Moonlight-Keep"
         private var HTTP = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS).readTimeout(35, TimeUnit.SECONDS)
+            .addInterceptor(FreeCinema)
             .addInterceptor { c ->
                 c.proceed(c.request().newBuilder().header("Accept", "application/json, text/html;q=0.9, */*;q=0.8")
                     .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 Moonlight").build())

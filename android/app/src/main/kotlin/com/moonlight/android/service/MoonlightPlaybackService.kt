@@ -2,6 +2,7 @@ package com.moonlight.android.service
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -43,7 +44,9 @@ class MoonlightPlaybackService : MediaSessionService() {
     private lateinit var mediaSession: MediaSession
     private lateinit var fade: FadeEngine
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var retriedUri: String? = null
+    private var retries = 0
+    private var lastFail = 0L
+    private var skipped = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -56,16 +59,30 @@ class MoonlightPlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // Link do YouTube venceu: busca um novo e tenta mais uma vez.
+                // Link vencido ou recusado: pega outro e continua do mesmo ponto. Se nem
+                // assim tocar, passa para a próxima em vez de parar tudo.
                 val uri = player.currentMediaItem?.mediaId ?: return
-                if (!OnlineMusic.isOnline(uri) || retriedUri == uri) return
-                retriedUri = uri
-                OnlineMusic.invalidate(uri)
-                player.prepare()
+                Log.w("OnlineMusic", "parou em ${player.currentPosition} ms, tentativa $retries: ${generateSequence<Throwable>(error) { it.cause }.last().message}")
+                if (!OnlineMusic.isOnline(uri)) return
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastFail > 60_000) retries = 0
+                lastFail = now
+                if (retries < 3) {
+                    retries++
+                    OnlineMusic.invalidate(uri)
+                    player.prepare()
+                } else if (skipped < 2 && player.hasNextMediaItem()) {
+                    skipped++
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                    player.play()
+                }
             }
 
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { retries = 0 }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying) { retriedUri = null; keepQueueGoing(); prefetchNext() }
+                if (isPlaying) { skipped = 0; keepQueueGoing(); prefetchNext() }
             }
         })
 

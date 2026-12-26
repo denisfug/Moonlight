@@ -53,8 +53,9 @@ object OnlineMusic {
     private val matchCache = ConcurrentHashMap<String, String>()
     private const val TTL_MS = 3 * 60 * 60 * 1000L   // os links do YouTube vencem em ~6 h
 
-    /** Esquece o link guardado (ex.: venceu ou deu 403) para buscar um novo. */
+    /** Esquece o link guardado (venceu ou foi recusado) para buscar um novo, com outra sessão. */
     fun invalidate(uri: String) {
+        YtBridge.newSession()
         videoIdOf(uri)?.let { audioCache.remove(it) }
     }
 
@@ -72,9 +73,18 @@ object OnlineMusic {
         val id = if (!match) key else matchCache.getOrPut(key) {
             YtBridge.searchSongs(key).firstOrNull()?.id ?: throw IOException("Não achei \"$key\" no YouTube Music")
         }
-        audioCache[id]?.takeIf { System.currentTimeMillis() - it.at < TTL_MS }?.audio ?: YtBridge.audio(id).also {
-            audioCache[id] = Cached(it, System.currentTimeMillis())
-            Log.i("OnlineMusic", "link de $id em ${SystemClock.elapsedRealtime() - t0} ms")
+        audioCache[id]?.takeIf { System.currentTimeMillis() - it.at < TTL_MS }?.audio ?: run {
+            var a = YtBridge.audio(id)
+            var tries = 1
+            while (!YtBridge.wholeFile(a) && tries < 5) {
+                tries++
+                YtBridge.newSession()
+                // Alterna os dois caminhos: recusado em um, costuma vir bom no outro.
+                a = if (tries % 2 == 0) runCatching { YtBridge.audioAgain(id) }.getOrElse { YtBridge.audio(id) } else YtBridge.audio(id)
+            }
+            audioCache[id] = Cached(a, System.currentTimeMillis())
+            Log.i("OnlineMusic", "link de $id em ${SystemClock.elapsedRealtime() - t0} ms, tentativas=$tries")
+            a
         }
     }
 

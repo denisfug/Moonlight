@@ -10,7 +10,10 @@ profgen aceitam padrões como "tudo de com.moonlight".
 """
 import glob, os, struct, subprocess, sys, zipfile
 SDK = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "/usr/local/lib/android/sdk"
-HERE = os.path.dirname(os.path.abspath(__file__)); KEY = f"{HERE}/../../android/app/debug.keystore"
+HERE = os.path.dirname(os.path.abspath(__file__)); KEY, PASS, ALIAS = f"{HERE}/../../android/app/debug.keystore", "android", "androiddebugkey"
+if ":" in os.environ.get("CHAVE", ""):      # a chave de verdade, já gravada pelo Gradle no mesmo lugar
+    KEY, PASS, ALIAS = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "moonlight.p12"), os.environ["CHAVE"].strip().split(":")[0], "moonlight"
+os.environ["KS_PASS"] = PASS
 apk, out = sys.argv[1:3]
 gen = sorted(glob.glob(f"{SDK}/cmdline-tools/*/bin/profgen"))[-1]
 bt = sorted(glob.glob(f"{SDK}/build-tools/3*"))[-1]
@@ -71,7 +74,7 @@ def pack(extra):
             if not sig and i.filename not in extra: b.writestr(i, a.read(i), i.compress_type)
         for name, f in extra.items(): b.write(f, name, zipfile.ZIP_STORED)
     run(f"{bt}/zipalign", "-f", "-p", "4", mid, apk)
-    run(f"{bt}/apksigner", "sign", "--v4-signing-enabled", "false", "--ks", KEY, "--ks-pass", "pass:android", "--key-pass", "pass:android", "--ks-key-alias", "androiddebugkey", apk)
+    run(f"{bt}/apksigner", "sign", "--v4-signing-enabled", "false", "--ks", KEY, "--ks-pass", "env:KS_PASS", "--key-pass", "env:KS_PASS", "--ks-key-alias", ALIAS, apk)
 pack({"assets/dexopt/baseline.prof": prof, "assets/dexopt/baseline.profm": meta})
 dms = {}
 for api, fmt in ((28, "V0_1_0_P"), (31, "V0_1_5_S")):

@@ -59,7 +59,7 @@ fun MetaDetailScreen(
             vm.closePicker()
             PlayTarget.stream = s
             navController.navigate("videoplayer/$type/${navArg(itemId)}/${p.season}/${p.episode}/-/${navArg(p.title)}/${navArg(p.poster)}")
-        }, onSources = { vm.closePicker(); navController.navigate("addons") })
+        }, onSources = { vm.closePicker(); navController.navigate("store") })
     }
 
     Scaffold(
@@ -166,20 +166,21 @@ private fun StreamPicker(p: Picking, onClose: () -> Unit, onPlay: (Stremio.Strea
         Text(p.title, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
         val r = p.result
-        if (r?.done != true) Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(24.dp)); Spacer(Modifier.width(14.dp)); Text("Procurando nas suas fontes...")
+        if (r?.done != true) Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(24.dp)); Spacer(Modifier.width(14.dp))
+            Text(if ((r?.testing ?: 0) > 0) "Testando os links..." else "Procurando nas suas fontes...")
         }
         if (r != null) {
-            if (r.torrents > 0) Text(
-                if (r.torrents == 1) "Mais 1 opção é torrent, que o Moonlight não toca." else "Outras ${r.torrents} opções são torrent, que o Moonlight não toca.",
-                Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
-            if (r.streams.isEmpty() && r.done) {
+            if (r.done && r.streams.none { it.playableHere }) Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    if (r.asked == 0) "Nenhuma das suas fontes entrega vídeo para este título. Adicione um addon de vídeos."
-                    else "Suas fontes não têm um link que toque aqui para este título.",
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-                RetroButton("Adicionar fontes", onSources, Modifier.padding(horizontal = 20.dp), icon = Icons.Filled.Add)
-            } else if (r.streams.isNotEmpty()) LazyColumn {
+                    when {
+                        r.asked == 0 -> "Nenhuma das suas fontes tem vídeo para este título. Na loja tem outras, de graça."
+                        r.torrents > 0 -> "Suas fontes só têm torrent para este título, e torrent não toca aqui. Na loja tem outras, de graça."
+                        else -> "Testei suas fontes e nenhum link funcionou para este título. Na loja tem outras, de graça."
+                    })
+                RetroButton("Abrir a loja", onSources, icon = Icons.Filled.Storefront)
+            }
+            if (r.streams.isNotEmpty()) LazyColumn {
                 items(r.streams) { s ->
                     ListItem(
                         headlineContent = { Text(s.name.replace("\n", " · "), maxLines = 2, overflow = TextOverflow.Ellipsis) },

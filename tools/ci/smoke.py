@@ -244,6 +244,37 @@ if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
     launch(); tap("Filmes", last=True); time.sleep(5); shot("64_continuar"); note("continuar:", texts(12))
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); web.kill(); raise SystemExit
 
+if "[loja]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    install(NEW); adb("logcat", "-c"); launch(); tap("Depois", tries=2)
+    tap("Filmes", last=True); time.sleep(8); shot("70_filmes"); note("filmes:", texts(20))
+    sh("input", "tap", 200, 1150); time.sleep(6); shot("71_filme"); note("filme:", texts(12)); tap("Assistir"); time.sleep(12); shot("72_opcoes"); note("opcoes:", texts(16))
+    hit = [x for x in nodes() if (x.get("text") or "").startswith("Cinema livre")]
+    if hit:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); time.sleep(15); shot("73_video")
+    launch(); tap("Filmes", last=True); time.sleep(3); tap("Loja"); time.sleep(2); shot("74_loja")
+    for i in range(6):
+        if not tap("Adicionar", tries=1): swipe(1700, 700)
+        time.sleep(7); note("  loja:", [t for t in texts(60) if "Não entrou" in t or t == "No app"])
+    shot("75_loja"); swipe(1700, 500); shot("76_loja")
+    swipe(500, 1900); swipe(500, 1900); tap("Música"); time.sleep(1); shot("77_musica")
+    for i in range(4):
+        if not tap("Adicionar", tries=1): swipe(1700, 700)
+        time.sleep(9); note("  musica:", [t for t in texts(60) if "Não entrou" in t or t == "No app"])
+    shot("78_musica"); launch(); tap("Filmes", last=True); time.sleep(8); shot("79_filmes"); note("filmes:", texts(20))
+    tap("Buscar", last=True); tap("Música, artista ou link"); sh("input", "text", "jazz"); sh("input", "keyevent", 66); time.sleep(14); shot("80_busca")
+    for title in ("Audius", "Rádios ao vivo", "Internet Archive"):
+        for _ in range(14):
+            hit = [x for x in nodes() if x.get("text") == title]
+            if hit and int(re.findall(r"\d+", hit[0].get("bounds"))[1]) < 1500: break
+            swipe(1500, 900, 300, .8)
+        if not hit: note("SEM", title); continue
+        y = int(re.findall(r"\d+", hit[0].get("bounds"))[3]); shot("81_" + title.split()[0]); sh("input", "tap", 450, y + 110); time.sleep(12); shot("82_" + title.split()[0])
+        note(title, re.findall(r"state=PlaybackState \{state=[^,]*, position=\d+", sh("dumpsys", "media_session"))[:2], texts(8)); back(); time.sleep(2)
+    launch(); tap("Conta", last=True); swipe(1800, 500); swipe(1800, 500); shot("83_conta"); tap("Salvar cópia"); time.sleep(3); shot("84_salvar"); note("salvar:", texts(12)); tap("Save") or tap("SAVE"); time.sleep(3); shot("85_salvo"); note("conta:", texts(30))
+    tap("Restaurar cópia"); time.sleep(3); shot("86_abrir"); tap("moonlight-copia.json"); time.sleep(8); shot("87_restaurado"); note("conta:", texts(30))
+    raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash")
+    note("\n".join([l[-220:] for l in raw.splitlines() if "OnlineMusic" in l or "ExoPlayerImplInternal" in l][:25])); raise SystemExit
+
 if PROFILE:
     adb("root"); time.sleep(4); adb("wait-for-device")
     if os.path.exists("/tmp/old.apk"):

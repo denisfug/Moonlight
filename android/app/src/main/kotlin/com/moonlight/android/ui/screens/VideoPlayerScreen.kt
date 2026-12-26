@@ -132,6 +132,7 @@ fun VideoPlayerScreen(
     val exoPlayer = remember {
         val target = PlayTarget.stream
         val http = androidx.media3.datasource.DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+            .setUserAgent(com.moonlight.android.data.addon.AddonSourceManager.VIDEO_UA)
             .setDefaultRequestProperties(target?.requestHeaders.orEmpty())
         val sources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context)
             .setDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))

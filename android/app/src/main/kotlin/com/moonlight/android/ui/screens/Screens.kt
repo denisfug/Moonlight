@@ -105,11 +105,11 @@ fun CatalogScreen(navController: NavController, type: String) {
                             Spacer(Modifier.height(16.dp))
                             Text("Falta uma fonte de catálogo", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(6.dp))
-                            Text("Adicione um ou vários addons e os pôsteres aparecem aqui.",
+                            Text("Escolha na loja, de graça, e os pôsteres aparecem aqui.",
                                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(16.dp))
-                            RetroButton("Adicionar fonte", { navController.navigate("addons") }, icon = Icons.Filled.Add)
+                            RetroButton("Abrir a loja", { navController.navigate("store") }, icon = Icons.Filled.Storefront)
                         }
                     }
                 }
@@ -120,7 +120,7 @@ fun CatalogScreen(navController: NavController, type: String) {
                     val chips = buildList {
                         typedContinuing.firstOrNull()?.let { add(QuickChip("Continuar", Icons.Filled.PlayArrow, Yellow) { navigateToLibraryItem(it) }) }
                         typedFavorites.firstOrNull()?.let { add(QuickChip("Favorito", Icons.Filled.Favorite, Pink) { navigateToLibraryItem(it) }) }
-                        add(QuickChip("Fontes", Icons.Filled.Extension, Periwinkle) { navController.navigate("addons") })
+                        add(QuickChip("Loja", Icons.Filled.Storefront, Periwinkle) { navController.navigate("store") })
                         add(QuickChip("Atualizar", Icons.Filled.Refresh, Yellow) { vm.reload(fresh = true) })
                     }
                     QuickChipsGrid(chips, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

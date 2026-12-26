@@ -5,6 +5,10 @@ plugins {
     kotlin("kapt")
 }
 
+// Chave própria: só existe fora do código, no segredo CHAVE do GitHub ("senha:arquivo em base64").
+// Com ela o app sai como com.moonlight.android; sem ela (testes), sai com a chave pública de testes.
+val ownKey = System.getenv("CHAVE")?.trim()?.takeIf { ':' in it }
+
 android {
     namespace = "com.moonlight.android"
     compileSdk = 34
@@ -13,8 +17,8 @@ android {
         applicationId = "com.moonlight.android"
         minSdk = 26          // Android 8.0 — ExoPlayer, MediaSession, Picture-in-Picture
         targetSdk = 34
-        versionCode = 191
-        versionName = "01.91"
+        versionCode = 192
+        versionName = "01.92"
     }
 
     // Assinatura de debug FIXA (versionada). Sem isto cada build da CI gerava uma
@@ -28,6 +32,15 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (ownKey != null) create("own") {
+            val f = File(System.getenv("RUNNER_TEMP") ?: System.getProperty("java.io.tmpdir"), "moonlight.p12")
+            f.writeBytes(java.util.Base64.getMimeDecoder().decode(ownKey.substringAfter(':')))
+            storeFile = f
+            storeType = "PKCS12"
+            storePassword = ownKey.substringBefore(':')
+            keyAlias = "moonlight"
+            keyPassword = ownKey.substringBefore(':')
+        }
     }
 
     buildTypes {
@@ -36,8 +49,8 @@ android {
             // É a versão que vai para o celular: otimizada pelo R8 e sem o modo de
             // depuração, que deixa o Compose várias vezes mais lento. Mantém o mesmo
             // pacote e assinatura do APK de testes para instalar por cima.
-            applicationIdSuffix = ".debug"
-            signingConfig = signingConfigs.getByName("debug")
+            if (ownKey == null) applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName(if (ownKey == null) "debug" else "own")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {

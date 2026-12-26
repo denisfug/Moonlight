@@ -1,7 +1,6 @@
-- A aba Filmes ficou leve mesmo com muitos addons
-- Busca de filmes e séries dentro dos próprios addons
-- Página de playlist nova: capa, descrição, Tocar e Aleatório
-- Mande o filme para a TV por Chromecast ou Google TV
-- Barra de baixo em três versões: normal, desfocada e líquida
-- Aba Conta mais organizada
-- O app avisa quando sai versão nova e se atualiza sozinho
+- Músicas que paravam com erro 403: o app agora testa o link antes, renova a sessão e continua de onde parou
+- Loja de fontes: escolha de onde vêm os filmes e as músicas com um toque, de graça
+- Cinema livre: filmes clássicos que tocam direto, já vem no app
+- Ao tocar em Assistir, só aparecem os links que passaram no teste
+- Audius, rádios ao vivo e Internet Archive na busca de música
+- Salvar e restaurar uma cópia das playlists, favoritos e fontes

@@ -11,8 +11,13 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
+    env: { CHAVE: "${{ secrets.CHAVE }}" }
     outputs: { tag: "v${{ steps.v.outputs.v }}" }
     steps:
+      - name: Conferir a chave
+        run: |
+          case "$CHAVE" in *:*) ;; *) echo "::error::Falta o segredo CHAVE. Settings > Secrets and variables > Actions > New repository secret."; exit 1;; esac
+          echo "::add-mask::${CHAVE%%:*}"
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: temurin, cache: gradle }
