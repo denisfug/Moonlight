@@ -1,7 +1,3 @@
-- Músicas que paravam com erro 403: o app agora testa o link antes, renova a sessão e continua de onde parou
-- Loja de fontes: escolha de onde vêm os filmes e as músicas com um toque, de graça
-- Cinema livre: filmes clássicos que tocam direto, já vem no app
-- Ao tocar em Assistir, só aparecem os links que passaram no teste
-- Audius, rádios ao vivo e Internet Archive na busca de música
-- Retrospectiva: o que você mais ouviu no mês, no ano e desde sempre
-- Salvar e restaurar uma cópia das playlists, favoritos e fontes
+- Baixar filmes e episódios: dá para assistir enquanto baixa e também sem internet
+- Limite de 3 GB, e o app apaga sozinho 1 dia depois que você termina, ou com 7 dias parado
+- Baixa só no Wi-Fi, a não ser que você mude em Baixados

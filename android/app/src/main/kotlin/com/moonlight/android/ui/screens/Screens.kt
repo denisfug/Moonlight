@@ -121,6 +121,7 @@ fun CatalogScreen(navController: NavController, type: String) {
                         typedContinuing.firstOrNull()?.let { add(QuickChip("Continuar", Icons.Filled.PlayArrow, Yellow) { navigateToLibraryItem(it) }) }
                         typedFavorites.firstOrNull()?.let { add(QuickChip("Favorito", Icons.Filled.Favorite, Pink) { navigateToLibraryItem(it) }) }
                         add(QuickChip("Loja", Icons.Filled.Storefront, Periwinkle) { navController.navigate("store") })
+                        add(QuickChip("Baixados", Icons.Filled.Download, Pink) { navController.navigate("downloads") })
                         add(QuickChip("Atualizar", Icons.Filled.Refresh, Yellow) { vm.reload(fresh = true) })
                     }
                     QuickChipsGrid(chips, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

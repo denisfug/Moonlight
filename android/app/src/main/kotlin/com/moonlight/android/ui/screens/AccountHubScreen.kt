@@ -110,6 +110,7 @@ fun AccountHubScreen(navController: NavController) {
         SectionTitle("Filmes e séries")
         Group {
             Line("Loja de fontes", "Escolha de onde vêm os filmes", Icons.Filled.Storefront, Yellow, go("store"))
+            Line("Baixados", "Filmes no aparelho, até 3 GB", Icons.Filled.Download, Periwinkle, go("downloads"))
             Line("Favoritos e histórico", "O que você salvou e já viu", Icons.Filled.VideoLibrary, Pink, go("library"))
         }
         SectionTitle("Aplicativo")

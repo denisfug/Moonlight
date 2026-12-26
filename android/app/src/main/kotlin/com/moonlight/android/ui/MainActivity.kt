@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
                             else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
+            // Um download interrompido continua quando o app volta para a tela.
+            LaunchedEffect(Unit) { runCatching { com.moonlight.android.data.Films.clean(applicationContext); com.moonlight.android.data.Films.resume(applicationContext) } }
             val intro by prefs.intro.collectAsStateWithLifecycle()
             var introOver by rememberSaveable { mutableStateOf(!coldStart) }
             if (mode != null && intro != null) MoonlightTheme(dark) {
@@ -208,6 +210,7 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
         composable("series")   { CatalogScreen(navController, "series") }
         composable("library")  { LibraryScreen(navController) }
         composable("recap") { RecapScreen(navController) }
+        composable("downloads") { DownloadsScreen(navController) }
         composable("store") { StoreScreen(navController, startWithMusic = false) }
         composable("sources") { StoreScreen(navController, startWithMusic = true) }
         composable("account") { AccountHubScreen(navController) }

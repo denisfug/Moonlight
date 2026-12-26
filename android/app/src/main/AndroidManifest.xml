@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Baixar filmes com a tela apagada e apagar os vencidos depois de reiniciar o celular -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Atualizar o próprio app; o Android sempre pergunta antes de instalar -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -55,6 +59,9 @@
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="com.moonlight.android.ui.components.CastOptionsProvider" />
         <receiver android:name=".data.InstallReceiver" android:exported="false" />
+
+        <service android:name=".service.FilmService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".data.CleanJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Background audio playback service -->
         <service

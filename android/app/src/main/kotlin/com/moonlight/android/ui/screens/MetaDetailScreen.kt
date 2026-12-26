@@ -26,6 +26,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import com.moonlight.android.ui.components.RetroButton
 import com.moonlight.android.ui.viewmodel.Picking
+import android.widget.Toast
+import com.moonlight.android.data.Film
+import com.moonlight.android.data.Films
+import com.moonlight.android.data.SavedFilm
+import com.moonlight.android.ui.theme.Periwinkle
+import kotlinx.coroutines.launch
 
 /**
  * Tela de detalhe de filme/série (Fase 1, item 5) — antes desta mudança não
@@ -54,9 +60,32 @@ fun MetaDetailScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     var selectedSeason by remember { mutableStateOf<Int?>(null) }
 
+    val films by rememberFilms()
+    val scope = rememberCoroutineScope()
+    /** O download deste filme ou episódio, se houver um que ainda sirva. */
+    fun saved(season: Int, episode: Int) = films?.firstOrNull { it.saved.itemId == itemId && it.saved.season == season && it.saved.episode == episode && it.state != Film.State.FAILED }
+    fun open(p: Picking) {
+        val f = saved(p.season, p.episode)
+        when {
+            f == null -> vm.pick(p)
+            p.save -> navController.navigate("downloads")
+            else -> scope.launch { playSaved(context, navController, f) }
+        }
+    }
+
     state.picking?.let { p ->
         StreamPicker(p, vm::closePicker, onPlay = { s ->
             vm.closePicker()
+            if (p.save) {
+                Toast.makeText(application, "Preparando o download...", Toast.LENGTH_SHORT).show()
+                scope.launch {
+                    val film = SavedFilm(type, itemId, p.season, p.episode, p.title, p.poster, s.requestHeaders)
+                    val why = runCatching { Films.add(application, film, s) }.getOrElse { "Não consegui baixar este link. Escolha outra opção." }
+                    Toast.makeText(application, why ?: "Baixando. Já dá para assistir.", Toast.LENGTH_LONG).show()
+                }
+                return@StreamPicker
+            }
+            PlayTarget.saved = null
             PlayTarget.stream = s
             navController.navigate("videoplayer/$type/${navArg(itemId)}/${p.season}/${p.episode}/-/${navArg(p.title)}/${navArg(p.poster)}")
         }, onSources = { vm.closePicker(); navController.navigate("store") })
@@ -114,9 +143,16 @@ fun MetaDetailScreen(
                                 if (meta.preview.genres.isNotEmpty())
                                     Text(meta.preview.genres.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.height(12.dp))
-                                if (type == "movie" || meta.videos.isEmpty()) RetroButton("Assistir", {
-                                    vm.pick(Picking(itemId, meta.preview.name, 0, 0, meta.preview.poster.ifBlank { fallbackPoster }))
-                                }, icon = Icons.Filled.PlayArrow)
+                                if (type == "movie" || meta.videos.isEmpty()) {
+                                    val p = Picking(itemId, meta.preview.name, 0, 0, meta.preview.poster.ifBlank { fallbackPoster })
+                                    val f = saved(0, 0)
+                                    RetroButton("Assistir", { open(p) }, icon = Icons.Filled.PlayArrow)
+                                    Spacer(Modifier.height(10.dp))
+                                    RetroButton(
+                                        when (f?.state) { null -> "Baixar"; Film.State.READY -> "Baixado"; Film.State.DOWNLOADING -> "Baixando ${f.percent}%"; else -> "Na fila" },
+                                        { open(p.copy(save = true)) }, icon = if (f?.state == Film.State.READY) Icons.Filled.DownloadDone else Icons.Filled.Download, fill = Periwinkle
+                                    )
+                                }
                             }
                         }
                     }
@@ -145,10 +181,9 @@ fun MetaDetailScreen(
                         }
                         val episodes = meta.videos.filter { it.season == selectedSeason }
                         items(episodes.distinctBy { it.id }, key = { it.id }) { ep ->
-                            EpisodeRow(ep, onPlay = {
-                                val t = ep.title.ifBlank { "Episódio ${ep.episode}" }
-                                vm.pick(Picking(ep.id, "${meta.preview.name} - $t", ep.season, ep.episode, ep.thumbnail.ifBlank { meta.preview.poster }))
-                            })
+                            val t = ep.title.ifBlank { "Episódio ${ep.episode}" }
+                            val p = Picking(ep.id, "${meta.preview.name} - $t", ep.season, ep.episode, ep.thumbnail.ifBlank { meta.preview.poster })
+                            EpisodeRow(ep, saved(ep.season, ep.episode), onPlay = { open(p) }, onSave = { open(p.copy(save = true)) })
                         }
                     }
                 }
@@ -164,6 +199,7 @@ private fun StreamPicker(p: Picking, onClose: () -> Unit, onPlay: (Stremio.Strea
     val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onClose) {
         Text(p.title, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (p.save) Text("Qual opção você quer baixar?", Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(8.dp))
         val r = p.result
         if (r?.done != true) Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -180,12 +216,13 @@ private fun StreamPicker(p: Picking, onClose: () -> Unit, onPlay: (Stremio.Strea
                     })
                 RetroButton("Abrir a loja", onSources, icon = Icons.Filled.Storefront)
             }
-            if (r.streams.isNotEmpty()) LazyColumn {
-                items(r.streams) { s ->
+            val shown = if (p.save) r.streams.filter { it.playableHere } else r.streams
+            if (shown.isNotEmpty()) LazyColumn {
+                items(shown) { s ->
                     ListItem(
                         headlineContent = { Text(s.name.replace("\n", " · "), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                         supportingContent = { Text(listOf(if (s.playableHere) "" else "Abre fora do app", s.description).filter { it.isNotBlank() }.joinToString("\n"), maxLines = 4, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { Icon(if (s.playableHere) Icons.Filled.PlayCircle else Icons.Filled.OpenInNew, null) },
+                        leadingContent = { Icon(if (p.save) Icons.Filled.Download else if (s.playableHere) Icons.Filled.PlayCircle else Icons.Filled.OpenInNew, null) },
                         modifier = Modifier.clickableRow {
                             if (s.playableHere) onPlay(s)
                             else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(s.url))) }
@@ -199,11 +236,20 @@ private fun StreamPicker(p: Picking, onClose: () -> Unit, onPlay: (Stremio.Strea
 }
 
 @Composable
-private fun EpisodeRow(ep: Stremio.Video, onPlay: () -> Unit) {
+private fun EpisodeRow(ep: Stremio.Video, film: Film?, onPlay: () -> Unit, onSave: () -> Unit) {
     ListItem(
         headlineContent = { Text(ep.title.ifBlank { "Episódio ${ep.episode}" }) },
         supportingContent = { if (ep.overview.isNotBlank()) Text(ep.overview, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         leadingContent = { Icon(Icons.Filled.PlayCircle, null) },
+        trailingContent = {
+            IconButton(onSave) {
+                when (film?.state) {
+                    null -> Icon(Icons.Filled.Download, "Baixar episódio")
+                    Film.State.READY -> Icon(Icons.Filled.DownloadDone, "Baixado")
+                    else -> CircularProgressIndicator({ film.percent / 100f }, Modifier.size(22.dp))
+                }
+            }
+        },
         modifier = Modifier.clickableRow(onPlay)
     )
 }

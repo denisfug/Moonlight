@@ -244,6 +244,35 @@ if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
     launch(); tap("Filmes", last=True); time.sleep(5); shot("64_continuar"); note("continuar:", texts(12))
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); web.kill(); raise SystemExit
 
+if "[baixar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    adb("root"); time.sleep(4); adb("wait-for-device"); install(NEW); sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS"); adb("logcat", "-c"); launch(); tap("Depois", tries=2)
+    def disk(): return sh(f"du -sm /data/data/{PKG}/no_backup/filmes").split()[:1]
+    def film_page(q, name, save=False):
+        launch(); tap("Filmes", last=True); time.sleep(5); tap("Buscar em Filmes"); sh("input", "text", q.replace(" ", "%s")); sh("input", "keyevent", 66); time.sleep(12)
+        hit = [n for n in nodes() if name.lower() in (n.get("text") or "").lower() and n.get("text") != q]
+        if not hit: note("SEM", name, texts(20)); return False
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, y1 - 200); time.sleep(8); return True
+    def option():
+        # A menor: a última da lista costuma ser a de 240p.
+        o = [n for n in nodes() if (n.get("text") or "").startswith("Cinema livre")]; low = [n for n in o if "240p" in n.get("text")] or o[-1:]
+        if low: x1, y1, x2, y2 = map(int, re.findall(r"\d+", low[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2)
+        return [n.get("text") for n in low]
+    film_page("night of the living dead", "Night of the Living Dead"); shot("01_pagina"); note("pagina:", texts(8)); tap("Baixar"); time.sleep(14); shot("02_qual"); note("opcoes:", texts(14)); note("escolhi", option()); time.sleep(20); shot("03_baixando"); note("pagina:", texts(8), disk())
+    tap("Baixando"); time.sleep(3); shot("04_baixados"); note("baixados:", texts(16), disk()); time.sleep(15); note("baixados:", texts(6), disk())
+    note("servico:", re.findall(r"foregroundId=\d+|types=\S+", sh("dumpsys", "activity", "services", PKG))[:4])
+    # Sem internet: o pedaço que já veio tem de tocar.
+    sh("svc", "wifi", "disable"); sh("svc", "data", "disable"); time.sleep(4); sh("input", "keyevent", 4); time.sleep(1); tap("Assistir"); time.sleep(12); shot("05_sem_internet"); note("sem internet:", texts(8))
+    time.sleep(8); back(); time.sleep(1); back(); launch(); tap("Baixados"); time.sleep(3); shot("06_esperando"); note("baixados:", texts(10), disk())
+    sh("svc", "wifi", "enable"); sh("svc", "data", "enable"); time.sleep(40); shot("07_voltou"); note("baixados:", texts(10), disk())
+    note("progresso:", sh("sqlite3", f"/data/data/{PKG}/databases/moonlight.db", "'select name,positionMs,durationMs from library_item'"))
+    # Fecha o app no meio e abre de novo.
+    sh("am", "force-stop", PKG); time.sleep(2); a = disk(); launch(); time.sleep(30); note("reaberto:", a, disk())
+    tap("Filmes", last=True); time.sleep(2); tap("Baixados"); time.sleep(3); shot("08_reaberto"); note("baixados:", texts(10))
+    # Oito dias depois, com o app fechado, a limpeza roda sozinha.
+    sh("input", "keyevent", 3); sh("settings", "put", "global", "auto_time", "0"); sh("svc", "wifi", "disable"); sh("svc", "data", "disable"); time.sleep(3); note("vence:", sh("date", "@" + str(int(time.time()) + 8 * 86400)).strip())
+    note("job:", sh("cmd", "jobscheduler", "run", "-f", PKG, "41").strip()); time.sleep(15); note("depois da limpeza:", disk()); launch(); tap("Filmes", last=True); time.sleep(2); tap("Baixados"); time.sleep(3); shot("09_limpo"); note("baixados:", texts(10))
+    raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); note("\n".join(l[-240:] for l in raw.splitlines() if "DownloadManager" in l or "ForegroundServ" in l or "CinemaLivre" in l)[:2500]); raise SystemExit
+
 if "[migra]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     # Atualiza por cima de uma versão com playlist, salva a cópia, reinstala do zero e restaura.
     adb("root"); time.sleep(4); adb("wait-for-device"); install("/tmp/old.apk"); launch(); tap("Primeira Volta"); time.sleep(4); sh("am", "force-stop", PKG)

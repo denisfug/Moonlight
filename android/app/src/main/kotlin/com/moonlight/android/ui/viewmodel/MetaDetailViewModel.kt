@@ -32,7 +32,7 @@ data class MetaDetailUiState(
 )
 
 /** O que a pessoa quer ver (filme ou um episódio) e as opções encontradas; nulo enquanto procura. */
-data class Picking(val videoId: String, val title: String, val season: Int, val episode: Int, val poster: String, val result: StreamResult? = null)
+data class Picking(val videoId: String, val title: String, val season: Int, val episode: Int, val poster: String, val save: Boolean = false, val result: StreamResult? = null)
 
 class MetaDetailViewModel(
     application: Application,

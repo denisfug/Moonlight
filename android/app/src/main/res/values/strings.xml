@@ -3,4 +3,5 @@
     <string name="app_name">Moonlight</string>
     <string name="notification_channel_playback">Reprodução</string>
     <string name="notification_channel_playback_desc">Controle de reprodução de áudio e vídeo</string>
+    <string name="films_channel">Filmes baixando</string>
 </resources>

@@ -97,7 +97,11 @@ class VideoPlayerStateViewModel(
 }
 
 /** Vídeo escolhido. Vai por aqui, e não pela rota, porque o link pode ter qualquer caractere e cabeçalhos próprios. */
-object PlayTarget { var stream: com.moonlight.android.data.addon.Stremio.Stream? = null }
+object PlayTarget {
+    var stream: com.moonlight.android.data.addon.Stremio.Stream? = null
+    /** Preenchido quando o vídeo está baixado, inteiro ou em parte. */
+    var saved: androidx.media3.exoplayer.offline.DownloadRequest? = null
+}
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
@@ -129,15 +133,22 @@ fun VideoPlayerScreen(
     }
 
     var failed by remember { mutableStateOf(false) }
+    val saved = remember { PlayTarget.saved }
+    DisposableEffect(saved) {
+        com.moonlight.android.data.Films.playing = saved?.id
+        onDispose { com.moonlight.android.data.Films.playing = null }
+    }
     val exoPlayer = remember {
         val target = PlayTarget.stream
         val http = androidx.media3.datasource.DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
             .setUserAgent(com.moonlight.android.data.addon.AddonSourceManager.VIDEO_UA)
             .setDefaultRequestProperties(target?.requestHeaders.orEmpty())
         val sources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context)
-            .setDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))
+            .setDataSourceFactory(
+                if (saved != null) com.moonlight.android.data.Films.reader(context, target?.requestHeaders.orEmpty())
+                else androidx.media3.datasource.DefaultDataSource.Factory(context, http))
         ExoPlayer.Builder(context).setMediaSourceFactory(sources).build().apply {
-            setMediaItem(MediaItem.fromUri(target?.url ?: streamUrl))
+            setMediaItem(saved?.toMediaItem() ?: MediaItem.fromUri(target?.url ?: streamUrl))
             addListener(object : androidx.media3.common.Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) { failed = true }
             })
