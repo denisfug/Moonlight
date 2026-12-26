@@ -38,7 +38,6 @@ private val here = listOf(
     Channel("Canal Educação", "Aulas e documentários", "https://canaleducacao-stream.ebc.com.br/index.m3u8"),
     Channel("Canal Gov", "Notícias do governo federal", "https://canalgov-stream.ebc.com.br/index.m3u8"),
     Channel("TV Câmara", "Sessões e debates", "https://stream3.camara.gov.br/tv1/manifest.m3u8"),
-    Channel("Canal Libras", "Programação em Libras", "https://canallibras-stream.ebc.com.br/mux_video_ts/index-1.m3u8"),
     Channel("TVE RS", "Rio Grande do Sul", "https://streaming.procergs.com.br:8443/tve/stve/playlist.m3u8")
 )
 /** As comerciais só liberam o ao vivo no site ou app delas. */
@@ -47,7 +46,7 @@ private val outside = listOf(
     Channel("SBT", "No +SBT", "https://mais.sbt.com.br/"),
     Channel("Record", "No RecordPlus", "https://www.recordplus.com/"),
     Channel("Band", "No Bandplay", "https://bandplay.com/"),
-    Channel("RedeTV!", "No site da emissora", "https://www.redetv.uol.com.br/aovivo"),
+    Channel("RedeTV!", "No site da emissora", "https://www.redetv.uol.com.br/"),
     Channel("TV Senado", "No site do Senado", "https://www12.senado.leg.br/tv"),
     Channel("Pluto TV", "Vários canais de filmes e séries", "https://pluto.tv/")
 )

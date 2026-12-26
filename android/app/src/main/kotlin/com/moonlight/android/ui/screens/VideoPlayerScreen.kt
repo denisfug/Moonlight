@@ -217,7 +217,10 @@ fun VideoPlayerScreen(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = {
-                PlayerView(it).apply {
+                val view = if (android.os.Build.VERSION.SDK_INT >= 34)
+                    android.view.LayoutInflater.from(it).inflate(com.moonlight.android.R.layout.video_player, null) as PlayerView
+                else PlayerView(it)
+                view.apply {
                     useController = true
                     setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> controls = v == android.view.View.VISIBLE })
                 }
