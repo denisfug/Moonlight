@@ -1,0 +1,19 @@
+tela Physical size: 1080x2400
+midia: 0 Row: 0 title=Coldplay - Primeira Volta (Lyrics), duration=60029, is_music=1
+Row: 1 title=Cometa - Rastro, duration=40046, is_music=1
+Row: 2 title=Coldplay - Segunda Volta, duration=62041, is_music=1 ['Coldplay - Primeira Volta (Lyrics).mp3', 'Coldplay - Segunda Volta.mp3', 'Cometa - Rastro.mp3', '']
+/tmp/old.apk ['Success']
+banco antigo: 6
+por cima: ['Success']
+playlists: ['Minha playlist', '4 músicas', 'Playlists', 'Música', 'Buscar', 'Filmes', 'Séries', 'Conta']
+recap: ['Retrospectiva', 'Este mês', 'Este ano', 'Sempre', '0 min', '1 música de 1 artista', 'Artistas', '1', 'Coldplay', '1 vez', 'Músicas', 'Primeira Volta', 'Coldplay · 1 vez', 'Compartilhar']
+NAO ACHEI: Salvar cópia
+NAO ACHEI: SAVE
+android/app/build/outputs/apk/release/app-release.apk ['Success']
+NAO ACHEI: moonlight-copia.json
+restaurada: []
+playlists: ['Nenhuma playlist ainda', 'Toque em + para criar a primeira', 'Playlists', 'Música', 'Buscar', 'Filmes', 'Séries', 'Conta']
+filme: ['Night of the Living Dead', '1968  ·  96 min  ·  ★ 7.8', 'Horror, Thriller', 'Assistir', 'A ragtag group of Pennsylvanians barricade themselves in an old farmhouse to remain safe from a horde of flesh-eating ghouls that are ravaging the Northeast of the United States.', 'Elenco: Duane Jones, Judith O&apos;Dea, Karl Hardman', 'Direção: George A. Romero', 'Night of the Living Dead']
+opcoes: ['Night of the Living Dead', 'Cinema livre · 480p', 'h.264, 597 MB', 'Cinema livre · 360p', 'h.264, 596 MB', 'Cinema livre · 240p', '512Kb MPEG4, 406 MB', 'Cinema livre · 1080p', 'h.264 MPEG4, 1862 MB']
+sem crash
+
