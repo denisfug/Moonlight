@@ -20,6 +20,13 @@ class StoreTest {
         assertEquals("Linha\ndois & tr\"es", m.preview.description); assertEquals(listOf("Ana"), m.directors)
     }
 
+    @Test fun `acha o mesmo filme no acervo sem confundir com remake`() {
+        assertTrue(FreeCinema.sameFilm("The Night of the Living Dead", "1968", "Night of the Living Dead (1968)", ""))
+        assertTrue(FreeCinema.sameFilm("Nosferatu", "1922", "Nosferatu", "1922"))
+        assertTrue(!FreeCinema.sameFilm("Nosferatu", "2024", "Nosferatu", "1922"))
+        assertTrue(!FreeCinema.sameFilm("Night", "1968", "Night of the Living Dead", "1968"))
+    }
+
     @Test fun `audius deixa de fora o que nao toca`() {
         val t = MusicSources.audius(obj("""{"data":[{"id":"a1","title":"Boa","duration":61,"user":{"name":"Eu"},"artwork":{"480x480":"https://x/c.jpg"}},{"id":"b","title":"Paga","is_streamable":false}]}"""))
         assertEquals("https://api.audius.co/v1/tracks/a1/stream?app_name=Moonlight", t.single().uri); assertEquals(61_000L, t.single().durationMs)

@@ -20,13 +20,37 @@ data class MusicHistoryEntry(
     val artist: String,
     val uri: String,
     val albumArtUri: String? = null,
-    val playedAt: Long
+    val playedAt: Long,
+    /** Quanto tocou de verdade. -1 = anotado por uma versão que ainda não media. */
+    @androidx.room.ColumnInfo(defaultValue = "-1") val listenedMs: Long = -1
 )
+
+data class TopSong(val title: String, val artist: String, val uri: String, val cover: String?, val plays: Int, val ms: Long)
+data class TopArtist(val artist: String, val cover: String?, val plays: Int, val ms: Long)
+data class Totals(val plays: Int, val songs: Int, val artists: Int, val ms: Long)
+
+/** Conta como ouvida a partir de 30 segundos, a mesma régua dos outros serviços. */
+private const val HEARD = "playedAt >= :since AND (listenedMs >= 30000 OR listenedMs = -1)"
 
 @Dao
 interface MusicHistoryDao {
     @Insert
-    suspend fun insert(entry: MusicHistoryEntry)
+    suspend fun insert(entry: MusicHistoryEntry): Long
+
+    @Query("UPDATE music_history_entry SET listenedMs = :ms WHERE rowId = :id")
+    suspend fun setListened(id: Long, ms: Long)
+
+    @Query("SELECT title, artist, MAX(uri) AS uri, MAX(albumArtUri) AS cover, COUNT(*) AS plays, SUM(MAX(listenedMs, 0)) AS ms FROM music_history_entry WHERE $HEARD GROUP BY title, artist ORDER BY plays DESC, ms DESC LIMIT 10")
+    suspend fun topSongs(since: Long): List<TopSong>
+
+    @Query("SELECT artist, MAX(albumArtUri) AS cover, COUNT(*) AS plays, SUM(MAX(listenedMs, 0)) AS ms FROM music_history_entry WHERE $HEARD AND artist != '' GROUP BY artist ORDER BY plays DESC, ms DESC LIMIT 5")
+    suspend fun topArtists(since: Long): List<TopArtist>
+
+    @Query("SELECT COUNT(*) AS plays, COUNT(DISTINCT title || artist) AS songs, COUNT(DISTINCT artist) AS artists, COALESCE(SUM(MAX(listenedMs, 0)), 0) AS ms FROM music_history_entry WHERE $HEARD")
+    suspend fun totals(since: Long): Totals
+
+    @Query("SELECT * FROM music_history_entry ORDER BY playedAt")
+    suspend fun all(): List<MusicHistoryEntry>
 
     // Lista deduplicada por faixa (uri), mostrando só a reprodução mais recente de cada uma.
     @Query(
@@ -47,11 +71,6 @@ interface MusicHistoryDao {
 
 class MusicHistoryRepository(private val dao: MusicHistoryDao) {
     val recent: Flow<List<MusicHistoryEntry>> = dao.recent()
-
-    suspend fun record(title: String, artist: String, uri: String, albumArtUri: String?, now: Long = System.currentTimeMillis()) {
-        if (title.isBlank()) return
-        dao.insert(MusicHistoryEntry(title = title, artist = artist, uri = uri, albumArtUri = albumArtUri, playedAt = now))
-    }
 
     suspend fun clear() = dao.clear()
 }

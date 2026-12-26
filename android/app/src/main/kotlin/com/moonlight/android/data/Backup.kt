@@ -10,7 +10,8 @@ import kotlinx.serialization.json.Json
 object Backup {
     @Serializable data class Song(val title: String, val artist: String, val uri: String, val cover: String? = null)
     @Serializable data class Album(val name: String, val about: String = "", val songs: List<Song>)
-    @Serializable data class File(val moonlight: Int = 1, val playlists: List<Album>, val library: String, val addons: List<String>, val music: List<String>)
+    @Serializable data class Heard(val title: String, val artist: String, val uri: String, val cover: String? = null, val at: Long, val ms: Long)
+    @Serializable data class File(val moonlight: Int = 1, val playlists: List<Album>, val library: String, val addons: List<String>, val music: List<String>, val heard: List<Heard> = emptyList())
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -21,7 +22,8 @@ object Backup {
         }
         return json.encodeToString(File.serializer(), File(1, lists, LibraryRepository(db.libraryDao()).exportJson(),
             db.addonSourceDao().observeAll().first().map { it.manifestUrl },
-            db.sourceDao().all().map { it.type }.filter { it != SourceType.SUBSONIC && it != SourceType.YOUTUBE }.distinct().map { it.name }))
+            db.sourceDao().all().map { it.type }.filter { it != SourceType.SUBSONIC && it != SourceType.YOUTUBE }.distinct().map { it.name },
+            db.musicHistoryDao().all().map { Heard(it.title, it.artist, it.uri, it.albumArtUri, it.playedAt, it.listenedMs) }))
     }
 
     /** Junta com o que já existe; rodar duas vezes não duplica nada. Devolve o que aconteceu, em palavras. */
@@ -37,6 +39,8 @@ object Backup {
             songs += p.songs.count { lists.addTrack(id, it.title, it.artist, it.uri, it.cover) }
         }
         LibraryRepository(db.libraryDao()).mergeFrom(f.library)
+        val old = db.musicHistoryDao().all().map { it.playedAt }.toSet()
+        f.heard.filter { it.at !in old }.forEach { db.musicHistoryDao().insert(MusicHistoryEntry(title = it.title, artist = it.artist, uri = it.uri, albumArtUri = it.cover, playedAt = it.at, listenedMs = it.ms)) }
         val have = db.sourceDao().all().map { it.type.name }
         f.music.filter { it !in have }.forEach { n -> runCatching { SourceType.valueOf(n) }.getOrNull()?.let { db.sourceDao().upsert(StreamSource(type = it, label = "")) } }
         val addons = AddonSourceManager.get(context)

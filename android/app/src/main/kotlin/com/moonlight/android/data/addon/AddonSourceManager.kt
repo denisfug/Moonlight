@@ -278,7 +278,7 @@ class AddonSourceManager(
                 val list = "mpegurl" in type || r.request.url.encodedPath.endsWith(".m3u8")
                 r.isSuccessful && "text/html" !in type && "application/json" !in type && (!list || r.peekBody(2048).string().trimStart('\uFEFF', ' ', '\n').startsWith("#EXTM3U"))
             }
-        }.getOrDefault(false)
+        }.onFailure { android.util.Log.w("CinemaLivre", "teste de ${s.url.take(120)}: $it") }.getOrDefault(false)
 
         // Um cliente só. Alguns sites barram quem não se identifica como navegador; servidor grátis demora a acordar.
         private const val KEEP = "X-Moonlight-Keep"

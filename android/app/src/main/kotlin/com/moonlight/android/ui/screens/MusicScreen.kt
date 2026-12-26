@@ -43,8 +43,11 @@ fun MusicScreen(navController: NavController) {
     val playback by pbVm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val history = remember { MusicHistoryRepository(MoonlightDatabase.get(ctx).musicHistoryDao()) }
-    val recent by history.recent.collectAsStateWithLifecycle(initialValue = emptyList())
-    val scope = rememberCoroutineScope()
+    val played by history.recent.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Limpar só esvazia esta fileira; a retrospectiva continua contando.
+    val keep = remember { ctx.getSharedPreferences("recent", 0) }
+    var since by remember { mutableStateOf(keep.getLong("since", 0)) }
+    val recent = remember(played, since) { played.filter { it.playedAt > since } }
 
     var query by remember { mutableStateOf("") }
     val shown = remember(tracks, query) {
@@ -88,13 +91,13 @@ fun MusicScreen(navController: NavController) {
                     QuickChip("Tocar tudo", Icons.Filled.PlayArrow, Yellow) { playFrom(0) },
                     QuickChip("Embaralhar", Icons.Filled.Shuffle, Periwinkle) { if (shown.isNotEmpty()) playFrom(shown.indices.random(), true) },
                     QuickChip("Playlists", Icons.Filled.QueueMusic, Pink) { navController.navigate("playlists") },
-                    QuickChip("Som", Icons.Filled.GraphicEq, Yellow) { navController.navigate("sound") }
+                    QuickChip("Retrospectiva", Icons.Filled.AutoAwesome, Yellow) { navController.navigate("recap") }
                 ),
                 side.padding(vertical = 8.dp)
             )
         }
         if (query.isBlank() && recent.isNotEmpty()) {
-            item { SectionTitle("Tocadas há pouco", side, "Limpar") { scope.launch { history.clear() } } }
+            item { SectionTitle("Tocadas há pouco", side, "Limpar") { since = System.currentTimeMillis(); keep.edit().putLong("since", since).apply() } }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(recent.take(20), key = { _, e -> e.rowId }) { i, e ->

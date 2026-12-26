@@ -3,4 +3,5 @@
 - Cinema livre: filmes clássicos que tocam direto, já vem no app
 - Ao tocar em Assistir, só aparecem os links que passaram no teste
 - Audius, rádios ao vivo e Internet Archive na busca de música
+- Retrospectiva: o que você mais ouviu no mês, no ano e desde sempre
 - Salvar e restaurar uma cópia das playlists, favoritos e fontes

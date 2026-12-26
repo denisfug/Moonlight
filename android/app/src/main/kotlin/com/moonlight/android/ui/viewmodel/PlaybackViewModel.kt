@@ -11,12 +11,6 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
-import com.moonlight.android.data.LastFmApi
-import com.moonlight.android.data.ListenBrainzApi
-import com.moonlight.android.data.MoonlightDatabase
-import com.moonlight.android.data.MusicHistoryRepository
-import com.moonlight.android.data.ScrobbleConfig
-import com.moonlight.android.data.ScrobbleSettings
 import com.moonlight.android.data.online.OnlineTrack
 import com.moonlight.android.service.MoonlightPlaybackService
 import kotlinx.coroutines.Dispatchers
@@ -77,22 +71,10 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
 
-    // Histórico de reprodução musical (não aplicável a rádio — sem faixa fixa).
-    private val historyRepo: MusicHistoryRepository by lazy {
-        MusicHistoryRepository(MoonlightDatabase.get(getApplication<Application>().applicationContext).musicHistoryDao())
-    }
-
-    private val scrobbleSettings: ScrobbleSettings by lazy {
-        ScrobbleSettings(getApplication<Application>().applicationContext)
-    }
-    private var cachedScrobbleConfig: ScrobbleConfig = ScrobbleConfig()
-
     init {
         connectController()
-        viewModelScope.launch { scrobbleSettings.config.collect { cachedScrobbleConfig = it } }
-        // Posição 4x por segundo (letra sincronizada precisa); scrobble conta 1x por segundo.
+        // Posição 4x por segundo: a letra sincronizada precisa.
         viewModelScope.launch {
-            var ticks = 0
             while (true) {
                 delay(250)
                 val c = controller ?: continue
@@ -100,7 +82,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                     _position.value = c.currentPosition
                     val d = c.duration.coerceAtLeast(0)
                     if (d != _state.value.durationMs) _state.value = _state.value.copy(durationMs = d)
-                    if (++ticks % 4 == 0) advanceScrobbleTracker(_state.value)
                 }
             }
         }
@@ -167,19 +148,15 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             _state.value = _state.value.copy(uri = item.mediaId, durationMs = 0, error = null)
             _position.value = 0
             refreshQueue()
-            val m = item.mediaMetadata
-            if (!_state.value.isRadio && item.mediaId.isNotBlank()) viewModelScope.launch {
-                historyRepo.record(
-                    title = m.title?.toString() ?: "", artist = m.artist?.toString() ?: "",
-                    uri = item.mediaId, albumArtUri = m.artworkUri?.toString()
-                )
-            }
         }
         override fun onPlayerError(error: PlaybackException) {
             val cause = generateSequence<Throwable>(error) { it.cause }.last()
             _state.value = _state.value.copy(
                 isLoading = false, isPlaying = false,
-                error = cause.message?.take(140) ?: "Não consegui tocar esta faixa"
+                error = when {
+                    "Response code: 4" in cause.message.orEmpty() -> "O link desta música foi recusado. Pegando outro..."
+                    else -> cause.message?.take(140) ?: "Não consegui tocar esta faixa"
+                }
             )
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -208,12 +185,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                 artist = artist,
                 albumArtUri = metadata.artworkUri?.toString()
             )
-            resetScrobbleTrackerIfNewTrack(
-                title = title,
-                artist = artist,
-                album = metadata.albumTitle?.toString(),
-                isRadio = _state.value.isRadio
-            )
         }
     }
 
@@ -221,7 +192,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     fun play(uri: String, title: String, artist: String = "", albumArtUri: String? = null, isRadio: Boolean = false) {
         _state.value = _state.value.copy(isRadio = isRadio)
         start(listOf(playableItem(uri, title, artist, albumArtUri)), 0)
-        resetScrobbleTrackerIfNewTrack(title = title, artist = artist, album = null, isRadio = isRadio)
     }
 
     /** Toca uma fila a partir de [startIndex]; o fade entre faixas depende de haver próxima. */
@@ -283,86 +253,6 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
             else -> Player.REPEAT_MODE_OFF
-        }
-    }
-
-    // ── Scrobble (Last.fm + ListenBrainz) ──────────────────────────────
-    // Ver data/LastFmApi.kt, data/ListenBrainzApi.kt, data/ScrobbleSettings.kt
-    // e docs/MOCHY_MUSIC_COMPARISON.md. Regra oficial de elegibilidade
-    // (idêntica nas duas plataformas): a faixa precisa ter mais de 30s, e
-    // ter sido efetivamente REPRODUZIDA (não cronômetro de parede — pausas
-    // e buscas não contam) por pelo menos metade de sua duração ou 4
-    // minutos, o que ocorrer primeiro.
-
-    private data class ScrobbleTrack(
-        val key: String,
-        val title: String,
-        val artist: String,
-        val album: String?,
-        val startedAtEpochSec: Long,
-        var playedMs: Long = 0L,
-        var submitted: Boolean = false
-    )
-
-    private var scrobbleTrack: ScrobbleTrack? = null
-
-    private fun resetScrobbleTrackerIfNewTrack(title: String, artist: String, album: String?, isRadio: Boolean) {
-        if (isRadio || title.isBlank()) {
-            scrobbleTrack = null
-            return
-        }
-        val key = "$title|$artist"
-        if (scrobbleTrack?.key == key) return
-        scrobbleTrack = ScrobbleTrack(
-            key = key,
-            title = title,
-            artist = artist,
-            album = album,
-            startedAtEpochSec = System.currentTimeMillis() / 1000
-        )
-    }
-
-    private fun advanceScrobbleTracker(state: PlaybackState) {
-        val t = scrobbleTrack ?: return
-        if (t.submitted || state.isRadio) return
-        t.playedMs += 1000L
-        val durationSec = state.durationMs / 1000
-        if (durationSec <= 30) return  // regra oficial: faixa precisa ter mais de 30s
-        val thresholdSec = minOf(durationSec / 2, 240L)
-        if (t.playedMs / 1000 >= thresholdSec) {
-            t.submitted = true
-            submitScrobble(t)
-        }
-    }
-
-    private fun submitScrobble(t: ScrobbleTrack) {
-        val cfg = cachedScrobbleConfig
-        if (!cfg.lastfmReady && !cfg.listenBrainzReady) return
-        viewModelScope.launch(Dispatchers.IO) {
-            if (cfg.lastfmReady) {
-                runCatching {
-                    LastFmApi.scrobble(
-                        apiKey = cfg.lastfmApiKey,
-                        apiSecret = cfg.lastfmApiSecret,
-                        sessionKey = cfg.lastfmSessionKey!!,
-                        artist = t.artist,
-                        track = t.title,
-                        album = t.album,
-                        timestampSec = t.startedAtEpochSec
-                    )
-                }
-            }
-            if (cfg.listenBrainzReady) {
-                runCatching {
-                    ListenBrainzApi.submitListen(
-                        token = cfg.listenBrainzToken!!,
-                        artist = t.artist,
-                        track = t.title,
-                        album = t.album,
-                        listenedAtSec = t.startedAtEpochSec
-                    )
-                }
-            }
         }
     }
 

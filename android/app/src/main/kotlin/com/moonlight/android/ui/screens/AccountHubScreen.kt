@@ -102,6 +102,7 @@ fun AccountHubScreen(navController: NavController) {
                 (if (fx.enabled) "EQ ${fx.preset?.label ?: "personalizado"}" else "EQ desligado") + if (mix) " · transição ligada" else " · sem transição",
                 Icons.Filled.GraphicEq, Yellow, go("sound")
             )
+            Line("Retrospectiva", "O que você mais ouviu", Icons.Filled.AutoAwesome, Yellow, go("recap"))
             Line("Last.fm e ListenBrainz", "Registrar o que você ouve", Icons.Filled.Headset, Pink, go("scrobble"))
             Line("Mais fontes de música", "Audius, rádios ao vivo, Navidrome", Icons.Filled.Storefront, Periwinkle, go("sources"))
             Line("Biblioteca do Mochy", imported ?: "Trazer playlists e curtidas", Icons.Filled.Download, Yellow) { playlistsVm.importFromMochy() }

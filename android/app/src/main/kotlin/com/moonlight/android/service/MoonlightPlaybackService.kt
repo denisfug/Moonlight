@@ -43,6 +43,7 @@ class MoonlightPlaybackService : MediaSessionService() {
     private lateinit var player: ExoPlayer
     private lateinit var mediaSession: MediaSession
     private lateinit var fade: FadeEngine
+    private lateinit var log: ListenLog
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var retries = 0
     private var lastFail = 0L
@@ -55,6 +56,7 @@ class MoonlightPlaybackService : MediaSessionService() {
 
         scope.launch { OnlineMusic.warmUp() }
         fade = FadeEngine(player, LoudnessReader(applicationContext, dataSource()), scope).also { it.start() }
+        log = ListenLog(applicationContext, player, scope).also { it.start() }
         scope.launch { AppPrefs(this@MoonlightPlaybackService).autoMix.collect { fade.enabled = it } }
 
         player.addListener(object : Player.Listener {
@@ -159,6 +161,7 @@ class MoonlightPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        log.stop()
         scope.cancel()
         fade.release()
         AudioFx.release()

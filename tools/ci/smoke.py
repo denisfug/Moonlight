@@ -247,10 +247,16 @@ if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
 if "[loja]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     install(NEW); adb("logcat", "-c"); launch(); tap("Depois", tries=2)
     tap("Filmes", last=True); time.sleep(8); shot("70_filmes"); note("filmes:", texts(20))
-    sh("input", "tap", 200, 1150); time.sleep(6); shot("71_filme"); note("filme:", texts(12)); tap("Assistir"); time.sleep(12); shot("72_opcoes"); note("opcoes:", texts(16))
-    hit = [x for x in nodes() if (x.get("text") or "").startswith("Cinema livre")]
-    if hit:
-        x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); time.sleep(15); shot("73_video")
+    for u in ("https://archive.org/metadata/night_of_the_living_dead", "https://archive.org/metadata/CC_1915_02_01_HisNewJob"):
+        r = subprocess.run(["curl", "-sL", "-m", "20", "-w", "\n%{http_code} %{url_effective}", u], capture_output=True, text=True).stdout
+        note(u, r[-90:], re.findall(r'"name":"([^"]*mp4)"', r)[:4], len(r))
+    for i, x in enumerate((200, 540)):
+        sh("input", "tap", x, 1150); time.sleep(8); shot(f"71_filme{i}"); note("filme:", texts(12)); tap("Assistir"); time.sleep(15); shot(f"72_opcoes{i}"); note("opcoes:", texts(16))
+        hit = [n for n in nodes() if (n.get("text") or "").startswith("Cinema livre")]
+        if hit:
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); time.sleep(20); shot(f"73_video{i}"); back(); time.sleep(1)
+        launch(); tap("Filmes", last=True); time.sleep(5)
+    note("\n".join(l[-260:] for l in adb("logcat", "-d", "-s", "CinemaLivre").splitlines()[:12]))
     launch(); tap("Filmes", last=True); time.sleep(3); tap("Loja"); time.sleep(2); shot("74_loja")
     for i in range(6):
         if not tap("Adicionar", tries=1): swipe(1700, 700)
@@ -270,6 +276,11 @@ if "[loja]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
         if not hit: note("SEM", title); continue
         y = int(re.findall(r"\d+", hit[0].get("bounds"))[3]); shot("81_" + title.split()[0]); sh("input", "tap", 450, y + 110); time.sleep(12); shot("82_" + title.split()[0])
         note(title, re.findall(r"state=PlaybackState \{state=[^,]*, position=\d+", sh("dumpsys", "media_session"))[:2], texts(8)); back(); time.sleep(2)
+    # Um filme de outro catálogo que existe no acervo tem de aparecer sozinho.
+    launch(); tap("Filmes", last=True); time.sleep(5); tap("Buscar em Filmes"); sh("input", "text", "night%sof%sthe%sliving%sdead"); sh("input", "keyevent", 66); time.sleep(12); shot("90_busca_filme"); note("busca filme:", texts(20))
+    hit = [n for n in nodes() if "Night of the Living Dead" in (n.get("text") or "")]
+    note("achados:", [(n.get("text"), n.get("bounds")) for n in hit][:6])
+    launch(); tap("Retrospectiva"); time.sleep(2); shot("91_recap"); note("recap:", texts(20)); swipe(1700, 500); shot("92_recap")
     launch(); tap("Conta", last=True); swipe(1800, 500); swipe(1800, 500); shot("83_conta"); tap("Salvar cópia"); time.sleep(3); shot("84_salvar"); note("salvar:", texts(12)); tap("Save") or tap("SAVE"); time.sleep(3); shot("85_salvo"); note("conta:", texts(30))
     tap("Restaurar cópia"); time.sleep(3); shot("86_abrir"); tap("moonlight-copia.json"); time.sleep(8); shot("87_restaurado"); note("conta:", texts(30))
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash")

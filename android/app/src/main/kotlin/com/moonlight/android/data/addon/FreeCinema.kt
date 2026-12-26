@@ -28,7 +28,17 @@ object FreeCinema : Interceptor {
     )
     private const val ALL = "(collection:feature_films OR collection:SciFi_Horror OR collection:Comedy_Films OR collection:Film_Noir OR collection:silent_films)"
 
-    override fun intercept(chain: Interceptor.Chain): Response {
+    /** Só o que tem arquivo que toca no celular, e sem os filmes de apelação que lideram os downloads. */
+    private const val GOOD = "mediatype:movies AND (format:\"h.264\" OR format:\"512Kb MPEG4\" OR format:\"MPEG4\") AND NOT title:(sex OR nude OR naked OR striptease)"
+
+    override fun intercept(chain: Interceptor.Chain): Response = try {
+        answer(chain)
+    } catch (e: Exception) {
+        if (chain.request().url.host == HOST) android.util.Log.w("CinemaLivre", "${chain.request().url.encodedPath}: $e")
+        throw if (e is java.io.IOException) e else java.io.IOException(e)
+    }
+
+    private fun answer(chain: Interceptor.Chain): Response {
         val req = chain.request()
         if (req.url.host != HOST) return chain.proceed(req)
         fun ask(url: String): JsonObject = chain.proceed(req.newBuilder().url(url).build()).use {
@@ -41,11 +51,12 @@ object FreeCinema : Interceptor {
             "catalog" -> {
                 val text = p.getOrNull(3)?.substringAfter("search=", "")?.replace(Regex("[^\\p{L}\\p{N} ]"), " ")?.trim().orEmpty()
                 val where = if (text.isNotBlank()) "title:($text) AND $ALL" else shelves.firstOrNull { it.first == p[2] }?.third ?: ALL
-                catalog(ask("https://archive.org/advancedsearch.php?q=${Uri.encode("$where AND mediatype:movies")}" +
+                catalog(ask("https://archive.org/advancedsearch.php?q=${Uri.encode("$where AND $GOOD")}" +
                     listOf("identifier", "title", "year").joinToString("") { "&fl%5B%5D=$it" } + "&sort%5B%5D=downloads+desc&rows=50&output=json"))
             }
             "meta" -> meta(p[2], ask("https://archive.org/metadata/${p[2].removePrefix("ia:")}"))
-            else -> streams(p[2], ask("https://archive.org/metadata/${p[2].removePrefix("ia:")}"))
+            else -> (if (p[2].startsWith("ia:")) p[2] else twin(p[2], ::ask))?.let { streams(it, ask("https://archive.org/metadata/${it.removePrefix("ia:")}")) }
+                ?: buildJsonObject { putJsonArray("streams") {} }
         }
         return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
             .body(body.toString().toResponseBody("application/json".toMediaType())).build()
@@ -55,7 +66,10 @@ object FreeCinema : Interceptor {
         put("id", "moonlight.cinemalivre"); put("version", "1.0.0"); put("name", "Cinema livre")
         put("description", "Filmes do acervo do Internet Archive")
         putJsonArray("types") { add("movie") }
-        putJsonArray("resources") { add("catalog"); add("meta"); add("stream") }
+        putJsonArray("resources") { add("catalog"); add("meta")
+            // Vídeo também para filmes de outros catálogos: se existir no acervo, aparece sozinho.
+            addJsonObject { put("name", "stream"); putJsonArray("types") { add("movie") }; putJsonArray("idPrefixes") { add("ia:"); add("tt") } }
+        }
         putJsonArray("idPrefixes") { add("ia:") }
         putJsonArray("catalogs") {
             shelves.forEach { (id, name, _) -> addJsonObject { put("type", "movie"); put("id", id); put("name", name) } }
@@ -64,6 +78,24 @@ object FreeCinema : Interceptor {
                 putJsonArray("extra") { addJsonObject { put("name", "search"); put("isRequired", true) } }
             }
         }
+    }
+
+    /** O mesmo filme no acervo, a partir do código do IMDb. Exige título igual e ano igual: remake tem o mesmo nome. */
+    private fun twin(imdb: String, ask: (String) -> JsonObject): String? {
+        val m = ask("https://v3-cinemeta.strem.io/meta/movie/$imdb.json")["meta"] as? JsonObject ?: return null
+        val name = m.text("name"); val year = m.text("releaseInfo").ifBlank { m.text("year") }.take(4)
+        val words = name.replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+        if (words.isBlank() || year.length != 4) return null
+        val found = ask("https://archive.org/advancedsearch.php?q=${Uri.encode("title:($words) AND $ALL AND $GOOD")}" +
+            listOf("identifier", "title", "year").joinToString("") { "&fl%5B%5D=$it" } + "&sort%5B%5D=downloads+desc&rows=20&output=json")
+        return ((found["response"] as? JsonObject)?.get("docs") as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+            .firstOrNull { sameFilm(name, year, it.text("title"), it.text("year")) }?.let { "ia:" + it.text("identifier") }
+    }
+
+    fun sameFilm(name: String, year: String, title: String, titleYear: String): Boolean {
+        fun plain(t: String) = java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\([^)]*\\)|\\[[^]]*]"), " ").replace(Regex("\\b$year\\b"), " ").replace(Regex("[^a-z0-9]+"), " ").trim().removePrefix("the ")
+        return plain(name) == plain(title) && (titleYear.take(4) == year || year in title)
     }
 
     private fun poster(id: String) = "https://archive.org/services/img/$id"
