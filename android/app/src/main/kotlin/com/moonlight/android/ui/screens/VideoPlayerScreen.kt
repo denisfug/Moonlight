@@ -75,6 +75,7 @@ class VideoPlayerStateViewModel(
     suspend fun resumePositionMs(): Long = dao.findProgress(itemId, videoId)?.positionMs ?: 0L
 
     fun saveProgress(name: String, poster: String, positionMs: Long, durationMs: Long) {
+        if (type == "tv") return
         viewModelScope.launch {
             repo.updateProgress(
                 com.moonlight.android.data.LibraryItem(

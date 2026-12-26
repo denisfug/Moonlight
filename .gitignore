@@ -13,3 +13,4 @@ assets/audio/bg/*.mp3
 # Chaves de assinatura: nunca no repositório
 *.p12
 chave-moonlight*
+__pycache__/

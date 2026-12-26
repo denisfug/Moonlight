@@ -1,3 +1,4 @@
 - Baixar filmes e episódios: dá para assistir enquanto baixa e também sem internet
 - Limite de 3 GB, e o app apaga sozinho 1 dia depois que você termina, ou com 7 dias parado
 - Baixa só no Wi-Fi, a não ser que você mude em Baixados
+- TV ao vivo: canais públicos passam no app, e os comerciais abrem no site ou app da emissora

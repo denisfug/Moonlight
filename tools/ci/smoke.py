@@ -257,6 +257,12 @@ if "[baixar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_out
         o = [n for n in nodes() if (n.get("text") or "").startswith("Cinema livre")]; low = [n for n in o if "240p" in n.get("text")] or o[-1:]
         if low: x1, y1, x2, y2 = map(int, re.findall(r"\d+", low[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2)
         return [n.get("text") for n in low]
+    for u in ("tvbrasil-stream.ebc.com.br/index.m3u8", "player-tvcultura.stream.uol.com.br/live/tvcultura.m3u8", "canaleducacao-stream.ebc.com.br/index.m3u8", "canalgov-stream.ebc.com.br/index.m3u8", "stream3.camara.gov.br/tv1/manifest.m3u8", "canallibras-stream.ebc.com.br/mux_video_ts/index-1.m3u8", "streaming.procergs.com.br:8443/tve/stve/playlist.m3u8", "globoplay.globo.com/agora-na-tv/", "mais.sbt.com.br/", "www.recordplus.com/", "bandplay.com/", "www.redetv.uol.com.br/aovivo", "www12.senado.leg.br/tv", "pluto.tv/"):
+        note(u, subprocess.run(["curl", "-sL", "-m", "15", "-A", "Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile", "-o", "/dev/null", "-w", "%{http_code} %{content_type} %{url_effective}", "https://" + u], capture_output=True, text=True).stdout[:160])
+    tap("Filmes", last=True); time.sleep(4); shot("20_filmes"); tap("TV ao vivo"); time.sleep(14); shot("21_tv"); note("tv:", texts(30))
+    ch = [n.get("text") for n in nodes() if n.get("text") in ("TV Brasil", "TV Cultura", "Canal Gov", "TV Câmara", "Canal Libras", "Canal Educação", "TVE RS")]
+    for c in ch[:3]:
+        tap(c); time.sleep(16); shot("22_" + c.replace(" ", "")); note(c, texts(5)); back(); time.sleep(2)
     film_page("night of the living dead", "Night of the Living Dead"); shot("01_pagina"); note("pagina:", texts(8)); tap("Baixar"); time.sleep(14); shot("02_qual"); note("opcoes:", texts(14)); note("escolhi", option()); time.sleep(20); shot("03_baixando"); note("pagina:", texts(8), disk())
     tap("Baixando"); time.sleep(3); shot("04_baixados"); note("baixados:", texts(16), disk()); time.sleep(15); note("baixados:", texts(6), disk())
     note("servico:", re.findall(r"foregroundId=\d+|types=\S+", sh("dumpsys", "activity", "services", PKG))[:4])
