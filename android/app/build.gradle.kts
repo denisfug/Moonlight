@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     kotlin("android")
@@ -34,7 +36,7 @@ android {
         }
         if (ownKey != null) create("own") {
             val f = File(System.getenv("RUNNER_TEMP") ?: System.getProperty("java.io.tmpdir"), "moonlight.p12")
-            f.writeBytes(java.util.Base64.getMimeDecoder().decode(ownKey.substringAfter(':')))
+            f.writeBytes(Base64.getMimeDecoder().decode(ownKey.substringAfter(':')))
             storeFile = f
             storeType = "PKCS12"
             storePassword = ownKey.substringBefore(':')

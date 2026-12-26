@@ -63,7 +63,7 @@ fun StoreScreen(navController: NavController, startWithMusic: Boolean) {
             Choice("Filmes e séries", !showMusic, Modifier.weight(1f)) { showMusic = false }
             Choice("Música", showMusic, Modifier.weight(1f)) { showMusic = true }
         }
-        Text("Tudo grátis. Toque em Adicionar e pronto.", style = MaterialTheme.typography.bodyMedium, color = LocalRetro.current.inkSoft)
+        Text("Tudo de graça, com um toque.", style = MaterialTheme.typography.bodyMedium, color = LocalRetro.current.inkSoft)
         if (showMusic) MusicStore() else FilmStore(navController)
     }
 }
