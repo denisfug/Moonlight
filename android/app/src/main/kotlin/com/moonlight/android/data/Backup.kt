@@ -45,6 +45,6 @@ object Backup {
         f.music.filter { it !in have }.forEach { n -> runCatching { SourceType.valueOf(n) }.getOrNull()?.let { db.sourceDao().upsert(StreamSource(type = it, label = "")) } }
         val addons = AddonSourceManager.get(context)
         val missed = f.addons.count { !addons.add(it).ok }
-        return "Voltaram ${f.playlists.size} playlists e $songs músicas" + if (missed > 0) ". $missed fontes não responderam" else ""
+        return "Voltaram: playlists ${f.playlists.size}, músicas $songs" + if (missed > 0) ". $missed fontes não responderam" else ""
     }
 }

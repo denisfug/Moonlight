@@ -72,6 +72,19 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
+      # A chave de verdade só existe no segredo; aqui uma descartável prova que o caminho dela compila e assina.
+      - name: Ensaiar com uma chave descartável
+        if: contains(github.event.head_commit.message, '[chave]')
+        run: |
+          mkdir /tmp/k && keytool -genkeypair -keystore /tmp/k/x.p12 -storetype PKCS12 -storepass ensaio123 -alias moonlight -keyalg RSA -validity 30 -dname CN=Ensaio
+          export CHAVE="ensaio123:$(base64 -w0 /tmp/k/x.p12)"
+          cp android/app/build/outputs/apk/release/app-release.apk /tmp/k/guardado.apk
+          (cd android && ./gradlew assembleRelease --no-daemon -q) && cp android/app/build/outputs/apk/release/app-release.apk /tmp/k/a.apk
+          python3 tools/ci/profiles.py /tmp/k/a.apk /tmp/k
+          BT=$(ls -d $ANDROID_HOME/build-tools/3* | tail -1); $BT/aapt2 dump packagename /tmp/k/a.apk; $BT/apksigner verify --print-certs /tmp/k/a.apk | grep DN
+          $BT/aapt2 dump packagename /tmp/k/a.apk | grep -qx com.moonlight.android && $BT/apksigner verify --print-certs /tmp/k/a.apk | grep -q CN=Ensaio && echo ENSAIO-OK
+          cp /tmp/k/guardado.apk android/app/build/outputs/apk/release/app-release.apk
+
       - name: Get version
         id: version
         run: |

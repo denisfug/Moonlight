@@ -36,6 +36,7 @@ private fun Span.since(): Long = if (this == Span.ALL) 0 else Calendar.getInstan
 }.timeInMillis
 
 private fun time(ms: Long): String { val min = ms / 60_000; return if (min < 120) "$min min" else "${min / 60} horas" }
+private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
 private fun times(n: Int) = if (n == 1) "1 vez" else "$n vezes"
 
 /** O que mais tocou, contado aqui no aparelho. Vale para tudo que toca no app, venha de onde vier. */
@@ -64,7 +65,7 @@ fun RecapScreen(navController: NavController) {
         RetroCard(Modifier.fillMaxWidth(), fill = Yellow) {
             Column(Modifier.padding(20.dp)) {
                 Text(time(r.totals.ms), style = MaterialTheme.typography.displaySmall, color = OnColor)
-                Text("${r.totals.songs} músicas de ${r.totals.artists} artistas", style = MaterialTheme.typography.titleMedium, color = OnColor)
+                Text("${count(r.totals.songs, "música")} de ${count(r.totals.artists, "artista")}", style = MaterialTheme.typography.titleMedium, color = OnColor)
             }
         }
         if (r.artists.isNotEmpty()) {

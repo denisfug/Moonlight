@@ -128,7 +128,7 @@ object FreeCinema : Interceptor {
             (root["files"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
                 .filter { it.text("name").lowercase().endsWith(".mp4") }
                 .sortedWith(compareBy({ it.text("source") == "original" }, { -(it.text("height").toIntOrNull() ?: 0) }))
-                .take(4).forEach { f ->
+                .distinctBy { it.text("height") + "/" + it.text("format") }.take(4).forEach { f ->
                     addJsonObject {
                         val h = f.text("height"); val mb = (f.text("size").toLongOrNull() ?: 0) / 1_000_000
                         put("name", "Cinema livre" + if (h.isNotBlank()) " · ${h}p" else "")
