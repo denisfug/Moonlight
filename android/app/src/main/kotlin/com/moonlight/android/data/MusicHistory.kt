@@ -29,8 +29,8 @@ data class TopSong(val title: String, val artist: String, val uri: String, val c
 data class TopArtist(val artist: String, val cover: String?, val plays: Int, val ms: Long)
 data class Totals(val plays: Int, val songs: Int, val artists: Int, val ms: Long)
 
-/** Conta como ouvida a partir de 30 segundos, a mesma régua dos outros serviços. */
-private const val HEARD = "playedAt >= :since AND (listenedMs >= 30000 OR listenedMs = -1)"
+/** Conta como ouvida a partir de 30 segundos, a mesma régua dos outros serviços. Rádio ao vivo não é música nem artista. */
+private const val HEARD = "playedAt >= :since AND (listenedMs >= 30000 OR listenedMs = -1) AND artist NOT LIKE 'Ao vivo%'"
 
 @Dao
 interface MusicHistoryDao {

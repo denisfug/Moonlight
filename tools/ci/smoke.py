@@ -244,6 +244,25 @@ if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
     launch(); tap("Filmes", last=True); time.sleep(5); shot("64_continuar"); note("continuar:", texts(12))
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); web.kill(); raise SystemExit
 
+if "[migra]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    # Atualiza por cima de uma versão com playlist, salva a cópia, reinstala do zero e restaura.
+    adb("root"); time.sleep(4); adb("wait-for-device"); install("/tmp/old.apk"); launch(); tap("Primeira Volta"); time.sleep(4); sh("am", "force-stop", PKG)
+    db = f"/data/data/{PKG}/databases/moonlight.db"
+    def sql(q): return sh("sqlite3", db, f"'{q}'").strip()
+    sql('insert into playlist(name,createdAt) values("Minha playlist",1)')
+    for i in range(4): sql(f'insert into playlist_item(playlistId,title,artist,uri,position,addedAt) values(1,"Faixa {i}","Banda","youtube:abc{i}",{i},{i})')
+    sh(f"chown $(stat -c %u:%g {db}) {db}*; restorecon {db}*"); note("banco antigo:", sql("pragma user_version"))
+    note("por cima:", adb("install", "-r", NEW).split()[-1:]); adb("logcat", "-c"); launch(); tap("Depois", tries=2); shot("01_musica"); tap("Playlists"); time.sleep(2); note("playlists:", texts(12)); shot("02_playlists")
+    launch(); tap("Retrospectiva"); time.sleep(2); note("recap:", texts(14))
+    launch(); tap("Conta", last=True); swipe(1800, 500); swipe(1800, 500); tap("Salvar cópia"); time.sleep(3); tap("SAVE"); time.sleep(3)
+    install(NEW); launch(); tap("Depois", tries=2); tap("Conta", last=True); swipe(1800, 500); swipe(1800, 500); tap("Restaurar cópia"); time.sleep(3); tap("moonlight-copia.json"); time.sleep(8); note("restaurada:", [t for t in texts(40) if "Voltaram" in t or "cópia" in t])
+    launch(); tap("Playlists"); time.sleep(2); note("playlists:", texts(12))
+    launch(); tap("Filmes", last=True); time.sleep(3); tap("Loja"); time.sleep(1); tap("Adicionar"); time.sleep(6); launch(); tap("Filmes", last=True); time.sleep(5)
+    tap("Buscar em Filmes"); sh("input", "text", "night%sof%sthe%sliving%sdead"); sh("input", "keyevent", 66); time.sleep(12)
+    hit = [n for n in nodes() if "Night of the Living Dead" in (n.get("text") or "")]; y = [int(re.findall(r"\d+", n.get("bounds"))[1]) for n in hit]
+    if len(y) > 2 and max(y) > min(y) + 300: sh("input", "tap", 200, max(y) - 250); time.sleep(8); note("filme:", texts(8)); tap("Assistir"); time.sleep(16); shot("03_gemeo"); note("opcoes:", texts(12))
+    raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); note("\n".join(l[-260:] for l in raw.splitlines() if "CinemaLivre" in l)[:1500]); raise SystemExit
+
 if "[loja]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     install(NEW); adb("logcat", "-c"); launch(); tap("Depois", tries=2)
     tap("Filmes", last=True); time.sleep(8); shot("70_filmes"); note("filmes:", texts(20))
