@@ -104,6 +104,17 @@ struct Harness {
 };
 }  // namespace
 
+TEST(webp_covers_decode)
+{
+    static const char raw[] = "\x52\x49\x46\x46\x3c\x00\x00\x00\x57\x45\x42\x50\x56\x50\x38\x20\x30\x00\x00\x00\xd0\x01\x00\x9d\x01\x2a\x08\x00\x08\x00\x00\xc0\x12\x25\xa0\x02\x74\xba\x01\xf8\x00\x03\xb0\x00\xfe\xf9\x36\xcf\xff\x3b\x06\xc4\xbb\x5e\x39\xff\xfb\x8f\x2f\xdc\x79\x7e\xe3\xcb\xff\x71\x40\x00";
+    ui::Image img;
+    CHECK(ui::decodeImage(std::string(raw, sizeof raw - 1), 4, 4, img));
+    CHECK_EQ(img.px.size(), size_t(16));
+    uint32_t p = img.px.empty() ? 0 : img.px[5];
+    CHECK(((p >> 16) & 255) > 180 && ((p >> 8) & 255) < 60);
+    CHECK(!ui::decodeImage(std::string(raw, 20), 4, 4, img));   // cut file
+}
+
 TEST(theme_light_dark_and_persisted)
 {
     std::string sb = t::scratch + "/appsb_theme";

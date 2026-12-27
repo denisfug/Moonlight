@@ -22,3 +22,4 @@ nenhum arquivo deles foi copiado.
 | [SDL2](https://libsdl.org) | zlib | Janela, teclado, mouse, controle e som |
 | [libmpv](https://mpv.io) | GPL-2.0-or-later (inclui FFmpeg) | Vídeo e arquivos de música que não são MP3. DLL separada, compilada por [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake) |
 | Cabeçalhos do mpv (`third_party/mpv`) | ISC | Compilação |
+| [libwebp](https://chromium.googlesource.com/webm/libwebp) (`third_party/libwebp`) | BSD-3-Clause | Capas em WebP (PC e PS4), só o decodificador |

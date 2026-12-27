@@ -7,7 +7,7 @@ project(MoonlightHB VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(ML_VERSION "01.50")
+set(ML_VERSION "01.60")
 
 set(ML_WARN -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Werror=return-type -Werror=uninitialized)
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>")
@@ -18,6 +18,12 @@ add_library(ml_mbedtls STATIC ${ML_MBEDTLS_SOURCES})
 target_include_directories(ml_mbedtls PUBLIC third_party/mbedtls/include src/net/mbedtls_cfg PRIVATE third_party/mbedtls/library)
 target_compile_definitions(ml_mbedtls PUBLIC "MBEDTLS_USER_CONFIG_FILE=\"ml_mbedtls_user_config.h\"")
 target_compile_options(ml_mbedtls PRIVATE -w)
+
+# ---------------------------------------------------------------- libwebp 1.4.0 (BSD-3), decoder only: film posters come as WebP
+file(GLOB ML_WEBP_SOURCES ${CMAKE_SOURCE_DIR}/third_party/libwebp/src/*/*.c)
+add_library(ml_webp STATIC ${ML_WEBP_SOURCES})
+target_include_directories(ml_webp PRIVATE third_party/libwebp PUBLIC third_party/libwebp/src)
+target_compile_options(ml_webp PRIVATE -w)
 
 # ---------------------------------------------------------------- portable core (no platform code)
 add_library(ml_core STATIC
@@ -87,7 +93,7 @@ add_library(ml_ui STATIC
     src/app/screens_vipstore.cpp
     src/recommend/recommend.cpp
 )
-target_link_libraries(ml_ui PUBLIC ml_core)
+target_link_libraries(ml_ui PUBLIC ml_core PRIVATE ml_webp)
 target_compile_options(ml_ui PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${ML_WARN}>")
 target_compile_definitions(ml_ui PRIVATE ML_VERSION="${ML_VERSION}")
 

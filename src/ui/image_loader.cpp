@@ -1,6 +1,7 @@
 #include "ui/image_loader.hpp"
 
 #include <cstdio>
+#include <webp/decode.h>
 #include <cstdlib>
 
 extern "C" {
@@ -14,9 +15,14 @@ bool decodeImage(const std::string &bytes, int w, int h, Image &out)
 {
     if (bytes.empty() || w <= 0 || h <= 0 || bytes.size() > 0x7FFFFFFF) return false;
     int sw = 0, sh = 0, comp = 0;
-    unsigned char *px = stbi_load_from_memory(reinterpret_cast<const unsigned char *>(bytes.data()), int(bytes.size()), &sw, &sh, &comp, 3);
+    const bool webp = bytes.size() > 12 && bytes.compare(0, 4, "RIFF") == 0 && bytes.compare(8, 4, "WEBP") == 0;
+    const auto *raw = reinterpret_cast<const unsigned char *>(bytes.data());
+    if (webp && (!WebPGetInfo(raw, bytes.size(), &sw, &sh) || int64_t(sw) * sh > 40LL * 1000 * 1000)) return false;
+    unsigned char *px = webp ? WebPDecodeRGB(raw, bytes.size(), &sw, &sh)
+                             : stbi_load_from_memory(raw, int(bytes.size()), &sw, &sh, &comp, 3);
+    auto release = [webp](unsigned char *p) { if (webp) WebPFree(p); else stbi_image_free(p); };
     if (!px) return false;
-    if (sw <= 0 || sh <= 0 || int64_t(sw) * sh > 40LL * 1000 * 1000) { stbi_image_free(px); return false; }
+    if (sw <= 0 || sh <= 0 || int64_t(sw) * sh > 40LL * 1000 * 1000) { release(px); return false; }
     // cover crop: scale so the image fills w x h, centred
     double scale = std::max(double(w) / sw, double(h) / sh);
     double cropW = w / scale, cropH = h / scale;
@@ -40,7 +46,7 @@ bool decodeImage(const std::string &bytes, int w, int h, Image &out)
             if (n) out.px[size_t(y) * w + x] = 0xFF000000u | (r / n) << 16 | (g / n) << 8 | (b / n);
         }
     }
-    stbi_image_free(px);
+    release(px);
     return true;
 }
 
