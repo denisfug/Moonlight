@@ -27,10 +27,10 @@ struct NavItem { Section s; Icon icon; const char *label; };
 // "Inicio (painel antigo)"/"Videos"/"Canais ao vivo"/"Biblioteca"/"Jogos"/
 // "Apoie o Moonlight"/"Fontes"), igual ao Light Tester/Testar video ja fazem.
 const NavItem kNav[] = {
-    {Section::Music, Icon::Music, "Musica"},
+    {Section::Music, Icon::Music, "Música"},
     {Section::Movies, Icon::Film, "Filmes"},
-    {Section::Series, Icon::Series, "Series"},
-    {Section::Settings, Icon::Settings, "Configuracoes"},
+    {Section::Series, Icon::Series, "Séries"},
+    {Section::Settings, Icon::Settings, "Ajustes"},
 };
 }  // namespace
 
@@ -90,8 +90,14 @@ bool App::init(std::string *error)
     regular_.reset(new Font(std::move(r)));
     bold_.reset(new Font(std::move(b)));
     if (!regular_->ok() || !bold_->ok()) {
-        if (error) *error = "fontes nao carregaram de " + platform.assetDir() + "/fonts";
+        if (error) *error = "fontes não carregaram de " + platform.assetDir() + "/fonts";
         return false;
+    }
+    // Letra dos títulos, a mesma do celular. Sem ela, os títulos ficam na Outfit.
+    std::string slab;
+    if (platform.fs().readFile(platform.assetDir() + "/fonts/AlfaSlabOne-Regular.ttf", slab, 4 << 20)) {
+        slab_.reset(new Font(std::move(slab)));
+        if (slab_->ok()) bold_->setDisplay(slab_.get(), 26);
     }
     fonts = {regular_.get(), bold_.get()};
     platform.notify("01.50 D fontes ok");   // DIAG: fontes carregadas
@@ -109,11 +115,17 @@ bool App::init(std::string *error)
         crumb("abrindo o app (lendo dados e telas)");
         setNetTrace(&writeCrumb);
     }
+    gDesktopHints = desktop();
     loadSettings();
     library.load();
     taste.load(store.load("music_taste.json"));
     problems.load();
     sources.load();
+    if (desktop() && sources.sources().empty() && !platform.fs().exists(platform.dataDir() + "/cinemeta.txt")) {
+        // first run on the PC: the public film/series catalog, like the phone app. Removable in Fontes.
+        platform.fs().writeFile(platform.dataDir() + "/cinemeta.txt", "1");
+        firstCatalog_ = true;
+    }
     radioFavorites.load();
     platform.notify("01.50 F dados ok");   // DIAG: dados carregados
     if (isPs4) platform.sleepMs(400);
@@ -121,7 +133,7 @@ bool App::init(std::string *error)
     server = subsonic::loadConfig(store);
     crumb("escaneando musicas");
     rescanMusic();
-    platform.notify("01.50 G musica ok");   // DIAG: rescanMusic ok
+    platform.notify("01.50 G música ok");   // DIAG: rescanMusic ok
     if (isPs4) platform.sleepMs(400);
     crumb("carregando canais");
     loadChannels();
@@ -152,7 +164,7 @@ bool App::init(std::string *error)
     roots_[size_t(Section::Support)] = makeSupport(*this);
     crumb("montando: fontes");
     roots_[size_t(Section::Sources)] = makeSources(*this);
-    crumb("montando: configuracoes");
+    crumb("montando: configurações");
     roots_[size_t(Section::Settings)] = makeSettings(*this);
     platform.notify("01.50 H telas ok");   // DIAG: telas montadas
     if (isPs4) platform.sleepMs(400);
@@ -172,7 +184,7 @@ bool App::init(std::string *error)
         // Safe start: what runs on its own (phone server, update check) stays off this time.
         modal("O Moonlight fechou da ultima vez",
               "Ele parou durante: " + crashedAt_ +
-                  ".\nNesta abertura a busca de atualizacao e o controle pelo celular ficam desligados."
+                  ".\nNesta abertura a busca de atualização e o controle pelo celular ficam desligados."
                   "\nMande esta mensagem (foto) para quem esta desenvolvendo o app.");
         updateCheckDone_ = true;
     } else if (settings.remote) {
@@ -184,7 +196,7 @@ bool App::init(std::string *error)
             return ok;
         });
         if (remote->start(&e)) toast("Controle pelo celular: " + remote->address() + "  PIN " + remote->pin());
-        else toast("Controle pelo celular nao ligou: " + e);
+        else toast("Controle pelo celular não ligou: " + e);
         updateSyncExport();   // initial snapshot
     }
     if (platform.name() != "ps4") updateCheckDone_ = true;   // the PC build never checks on its own
@@ -195,7 +207,7 @@ void App::loadSettings()
 {
     Json j = store.load("settings.json");
     settings.animations = j["animations"].asBool(true);
-    settings.showDemo = j["showDemo"].asBool(true);
+    settings.showDemo = j["showDemo"].asBool(!desktop());   // the PC starts with a real catalog instead
     settings.remote = j["remote"].asBool(false);
     settings.archive = j["archive"].asBool(true);
     settings.audius = j["audius"].asBool(true);
@@ -203,13 +215,13 @@ void App::loadSettings()
     settings.jamendo = j["jamendo"].asBool(true);
     settings.jamendoClientId = j["jamendoClientId"].str("");
     settings.openverse = j["openverse"].asBool(true);
-    settings.ytmusic = j["ytmusic"].asBool(false);
-    settings.lightTheme = j["lightTheme"].asBool(false);
+    settings.ytmusic = j["ytmusic"].asBool(desktop());
+    settings.lightTheme = j["paper"].asBool(true);
     applyTheme();
     settings.volume = int(j["volume"].asInt(80));
     settings.introSound = j["introSound"].asBool(true);
     settings.introVolume = int(j["introVolume"].asInt(80));
-    settings.introAnim = j["introAnim"].asBool(true);
+    settings.introAnim = j["introAnim"].asBool(false);
     settings.bgMusic = j["bgMusic"].asBool(true);
     settings.bgVolume = int(j["bgVolume"].asInt(60));
     // Load YTMusic auth session (never logged)
@@ -233,7 +245,7 @@ void App::saveSettings()
     j.set("jamendoClientId", Json::string(settings.jamendoClientId));
     j.set("openverse", Json::boolean(settings.openverse));
     j.set("ytmusic", Json::boolean(settings.ytmusic));
-    j.set("lightTheme", Json::boolean(settings.lightTheme));
+    j.set("paper", Json::boolean(settings.lightTheme));
     j.set("volume", Json::number(settings.volume));
     j.set("introSound", Json::boolean(settings.introSound));
     j.set("introVolume", Json::number(settings.introVolume));
@@ -309,7 +321,7 @@ void App::rescanMusic()
     audio.stop();
     music = music::MusicLibrary();
     std::vector<std::string> dirs = platform.musicDirs();
-    music.scan(platform.fs(), dirs);
+    music.scan(platform.fs(), dirs, platform.playsAllAudio());
     if (settings.showDemo) music.addDemo();
     serverStatus.clear();   // server playlists are fetched again by the Music screen
 }
@@ -328,7 +340,7 @@ void App::loadChannels()
         toast("channels.m3u invalido: " + r.error);
     }
     if (settings.showDemo) channels = demo::channels();
-    channelsSource = "demonstracao (coloque sua lista em " + path + ")";
+    channelsSource = "demonstração (coloque sua lista em " + path + ")";
 }
 
 Screen &App::current() { return stack_.empty() ? *roots_[size_t(section_)] : *stack_.back(); }
@@ -393,6 +405,7 @@ void App::openKeyboard(const std::string &title, const std::string &initial, boo
     // While the phone is in use (last 10 min), keep the app's own keyboard: the phone can fill it.
     bool phone = remote->running() && remote->lastSeenMs() > 0 && platform.nowMs() - remote->lastSeenMs() < 10 * 60 * 1000;
     if (!phone && platform.startTextInput(title, initial, url)) { systemKeyboard_ = true; dirty(); return; }
+    keyboard.compact = desktop();
     keyboard.open(title, initial, url);
     dirty();
 }
@@ -404,21 +417,21 @@ void App::playTracks(const std::vector<size_t> &tracks, size_t start)
     if (t >= music.tracks().size()) return;
     const music::Track &tr = music.tracks()[t];
     if (tr.demo) {
-        toast("\"" + tr.title + "\" e uma faixa de demonstracao (sem audio). Copie MP3 para " + platform.dataDir() + "/music");
+        toast("\"" + tr.title + "\" e uma faixa de demonstração (sem áudio). Copie MP3 para " + platform.dataDir() + "/music");
         return;
     }
     std::string err;
-    if (!startTrack(t, &err)) toast("Nao foi possivel tocar: " + err);
+    if (!startTrack(t, &err)) toast("Não foi possível tocar: " + err);
 }
 
 bool App::startTrack(size_t t, std::string *err)
 {
-    if (t >= music.tracks().size() || music.tracks()[t].demo) { if (err) *err = "faixa sem audio"; return false; }
+    if (t >= music.tracks().size() || music.tracks()[t].demo) { if (err) *err = "faixa sem áudio"; return false; }
     const music::Track &tr = music.tracks()[t];
     // Dead-track guard: skip tracks that already failed permanently this session.
     const std::string &trackKey = tr.url.empty() ? tr.path : tr.url;
     if (!trackKey.empty() && deadTracks.count(trackKey)) {
-        if (err) *err = "faixa indisponivel (falhou anteriormente)";
+        if (err) *err = "faixa indisponível (falhou anteriormente)";
         return false;
     }
     bool ok;
@@ -428,6 +441,8 @@ bool App::startTrack(size_t t, std::string *err)
     } else if (tr.remote) {
         subsonic::Client cl(platform.http(), server);
         ok = audio.openStream(cl.streamUrl(tr.path), platform.http(), err, false, tr.durationMs);
+    } else if (platform.playsAllAudio() && !music::isMp3(tr.path)) {
+        ok = audio.openExternal(platform.makeFileAudio(), tr.path, tr.durationMs, err);
     } else {
         ok = audio.open(tr.path, err);
     }
@@ -476,7 +491,7 @@ std::string App::loadServerMusic()
         if (cl.playlist(p.id, songs).empty() && !songs.empty()) { music.addRemote(p.name, toTracks(songs), true); loaded++; }
     }
     std::vector<subsonic::Song> mix;
-    if (cl.randomSongs(60, mix).empty() && !mix.empty()) music.addRemote("Mix aleatorio (servidor)", toTracks(mix), true);
+    if (cl.randomSongs(60, mix).empty() && !mix.empty()) music.addRemote("Mix aleatório (servidor)", toTracks(mix), true);
     serverStatus = "conectado: " + std::to_string(loaded) + " playlists";
     return "";
 }
@@ -512,7 +527,7 @@ void App::playStation(const radio::Station &s)
 {
     std::string err;
     station = s;
-    if (!audio.openStream(s.url, platform.http(), &err)) { toast("Radio: " + err); return; }
+    if (!audio.openStream(s.url, platform.http(), &err)) { toast("Rádio: " + err); return; }
     audio.play();
     bg_.active = false;   // user started radio: bg music yields
     radio.countClick(s.uuid);
@@ -535,10 +550,10 @@ void App::playVideo(const std::string &location, const PlayContext &ctx)
         p.poster = ctx.poster;
         p.source = ctx.source;
         p.where = hostForLog(location);
-        p.reason = "o player de video do sistema nao carregou";
+        p.reason = "o player de vídeo do sistema não carregou";
         p.details = why.empty() ? std::string("sem detalhes") : why;
         reportProblem(p);
-        modal("Player de video", std::string(VideoPlayer::unavailableReason()) + (why.empty() ? "" : "\n" + why));
+        modal("Player de vídeo", std::string(VideoPlayer::unavailableReason()) + (why.empty() ? "" : "\n" + why));
         return;
     }
     engine->setRequestHeaders(ctx.requestHeaders);
@@ -570,7 +585,7 @@ void App::addSourceAsync(const std::string &url,
         { onDone("a URL precisa terminar em /manifest.json"); return; }
     // Duplicate check is fast (memory).
     for (const auto &s : sources.sources())
-        if (s.manifestUrl == trimmed) { onDone("essa fonte ja esta na lista"); return; }
+        if (s.manifestUrl == trimmed) { onDone("essa fonte já esta na lista"); return; }
 
     // Determine plain-HTTP flag on the calling thread (UI-safe, no I/O).
     std::string low = trimmed.substr(0, 7);
@@ -638,7 +653,7 @@ void App::skip(int dir)
     size_t t = queue.current();
     if (t >= music.tracks().size() || music.tracks()[t].demo) return;
     std::string err;
-    if (!startTrack(t, &err)) toast("Nao foi possivel tocar: " + err);
+    if (!startTrack(t, &err)) toast("Não foi possível tocar: " + err);
     dirty();
 }
 
@@ -665,7 +680,20 @@ bool App::frame()
     input_.repeatRateMs = keyboard.active() ? 45 : 85;
     uint32_t pressed = systemKeyboard_ ? 0 : input_.update(platform.input().read(), now_);
     if (pressed) { handleInput(pressed); dirty(); }
+    if (desktop()) {
+        platform.setTyping(keyboard.active());
+        UiEvent ev;
+        while (platform.nextEvent(&ev)) { handleEvent(ev); dirty(); platform.setTyping(keyboard.active()); }
+    }
+    audio.tick();
     if (remote->running()) serviceRemote();
+    if (firstCatalog_ && !pendingSource_) {
+        firstCatalog_ = false;
+        addSourceAsync("https://v3-cinemeta.strem.io/manifest.json", [this](const std::string &e) {
+            if (e.empty()) { if (stack_.empty()) current().onEnter(); }
+            else platform.fs().writeFile(platform.dataDir() + "/cinemeta.txt", "");
+        });
+    }
     // Drain any finished async source-add (addSourceAsync). The callback runs on the UI thread here.
     { std::string sName, sErr; if (drainPendingSource(&sName, &sErr)) dirty(); }
     if (!stableWritten_ && renderedLastFrame()) { writeCrumb(kStable, true); stableWritten_ = true; }
@@ -674,8 +702,8 @@ bool App::frame()
     Updater::State us = updater->state();
     if (us.phase != lastUpdatePhase_) {
         if (us.phase == Updater::Phase::Available)
-            toast("Nova versao " + us.latest + " do Moonlight! Configuracoes > Atualizar o Moonlight");
-        if (us.phase == Updater::Phase::Downloaded) toast("Versao " + us.latest + " baixada. Configuracoes > Atualizar para instalar");
+            toast("Nova versão " + us.latest + " do Moonlight! Ajustes > Atualizar o Moonlight");
+        if (us.phase == Updater::Phase::Downloaded) toast("Versão " + us.latest + " baixada. Ajustes > Atualizar para instalar");
         lastUpdatePhase_ = us.phase;
         dirty();
     }
@@ -685,6 +713,8 @@ bool App::frame()
     PlayState st = audio.state();
     if (st == PlayState::Error && lastAudioState_ != PlayState::Error && audio.live())
         toast(station.name + ": " + audio.lastError());
+    else if (st == PlayState::Error && lastAudioState_ == PlayState::Playing && !audio.lastError().empty())
+        toast("Não foi possível tocar: " + audio.lastError());
     // Only auto-advance if the track played for at least 500 ms. This prevents a network hiccup
     // that causes an instant Ended right after play() from silently skipping the whole queue.
     if (st == PlayState::Ended && lastAudioState_ == PlayState::Playing && !audio.live()
@@ -696,7 +726,7 @@ bool App::frame()
             // Error-streak guard: stop auto-advancing after kMaxAutoSkip consecutive failures
             // so a queue full of broken tracks does not loop silently for ever.
             if (errorStreak >= kMaxAutoSkip) {
-                toast("Varias faixas nao carregaram. Pressione R1 para continuar.");
+                toast("Várias faixas não carregaram. Pule para a próxima para continuar.");
             } else {
                 // Skip over demo entries and dead local tracks.
                 // Bound to queue.size() iterations to avoid an infinite loop when every
@@ -795,7 +825,7 @@ void App::serviceRemote()
         case RemoteControl::Command::Source: {
             std::string e = addSourceByUser(c.text);
             if (e.empty()) { toast("Fonte adicionada pelo celular: " + sources.sources().back().manifest.name); }
-            else toast("Fonte do celular nao entrou: " + e);
+            else toast("Fonte do celular não entrou: " + e);
             break;
         }
         }
@@ -806,6 +836,57 @@ void App::serviceRemote()
     if (key != remoteState_) {
         remoteState_ = key;
         remote->setState(current().title(), prompt, prompt ? keyboard.title() : "", prompt ? keyboard.text() : "", false);
+    }
+}
+
+void App::hit(Canvas &c, Rect r, std::function<void()> focus, uint32_t press)
+{
+    if (!desktop()) return;
+    Rect k = c.clip();
+    int x0 = std::max(r.x, k.x), y0 = std::max(r.y, k.y), x1 = std::min(r.right(), k.right()), y1 = std::min(r.bottom(), k.bottom());
+    if (x1 <= x0 || y1 <= y0) return;
+    hits_.push_back({{x0, y0, x1 - x0, y1 - y0}, std::move(focus), press});
+}
+
+void App::hitHints(Canvas &c, const std::vector<HintBox> &boxes)
+{
+    for (const auto &b : boxes) {
+        uint32_t lo = b.button & (~b.button + 1), hi = b.button & ~lo;
+        if (!hi) hit(c, b.r, nullptr, b.button);
+        else if ((hi & (hi - 1)) == 0) {   // a pair (previous / next): left half, right half
+            hit(c, {b.r.x, b.r.y, b.r.w / 2, b.r.h}, nullptr, lo);
+            hit(c, {b.r.x + b.r.w / 2, b.r.y, b.r.w / 2, b.r.h}, nullptr, hi);
+        }
+    }
+}
+
+void App::handleEvent(const UiEvent &e)
+{
+    switch (e.kind) {
+    case UiEvent::Buttons: handleInput(e.buttons); break;
+    case UiEvent::Type:
+    case UiEvent::Paste:
+        if (keyboard.active()) {
+            std::string t;
+            for (char ch : e.text) if (static_cast<unsigned char>(ch) >= 32) t += ch;   // no line breaks from a paste
+            // a pasted address replaces the "https://" the field starts with
+            if (e.kind == UiEvent::Paste && keyboard.text() == "https://" && t.compare(0, 4, "http") == 0) keyboard.open(keyboard.title(), t, true);
+            else keyboard.type(t);
+        }
+        break;
+    case UiEvent::Backspace:
+        if (keyboard.active()) keyboard.handle(BtnSquare);
+        break;
+    case UiEvent::Tap:
+        for (size_t i = hits_.size(); i-- > 0;) {
+            const Rect &r = hits_[i].r;
+            if (e.x < r.x || e.y < r.y || e.x >= r.right() || e.y >= r.bottom()) continue;
+            Hit h = hits_[i];   // copy: the action may change the screen
+            if (h.focus) h.focus();
+            if (h.press) handleInput(h.press);
+            break;
+        }
+        break;
     }
 }
 
@@ -864,49 +945,31 @@ Section App::step(Section from, int dir) const
 
 void App::drawSidebar(Canvas &c)
 {
-    // Floating glass pill with icon-only buttons (the new interface). Labels are dropped to match the
-    // design; the current section is also shown in each screen's own header, so the place stays clear.
-    const int px = 18, pw = 96, pr = 48;
+    // The phone's bottom bar, standing up: one card with an outline, icon + name, yellow pill on the section.
+    const int px = 18, pw = 104, pr = 34;
     const int pcx = px + pw / 2;
     const int top = 24, bot = theme::H - 24;
-    // No soft shadow on the whole pill: blurring a 96x1032 region every frame was a big cost on the
-    // PS4 CPU during animations. The border below gives enough separation.
-    // Space sidebar: deep purple pill with lilac border
-    c.fillGradient(px, top, pw, bot - top, pr, theme::SidebarBg(), withAlpha(theme::space::DeepPurple, 220), 1);
-    c.strokeRoundRect(px, top, pw, bot - top, pr, 1, withAlpha(theme::Highlight(), 50));
+    c.fillRoundRect(px + 6, top + 7, pw, bot - top, pr, theme::HardShadow());
+    c.fillRoundRect(px, top, pw, bot - top, pr, theme::SidebarBg());
+    c.strokeRoundRect(px, top, pw, bot - top, pr, 3, theme::Ink());
+    drawPlanet(c, float(pcx), float(top + 58), 19, theme::space::Pink, 3);
 
-    // Moonlight logo mark: crescent moon (lunar white) + rocket (rocket red)
-    {
-        int mx = pcx - 20, my = top + 20;
-        // Lunar white circle (moon body)
-        c.fillCircle(float(mx + 20), float(my + 20), 20, theme::space::LunarWhite);
-        // Deep purple cut-out (crescent shape)
-        c.fillCircle(float(mx + 28), float(my + 12), 16, theme::SidebarBg());
-        // Rocket: small red triangle/pill above the crescent
-        c.fillCircle(float(pcx), float(top + 18), 5, theme::Red);     // rocket body top
-        c.fillRoundRect(pcx - 4, top + 20, 8, 20, 3, theme::Red);    // rocket body
-        c.fillCircle(float(pcx - 6), float(top + 44), 5, theme::Red); // left fin
-        c.fillCircle(float(pcx + 6), float(top + 44), 5, theme::Red); // right fin
-        // Small flame trail
-        c.fillCircle(float(pcx), float(top + 50), 3, withAlpha(theme::space::Lilac, 160));
-    }
-
-    int y = top + 112;
-    const int step = 72, btn = 60;
+    int y = top + 122;
+    const int step = 92, pillW = 68, pillH = 44;
     for (const auto &it : kNav) {
         if (!visible(it.s)) continue;
         bool cur = it.s == section_;
         bool foc = sidebarFocus_ && int(it.s) == sidebarSel_;
-        int bx = pcx - btn / 2, by = y;
-        if (foc) {
-            // Focus: lilac background with white icon
-            c.fillRoundRect(bx, by, btn, btn, theme::Radius, withAlpha(theme::Highlight(), 200));
-            c.strokeRoundRect(bx - 1, by - 1, btn + 2, btn + 2, theme::Radius + 1, 1, theme::Highlight());
-        } else if (cur) {
-            c.fillRoundRect(bx, by, btn, btn, theme::Radius, theme::SidebarBgSel());
-            c.fillRoundRect(px + 4, by + 16, 4, btn - 32, 2, theme::Red);   // current-section: red marker
+        int bx = pcx - pillW / 2, by = y;
+        if (foc || cur) {
+            c.fillRoundRect(bx, by, pillW, pillH, pillH / 2, theme::space::Yellow);
+            c.strokeRoundRect(bx, by, pillW, pillH, pillH / 2, 3, theme::space::Navy);
         }
-        drawIcon(c, it.icon, float(pcx), float(by + btn / 2), 26, foc ? theme::AccentText() : cur ? theme::Text() : withAlpha(theme::Text(), 130));
+        if (foc) c.strokeRoundRect(bx - 7, by - 7, pillW + 14, pillH + 14, pillH / 2 + 7, 3, theme::Ink());
+        drawIcon(c, it.icon, float(pcx), float(by + pillH / 2), 25, foc || cur ? theme::space::Navy : theme::Text());
+        const std::string name = it.label;
+        { Section s = it.s; hit(c, {px, by - 10, pw, step - 4}, [this, s] { goSection(s, true); }, 0); }
+        fonts.bold->draw(c, pcx - fonts.bold->measure(16, name) / 2, by + pillH + 8, 16, name, theme::Text());
         y += step;
     }
 
@@ -919,6 +982,7 @@ void App::drawSidebar(Canvas &c)
         c.fillRoundRect(pcx - 34, cy, 68, 68, 22, theme::BgHover());
         Icon ic = audio.state() == PlayState::Paused ? Icon::Pause : (liveOn ? Icon::Live : Icon::Music);
         drawIcon(c, ic, float(pcx), float(cy + 28), 24, theme::TextSub());
+        hit(c, {pcx - 34, cy, 68, 68}, [this] { togglePause(); }, 0);
         double frac = 1;
         if (musicOn) { double d = double(audio.getDuration()); frac = d > 0 ? audio.getPosition() / d : 0; }
         drawProgress(c, pcx - 24, cy + 52, 48, 5, frac, theme::Red, withAlpha(theme::Text(), 40));
@@ -927,14 +991,15 @@ void App::drawSidebar(Canvas &c)
 
 void App::drawModal(Canvas &c)
 {
-    c.fillRect(0, 0, c.width(), c.height(), rgba(0, 0, 0, 160));
+    hits_.clear();
+    c.fillRect(0, 0, c.width(), c.height(), rgba(20, 40, 75, 150));
     int w = 900;
     auto lines = fonts.regular->wrap(26, modal_.body, w - 120, 9);
     int h = 230 + int(lines.size()) * fonts.regular->lineHeight(26);
     int x = (c.width() - w) / 2, y = (c.height() - h) / 2;
     c.shadow(x, y, w, h, 28, 40, rgba(0, 0, 0, 170));
     c.fillRoundRect(x, y, w, h, 28, theme::BgSurface());
-    c.strokeRoundRect(x, y, w, h, 28, 1, theme::Border());
+    c.strokeRoundRect(x, y, w, h, 28, 3, theme::Border());
     fonts.bold->draw(c, x + 60, y + 44, 34, modal_.title, theme::Text());
     int ly = y + 108;
     for (const auto &l : lines) { fonts.regular->draw(c, x + 60, ly, 26, l, theme::TextSub()); ly += fonts.regular->lineHeight(26); }
@@ -943,6 +1008,7 @@ void App::drawModal(Canvas &c)
         int bw = fonts.bold->measure(24, modal_.buttons[size_t(i)]) + 64;
         bx -= bw;
         bool f = i == modal_.sel;
+        hit(c, {bx, y + h - 96, bw, 56}, [this, i] { modal_.sel = i; });
         if (f) c.fillRoundRect(bx, y + h - 96, bw, 56, 28, theme::Red);
         else c.fillRoundRect(bx, y + h - 96, bw, 56, 28, theme::BgHover());
         fonts.bold->draw(c, bx + 32, y + h - 96 + (56 - fonts.bold->lineHeight(24)) / 2, 24, modal_.buttons[size_t(i)], f ? theme::AccentText() : theme::Text());
@@ -952,19 +1018,15 @@ void App::drawModal(Canvas &c)
 
 void App::draw(Canvas &c)
 {
+    hits_.clear();
     // background: space gradient (rendered once, then copied; applyTheme() clears it)
     if (background_.empty()) {
         background_.w = theme::W;
         background_.h = theme::H;
         background_.px.assign(size_t(theme::W) * theme::H, 0xFF000000u);
         Canvas bc(background_.fb());
-        // Space gradient: BgGrad0 (top) -> BgGrad1 (bottom) with subtle purple vignette
-        bc.fillGradient(0, 0, theme::W, theme::H, 0, theme::BgGrad0(), theme::BgGrad1(), 1);
-        // Subtle radial glow at top-right (nebula effect, very subtle)
-        if (theme::isDark()) {
-            bc.fillCircle(float(theme::W) * 0.85f, float(theme::H) * 0.15f, 320.f,
-                          withAlpha(theme::space::DeepPurple, 60));
-        }
+        bc.clear(theme::Bg());
+        drawHeaderArt(bc, theme::W, 0);
     }
     c.drawImage(background_, 0, 0);
     if (current().fullscreen()) {   // video player: the screen owns the whole display
@@ -984,25 +1046,30 @@ void App::draw(Canvas &c)
     c.popClip();
     if (fade_ > 0) c.fillRect(area.x, area.y, area.w, area.h, withAlpha(theme::Bg(), int(fade_ * 200)));
     // hint bar
-    c.fillRect(theme::SidebarW, theme::H - 72, theme::W - theme::SidebarW, 72, theme::BgCard());
-    c.fillRect(theme::SidebarW, theme::H - 72, theme::W - theme::SidebarW, 1, theme::Border());
+    c.fillRect(theme::SidebarW, theme::H - 72, theme::W - theme::SidebarW, 72, theme::Bg());
     Hints h = sidebarFocus_ ? Hints{{BtnUp | BtnDown | BtnLeft | BtnRight, "Navegar"}, {BtnCross, "Entrar"}}
                             : current().hints();
     bool usesL2R2 = false;
     for (const auto &x : h) if (x.first & (BtnL2 | BtnR2)) usesL2R2 = true;
-    if (!sidebarFocus_ && stack_.empty() && !usesL2R2) h.push_back({BtnL2 | BtnR2, "Secao"});
-    drawHints(c, fonts, h, theme::W - theme::Margin, theme::H - 54);
+    if (!sidebarFocus_ && stack_.empty() && !usesL2R2) h.push_back({BtnL2 | BtnR2, "Seção"});
+    std::vector<HintBox> boxes;
+    drawHints(c, fonts, h, theme::W - theme::Margin, theme::H - 54, &boxes);
+    hitHints(c, boxes);
     if (!sidebarFocus_ || true) fonts.regular->draw(c, theme::SidebarW + theme::Margin, theme::H - 50, 20, current().title(), theme::TextMute());
     if (!toast_.text.empty()) {
         int w = std::min(1100, fonts.regular->measure(24, toast_.text) + 80);
         int x = theme::W - theme::Margin - w, y = theme::H - 170;
         c.shadow(x, y, w, 70, 20, 24, rgba(0, 0, 0, 150));
         c.fillRoundRect(x, y, w, 70, 20, theme::BgHover());
-        c.fillRoundRect(x, y + 18, 5, 34, 2, theme::Red);
+        c.strokeRoundRect(x, y, w, 70, 20, 3, theme::Ink());
         fonts.regular->draw(c, x + 30, y + (70 - fonts.regular->lineHeight(24)) / 2, 24, fonts.regular->ellipsize(24, toast_.text, w - 50), theme::Text());
     }
     if (modal_.open) drawModal(c);
     keyboard.draw(c, fonts);
+    if (keyboard.active()) {
+        hits_.clear();
+        for (const auto &k : keyboard.keys()) hit(c, k.r, [this, k] { keyboard.focusKey(k); });
+    }
 }
 
 }  // namespace ml

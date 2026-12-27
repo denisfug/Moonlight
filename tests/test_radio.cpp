@@ -147,7 +147,7 @@ TEST(radio_stream_playback)
     CHECK(p.openStream("http://radio.example/stream", &http, &err));
     p.play();
     for (int i = 0; i < 200 && p.state() != PlayState::Error; i++) plat.sleepMs(5);
-    CHECK(p.lastError().find("nao conectou") != std::string::npos);
+    CHECK(p.lastError().find("não conectou") != std::string::npos);
     http.data = "<html>isto nao e audio</html>";
     http.refuse = false;
     CHECK(p.openStream("http://radio.example/stream", &http, &err));

@@ -31,7 +31,7 @@ class CatalogScreen : public Screen {
 public:
     CatalogScreen(App &a, std::string type)
         : Screen(a), type_(std::move(type)), loader_(new CatalogLoader(a.platform, a.platform.http())) {}
-    std::string title() const override { return type_ == "movie" ? "Filmes" : "Series"; }
+    std::string title() const override { return type_ == "movie" ? "Filmes" : "Séries"; }
 
     void onEnter() override
     {
@@ -46,7 +46,7 @@ public:
         seenVersion_ = app.sourcesVersion;
         std::string keep = tab_ < int(tabs_.size()) ? tabs_[size_t(tab_)].name : "";
         tabs_.clear();
-        if (app.videoDemo()) tabs_.push_back({"Demonstracao", -1});
+        if (app.videoDemo()) tabs_.push_back({"Demonstração", -1});
         for (const auto &ref : app.sources.browsableCatalogs(type_)) {
             int src = int(ref.source);
             if (std::none_of(tabs_.begin(), tabs_.end(), [&](const Tab &t) { return t.source == src; }))
@@ -167,7 +167,7 @@ public:
     bool handle(uint32_t p) override
     {
         if (p & BtnTriangle) {
-            app.openKeyboard(type_ == "movie" ? "Buscar filmes" : "Buscar series", query_, false, [this](const std::string &q) { search(q); });
+            app.openKeyboard(type_ == "movie" ? "Buscar filmes" : "Buscar séries", query_, false, [this](const std::string &q) { search(q); });
             return true;
         }
         if (p & BtnSquare) {
@@ -269,6 +269,7 @@ public:
         if (loading()) sub += "  -  carregando...";
         if (!tabs_.empty()) sub = tabs_[size_t(tab_)].name + "   -   " + sub;
         drawSectionHeader(app, c, area, title(), sub);
+        drawSearchBox(app, c, area, query_.empty() ? (type_ == "movie" ? "Buscar filme" : "Buscar série") : query_, BtnTriangle);
         // sources on top: the selected one is filled; the catalog below is only that source's
         int top = 176;
         if (!tabs_.empty()) {
@@ -279,8 +280,10 @@ public:
                 if (tx + tw > area.right() - theme::Margin) break;   // the rest is reachable with L1/R1
                 bool on = int(i) == tab_;
                 Rect chip{tx, 170, tw, 50};
+                app.hit(c, chip, [this, i] { app.unfocusSidebar(); tabFocus_ = false; selectTab(int(i)); }, 0);
                 if (on) c.fillRoundRect(chip.x, chip.y, chip.w, chip.h, theme::RadiusSm, theme::Red);
                 else c.fillRoundRect(chip.x, chip.y, chip.w, chip.h, theme::RadiusSm, theme::BgSurface());
+                c.strokeRoundRect(chip.x, chip.y, chip.w, chip.h, theme::RadiusSm, 3, theme::Border());
                 if (on && tabFocus_ && !app.sidebarFocused()) c.strokeRoundRect(chip.x - 3, chip.y - 3, chip.w + 6, chip.h + 6, theme::RadiusSm + 3, 2, theme::Text());
                 app.fonts.bold->draw(c, chip.x + 22, chip.y + 10, 24, name, on ? theme::AccentText() : theme::TextSub());
                 tx += tw + 14;
@@ -289,8 +292,8 @@ public:
         }
         if (rows_.empty()) {
             app.fonts.regular->draw(c, area.x + theme::Margin, top + 30, 28,
-                                    tabs_.empty() ? "Nenhum catalogo. Adicione uma fonte em Fontes (ou ative a demonstracao)."
-                                                  : "Esta fonte nao tem catalogo aqui.",
+                                    tabs_.empty() ? "Nenhum catálogo. Adicione uma fonte em Fontes (ou ative a demonstração)."
+                                                  : "Esta fonte não tem catálogo aqui.",
                                     theme::TextSub());
             return;
         }
@@ -313,7 +316,7 @@ public:
                 continue;
             }
             if (r.items.empty()) {
-                std::string msg = r.state == Row::Failed ? "Nao carregou: " + r.error + (focusRow ? "  (X tenta de novo)" : "") : "Lista vazia";
+                std::string msg = r.state == Row::Failed ? "Não carregou: " + r.error + (focusRow ? "  (abra para tentar de novo)" : "") : "Lista vazia";
                 app.fonts.regular->draw(c, x0, cy + 20, 23, app.fonts.regular->ellipsize(23, msg, area.w - 2 * theme::Margin), theme::TextMute());
                 continue;
             }
@@ -322,6 +325,8 @@ public:
                 int cx = x0 + int(k) * kStep - int(r.scrollX);
                 if (cx > area.right() || cx + kCardW < area.x) continue;
                 const auto &m = r.items[k];
+                app.hit(c, {cx, cy, kCardW, kCardH + 40}, [this, i, k] {
+                    app.unfocusSidebar(); tabFocus_ = false; row_ = int(i); rows_[i].sel = int(k); requestNear(); });
                 std::string s2 = m.releaseInfo + (m.imdbRating.empty() ? "" : "  -  " + m.imdbRating);
                 drawPosterCard(app, c, {cx, cy, kCardW, kCardH}, m.id, m.name, s2, focusRow && int(k) == r.sel, -1, m.poster, r.badge);
             }
@@ -385,7 +390,7 @@ class StreamPickerScreen : public Screen {
 public:
     StreamPickerScreen(App &a, std::string type, std::string videoId, std::string title, std::string poster)
         : Screen(a), type_(std::move(type)), videoId_(std::move(videoId)), title_(std::move(title)), poster_(std::move(poster)) {}
-    std::string title() const override { return "Opcoes de reproducao"; }
+    std::string title() const override { return "Opções de reprodução"; }
 
     void onEnter() override
     {
@@ -466,25 +471,25 @@ public:
     void draw(Canvas &c, Rect area) override
     {
         std::string sub = title_;
-        if (!view_.empty()) sub += "   -   " + std::to_string(view_.size()) + (view_.size() == 1 ? " opcao" : " opcoes");
-        drawSectionHeader(app, c, area, "Opcoes de reproducao", app.fonts.regular->ellipsize(24, sub, area.w - 2 * theme::Margin));
+        if (!view_.empty()) sub += "   -   " + std::to_string(view_.size()) + (view_.size() == 1 ? " opção" : " opções");
+        drawSectionHeader(app, c, area, "Opções de reprodução", app.fonts.regular->ellipsize(24, sub, area.w - 2 * theme::Margin));
         int x = area.x + theme::Margin, w = area.w - 2 * theme::Margin;
         int y = 176;
         int waited = int((app.now() - startedMs_) / 1000);
         if (srcs_.empty()) {
-            app.fonts.regular->draw(c, x, y, 24, "Nenhuma fonte ativa oferece links para este titulo. Veja suas fontes em Fontes.", theme::TextSub());
+            app.fonts.regular->draw(c, x, y, 24, "Nenhuma fonte ativa oferece links para este título. Veja suas fontes em Fontes.", theme::TextSub());
             return;
         }
         for (const auto &src : srcs_) {   // one status line per source
             std::string t = src.label + ": ";
             Color col = theme::TextSub();
             if (src.state == MultiFetch::State::Pending) {
-                t += "procurando... " + std::to_string(waited) + " s (espera ate " + std::to_string(kTimeoutMs / 1000) + " s)";
+                t += "procurando... " + std::to_string(waited) + " s (espera até " + std::to_string(kTimeoutMs / 1000) + " s)";
             } else if (src.state == MultiFetch::State::Failed) {
                 t += src.error + " (" + std::to_string(src.seconds) + " s)";
                 col = theme::Warn;
             } else if (src.count == 0) {
-                t += "respondeu sem nenhum link para este titulo (" + std::to_string(src.seconds) + " s)";
+                t += "respondeu sem nenhum link para este título (" + std::to_string(src.seconds) + " s)";
             } else {
                 t += std::to_string(src.count) + (src.count == 1 ? " link (" : " links (") + std::to_string(src.seconds) + " s)";
                 col = theme::Good;
@@ -494,9 +499,9 @@ public:
         }
         int hidden = hiddenCount();
         if (hidden > 0 || showHidden_) {
-            std::string t = showHidden_ ? "Mostrando tambem os links que o PS4 nao abre (" + hiddenSummary() + "). Quadrado esconde."
+            std::string t = showHidden_ ? "Mostrando também os links que " + where() + " não abre (" + hiddenSummary() + ")."
                                         : std::to_string(hidden) + (hidden == 1 ? " link escondido" : " links escondidos") +
-                                              " porque o PS4 nao abre (" + hiddenSummary() + "). Quadrado mostra.";
+                                              " que " + where() + " não abre (" + hiddenSummary() + ").";
             app.fonts.regular->draw(c, x, y, 22, app.fonts.regular->ellipsize(22, t, w), theme::TextMute());
             y += 32;
         }
@@ -504,8 +509,8 @@ public:
         if (view_.empty()) {
             if (!fetch_)
                 app.fonts.regular->draw(c, x, y + 10, 26,
-                                        entries_.empty() ? "Nenhuma opcao de reproducao para este titulo."
-                                                         : "Nenhum link que o PS4 consiga abrir para este titulo. Ficou anotado em Configuracoes.",
+                                        entries_.empty() ? "Nenhuma opção de reprodução para este título."
+                                                         : "Nenhum link que abra aqui para este título. Ficou anotado em Ajustes.",
                                         theme::TextSub());
             return;
         }
@@ -519,12 +524,14 @@ public:
             const Entry &en = entries_[size_t(view_[size_t(i)])];
             Rect r{x, y + (i - first_) * rowH, w, rowH - 8};
             bool f = i == sel_ && !app.sidebarFocused();
+            app.hit(c, r, [this, i] { sel_ = i; userMoved_ = true; });
             if (f) {
                 c.shadow(r.x, r.y, r.w, r.h, 16, 16, withAlpha(rgba(0, 0, 0), 100));
                 c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgHover());
-                c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 2, theme::Red);
+                c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 3, theme::Border());
             } else {
                 c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgSurface());
+                c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 3, theme::Border());
             }
             const int rightW = 360;
             app.fonts.bold->draw(c, r.x + 24, r.y + 10, 24, app.fonts.bold->ellipsize(24, oneLine(en.s.name), r.w - rightW - 48), theme::Text());
@@ -543,7 +550,7 @@ public:
     Hints hints() const override
     {
         Hints h{{BtnCross, "Assistir"}};
-        if (hiddenCount() > 0 || showHidden_) h.push_back({BtnSquare, showHidden_ ? "Esconder os que nao abrem" : "Mostrar escondidos"});
+        if (hiddenCount() > 0 || showHidden_) h.push_back({BtnSquare, showHidden_ ? "Esconder os que não abrem" : "Mostrar escondidos"});
         h.push_back({BtnCircle, "Voltar"});
         return h;
     }
@@ -599,34 +606,43 @@ private:
         return o;
     }
 
-    static void classify(const addon::Stream &p, Entry &en)
+    std::string where() const { return app.desktop() ? "o PC" : "o PS4"; }
+
+    void classify(const addon::Stream &p, Entry &en)
     {
+        if (app.desktop() && p.kind == addon::StreamKind::Url) {   // libmpv opens every container
+            en.fmt = guessContainer(p.filename, p.url, p.description + "\n" + p.name);
+            en.rank = 0;
+            en.badge = en.fmt == "?" || en.fmt.empty() ? "Assistir" : en.fmt;
+            for (auto &ch : en.badge) if (en.badge != "Assistir" && ch >= 'a' && ch <= 'z') ch = char(ch - 32);
+            return;
+        }
         switch (p.kind) {
         case addon::StreamKind::Url:
             en.fmt = guessContainer(p.filename, p.url, p.description + "\n" + p.name);
             if (en.fmt == "mp4") { en.rank = 0; en.badge = "MP4"; }
-            else if (en.fmt == "mkv") { en.rank = 3; en.badge = "MKV: o PS4 nao abre"; en.why = "MKV"; }
-            else if (en.fmt == "avi") { en.rank = 3; en.badge = "AVI: o PS4 nao abre"; en.why = "AVI"; }
-            else if (en.fmt == "hls") { en.rank = 1; en.badge = "HLS (pode nao abrir)"; }
-            else if (en.fmt == "ts") { en.rank = 1; en.badge = "TS (pode nao abrir)"; }
-            else { en.rank = 1; en.badge = "formato: so abrindo"; }
+            else if (en.fmt == "mkv") { en.rank = 3; en.badge = "MKV: o PS4 não abre"; en.why = "MKV"; }
+            else if (en.fmt == "avi") { en.rank = 3; en.badge = "AVI: o PS4 não abre"; en.why = "AVI"; }
+            else if (en.fmt == "hls") { en.rank = 1; en.badge = "HLS (pode não abrir)"; }
+            else if (en.fmt == "ts") { en.rank = 1; en.badge = "TS (pode não abrir)"; }
+            else { en.rank = 1; en.badge = "formato: só abrindo"; }
             break;
         case addon::StreamKind::External:
             en.rank = 2;
-            en.badge = "site externo: abre no celular";
+            en.badge = app.desktop() ? "abre no navegador" : "site externo: abre no celular";
             break;
         case addon::StreamKind::YouTube:
             en.rank = 2;
-            en.badge = "YouTube: abre no celular";
+            en.badge = app.desktop() ? "YouTube: abre no navegador" : "YouTube: abre no celular";
             break;
         case addon::StreamKind::Torrent:
             en.rank = 4;
-            en.badge = "P2P: nao suportado";
+            en.badge = "P2P: não suportado";
             en.why = "P2P";
             break;
         default:
             en.rank = 4;
-            en.badge = "nao suportado";
+            en.badge = "não suportado";
             en.why = "tipo desconhecido";
             break;
         }
@@ -691,7 +707,7 @@ private:
         for (const auto &e : entries_) p.details += "  [" + e.badge + "] " + oneLine(e.s.name) + " (" + e.source + ")\n";
         if (!entries_.empty()) p.reason = "nenhum link que o PS4 abra: " + hiddenSummary();
         else if (!failed.empty()) p.reason = "nenhuma fonte respondeu com links (falharam: " + failed + ")";
-        else p.reason = "as fontes nao tem link para este titulo";
+        else p.reason = "as fontes não tem link para este título";
         p.source = std::to_string(srcs_.size()) + (srcs_.size() == 1 ? " fonte consultada" : " fontes consultadas");
         app.reportProblem(p);
     }
@@ -703,14 +719,15 @@ private:
             // Opening the PS4 web browser from an app has no verified interface (OpenOrbis declares
             // sceSystemServiceLaunchWebBrowser without parameters), so the link goes to the phone as a QR code.
             std::string url = st.kind == addon::StreamKind::YouTube ? "https://www.youtube.com/watch?v=" + st.ytId : st.url;
+            if (app.platform.openUrl(url)) { app.toast("Abrindo no navegador..."); return; }
             app.push(makeLinkQr(app, title_, oneLine(st.name) + " (" + en.source + ")", url));
             return;
         }
         if (!st.playableHere()) {
-            app.modal("Nao suportado",
+            app.modal("Não suportado",
                       st.kind == addon::StreamKind::Torrent
-                          ? "Este link e P2P (torrent). O Moonlight HB nao tem motor P2P. Escolha um link direto (os marcados MP4 sao os que o PS4 abre)."
-                          : "Esse tipo de link nao abre dentro do Moonlight HB. Escolha um link direto (os marcados MP4 sao os que o PS4 abre).");
+                          ? "Este link e P2P (torrent). O Moonlight HB não tem motor P2P. Escolha um link direto."
+                          : "Esse tipo de link não abre dentro do Moonlight HB. Escolha um link direto.");
             return;
         }
         PlayContext ctx;
@@ -745,7 +762,7 @@ public:
         if (demo::isDemo(id_)) { demo::meta(id_, meta_); applyMeta(); return; }
         std::vector<MultiFetch::Item> items;
         for (const auto &r : app.sources.resourceRequests("meta", type_, id_)) items.push_back({r.source, r.url, r.policy, 25000});
-        if (items.empty()) { error_ = "Nenhuma fonte ativa fornece detalhes para este titulo."; return; }
+        if (items.empty()) { error_ = "Nenhuma fonte ativa fornece detalhes para este título."; return; }
         metaSeen_.assign(items.size(), 0);
         metaFetch_ = MultiFetch::start(app.platform, std::move(items));
     }
@@ -815,7 +832,7 @@ public:
                     const LibraryItem *li = app.library.progressFor(id_);
                     playVideo(li ? li->videoId : (eps.empty() ? "" : eps[0]->id));
                 } else if (metaFetch_ && type_ == "series") {
-                    app.toast("Carregando os episodios...");   // which episode to play is not known yet
+                    app.toast("Carregando os episódios...");   // which episode to play is not known yet
                 } else {
                     playVideo(id_);
                 }
@@ -856,16 +873,14 @@ public:
 
     void draw(Canvas &c, Rect area) override
     {
-        Rect bg{area.x, 0, area.w, 560};
-        drawGeneratedArt(c, app.fonts, bg, 0, meta_.id + "#bg", meta_.name, false);
-        c.fillGradient(area.x, 0, area.w, 560, 0, withAlpha(theme::Bg(), 245), withAlpha(theme::Bg(), 40), 0);
-        c.fillGradient(area.x, 360, area.w, 200, 0, withAlpha(theme::Bg(), 0), theme::Bg(), 1);
-        c.fillRect(area.x, 560, area.w, area.h - 560, theme::Bg());
+        c.fillRect(area.x, 0, area.w, area.h, theme::Bg());
+        drawHeaderArt(c, theme::W, 0);
         int x = area.x + theme::Margin;
         Rect poster{x, 70, 260, 390};
         c.shadow(poster.x, poster.y, poster.w, poster.h, 18, 30, rgba(0, 0, 0, 160));
         if (const Image *img = app.images.get(meta_.poster, poster.w, poster.h)) c.drawImage(*img, poster.x, poster.y, 18);
         else drawGeneratedArt(c, app.fonts, poster, 18, meta_.id, meta_.name, true);
+        c.strokeRoundRect(poster.x, poster.y, poster.w, poster.h, 18, 3, theme::Border());
         int tx = x + 310;
         app.fonts.bold->draw(c, tx, 70, 60, app.fonts.bold->ellipsize(60, meta_.name, area.right() - tx - 60), theme::Text());
         std::string line;
@@ -886,14 +901,16 @@ public:
             app.fonts.regular->draw(c, tx, y + 8, 21, cast, theme::TextMute());
         }
         if (demo::isDemo(id_)) {
-            int w = app.fonts.bold->measure(16, "DEMONSTRACAO") + 24;
+            int w = app.fonts.bold->measure(16, "DEMONSTRAÇÃO") + 24;
             c.fillRoundRect(tx, 34, w, 26, 13, rgba(251, 191, 36, 40));
-            app.fonts.bold->draw(c, tx + 12, 34 + (26 - app.fonts.bold->lineHeight(16)) / 2, 16, "DEMONSTRACAO", theme::Warn);
+            app.fonts.bold->draw(c, tx + 12, 34 + (26 - app.fonts.bold->lineHeight(16)) / 2, 16, "DEMONSTRAÇÃO", theme::Warn);
         }
         // buttons
         const LibraryItem *li = app.library.progressFor(id_);
         std::string playLabel = li && li->positionMs > 0 ? (seasons_.empty() ? "Continuar" : "Continuar T" + std::to_string(li->season) + "E" + std::to_string(li->episode)) : "Assistir";
         bool fav = app.library.isFavorite(id_);
+        app.hit(c, {tx, 412, 280, 66}, [this] { zone_ = 0; btn_ = 0; });
+        app.hit(c, {tx + 300, 412, 280, 66}, [this] { zone_ = 0; btn_ = 1; });
         drawButton(c, tx, 412, playLabel, Icon::Play, zone_ == 0 && btn_ == 0);
         drawButton(c, tx + 300, 412, fav ? "Nos favoritos" : "Favoritar", fav ? Icon::HeartFilled : Icon::Heart, zone_ == 0 && btn_ == 1);
         if (seasons_.empty()) return;
@@ -903,6 +920,7 @@ public:
             std::string s = seasons_[i] == 0 ? "Especiais" : "Temporada " + std::to_string(seasons_[i]);
             bool on = int(i) == season_;
             int w = app.fonts.bold->measure(22, s) + 44;
+            app.hit(c, {sx, 590, w, 50}, [this, i] { zone_ = 1; season_ = int(i); ep_ = 0; }, 0);
             if (on && zone_ == 1) { c.shadow(sx, 590, w, 50, 25, 16, withAlpha(rgba(0, 0, 0), 120)); c.fillRoundRect(sx, 590, w, 50, 25, theme::Red); }
             else if (on) c.fillRoundRect(sx, 590, w, 50, 25, theme::BgHover());
             else c.fillRoundRect(sx, 590, w, 50, 25, theme::BgSurface());
@@ -916,9 +934,10 @@ public:
             if (ey + 96 < 660 || ey > area.bottom()) continue;
             bool f = zone_ == 2 && int(i) == ep_;
             Rect r{x, ey, area.w - 2 * theme::Margin, 84};
+            app.hit(c, r, [this, i] { zone_ = 2; ep_ = int(i); });
             if (f) { c.shadow(r.x, r.y, r.w, r.h, 16, 16, withAlpha(rgba(0, 0, 0), 100)); c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgHover());
-                     c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 2, theme::Red); }
-            else c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgSurface());
+                     c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 3, theme::Border()); }
+            else { c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgSurface()); c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 3, theme::Border()); }
             drawGeneratedArt(c, app.fonts, {r.x + 10, r.y + 10, 114, 64}, 10, eps[i]->id, "", false);
             app.fonts.bold->draw(c, r.x + 146, r.y + 12, 24, std::to_string(eps[i]->episode) + ". " + eps[i]->title, theme::Text());
             app.fonts.regular->draw(c, r.x + 146, r.y + 46, 19, app.fonts.regular->ellipsize(19, eps[i]->overview, r.w - 420), theme::TextMute());
@@ -949,7 +968,7 @@ private:
     {
         int w = 280, h = 66;
         if (focused) c.fillRoundRect(x, y, w, h, theme::RadiusSm, theme::Red);
-        else { c.fillRoundRect(x, y, w, h, theme::RadiusSm, theme::BgSurface()); c.strokeRoundRect(x, y, w, h, theme::RadiusSm, 1, theme::Border()); }
+        else { c.fillRoundRect(x, y, w, h, theme::RadiusSm, theme::BgSurface()); c.strokeRoundRect(x, y, w, h, theme::RadiusSm, 3, theme::Border()); }
         Color fg = focused ? theme::AccentText() : theme::Text();
         drawIcon(c, icon, float(x + 44), float(y + h / 2), 24, fg);
         app.fonts.bold->draw(c, x + 74, y + (h - app.fonts.bold->lineHeight(24)) / 2, 24, app.fonts.bold->ellipsize(24, label, w - 90), fg);
@@ -959,9 +978,9 @@ private:
     {
         if (videoId.empty()) return;
         if (demo::isDemo(id_)) {
-            app.modal("Conteudo de demonstracao",
-                      "Este titulo faz parte do catalogo de demonstracao e nao tem video. Adicione uma fonte autorizada em "
-                      "Fontes para ver opcoes de reproducao reais.");
+            app.modal("Conteúdo de demonstração",
+                      "Este título faz parte do catálogo de demonstração e não tem vídeo. Adicione uma fonte autorizada em "
+                      "Fontes para ver opções de reprodução reais.");
             return;
         }
         std::string what = meta_.name;

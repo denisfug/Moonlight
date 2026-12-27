@@ -38,6 +38,9 @@ public:
     // is called; failures end in PlayState::Error with lastError().
     // live=false: a finite file served over HTTP (music server): ends normally, durationMs from metadata.
     bool openStream(const std::string &url, HttpClient *http, std::string *error, bool live = true, int64_t durationMs = 0);
+    // A file played by the platform's own engine (PC: FLAC, M4A, OGG...).
+    bool openExternal(std::unique_ptr<VideoEngine> engine, const std::string &location, int64_t durationMs, std::string *error);
+    void tick();   // UI thread, once per frame: copies the external engine's position and state
     bool remote() const { return remote_; }
     bool live() const { return live_; }
     std::string lastError() const { return state_.load() == PlayState::Error ? lastError_ : std::string(); }
@@ -65,6 +68,7 @@ public:
     static constexpr size_t kMaxFileBytes = 64 * 1024 * 1024;
 
 private:
+    std::unique_ptr<VideoEngine> ext_;
     Platform &platform_;
     std::string data_;
     bool live_ = false, remote_ = false;

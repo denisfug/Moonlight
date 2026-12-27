@@ -74,7 +74,7 @@ struct Settings {
     std::string youtubeApiKey;  // empty = YouTube disabled; user must supply a key from console.cloud.google.com
     bool jiosaavn = true;     // music search also asks JioSaavn (metadata + covers only; no stream)
     bool ytmusic = false;     // music search also asks YouTube Music InnerTube (metadata only; no stream — off by default; no API key needed)
-    bool lightTheme = false;  // false = dark (default), true = light; applied with App::applyTheme()
+    bool lightTheme = true;  // true = cream paper (default), false = dark; applied with App::applyTheme()
     int volume = 80;
     bool introSound = true;   // play startup audio signature (assets/audio/moonlight_signature.mp3)
     int introVolume = 80;     // 0–100; mixed with main volume
@@ -179,6 +179,7 @@ public:
     void push(std::unique_ptr<Screen> s);
     void pop();
     bool sidebarFocused() const { return sidebarFocus_; }
+    void unfocusSidebar() { sidebarFocus_ = false; }
     void focusSidebar() { sidebarFocus_ = true; dirty(); }
 
     // overlays
@@ -188,6 +189,10 @@ public:
     void openKeyboard(const std::string &title, const std::string &initial, bool url,
                       std::function<void(const std::string &)> onDone);
     void dirty() { dirty_ = true; }
+    // Mouse areas (PC). Registered while drawing, topmost last. A click runs focus() and then sends press.
+    void hit(ui::Canvas &c, ui::Rect r, std::function<void()> focus, uint32_t press = BtnCross);
+    void hitHints(ui::Canvas &c, const std::vector<ui::HintBox> &boxes);
+    bool desktop() const { return platform.desktop(); }
     bool modalOpen() const { return modal_.open; }
     const std::string &modalTitle() const { return modal_.title; }   // tests
     const std::string &modalBody() const { return modal_.body; }
@@ -261,10 +266,10 @@ private:
     // direto na primeira aba real, igual ao Android (startDestination).
     Section section_ = Section::Music;
     bool sidebarFocus_ = false;
-    int sidebarSel_ = 0;
+    int sidebarSel_ = int(Section::Music);
     std::vector<std::unique_ptr<Screen>> roots_;   // one per section
     std::vector<std::unique_ptr<Screen>> stack_;   // pushed screens on top of the current root
-    std::unique_ptr<ui::Font> regular_, bold_;
+    std::unique_ptr<ui::Font> regular_, bold_, slab_;
     ui::InputMap input_;
     bool dirty_ = true, rendered_ = false;
     uint64_t now_ = 0, last_ = 0;
@@ -299,12 +304,16 @@ private:
     };
     std::shared_ptr<PendingSource> pendingSource_;
 
+    struct Hit { ui::Rect r; std::function<void()> focus; uint32_t press; };
+    std::vector<Hit> hits_;
+    void handleEvent(const UiEvent &e);
     Screen &current();
     void handleInput(uint32_t pressed);
     void serviceRemote();
     // Start-up diagnostics (see setNetTrace): last risky step in <data>/startup.txt.
     void crumb(const std::string &step);
     std::string crashedAt_;      // step the previous run stopped at ("" = closed normally)
+    bool firstCatalog_ = false;
     bool stableWritten_ = false;
     bool updateCheckDone_ = false;
     bool musicScanStarted_ = false;  // 01.45: scan de música em segundo plano no primeiro frame
@@ -349,6 +358,8 @@ std::unique_ptr<Screen> makeTester(App &);  // light tester — interactive diag
 // "Favorito") — mesma linguagem visual "Discover/My Courses" ja aplicada no
 // Android (ver docs/PRODUCT_REBUILD.md, secao "Pos-Fase-1"), estendida aqui
 // para os cards de Filmes/Series no Desktop (CatalogScreen).
+// Clickable search field at the top of a section (PC only).
+void drawSearchBox(App &app, ui::Canvas &c, ui::Rect area, const std::string &text, uint32_t button);
 void drawPosterCard(App &app, ui::Canvas &c, ui::Rect r, const std::string &seed, const std::string &title,
                     const std::string &subtitle, bool focused, double progress = -1, const std::string &posterUrl = "",
                     const std::string &badge = "");

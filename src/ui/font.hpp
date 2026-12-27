@@ -26,6 +26,9 @@ public:
     // Word wrap into at most maxLines lines (last one ellipsized).
     std::vector<std::string> wrap(int px, const std::string &utf8, int maxWidth, int maxLines);
 
+    // Titles: from this size up, text is drawn with another font (the phone app's slab).
+    void setDisplay(Font *f, int minPx) { display_ = f; displayMin_ = minPx; }
+
     static uint32_t nextCodepoint(const std::string &s, size_t &i);
 
 private:
@@ -44,6 +47,10 @@ private:
     struct Info;
     std::unique_ptr<Info> info_;
     bool ok_ = false;
+    Font *display_ = nullptr;
+    int displayMin_ = 0;
+    // Slab is wider than Outfit: a bit smaller keeps every layout.
+    static int displayPx(int px) { return px * 88 / 100; }
     std::unordered_map<int, Size> sizes_;
     Size &size(int px);
     const Glyph &glyph(Size &s, uint32_t cp);

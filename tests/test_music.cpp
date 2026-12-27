@@ -160,7 +160,7 @@ TEST(audio_player_stream_content_type_rejected)
         p.play();
         for (int j = 0; j < 200 && p.state() == PlayState::Playing; j++) plat.sleepMs(5);
         CHECK(p.state() == PlayState::Error);
-        CHECK(p.lastError().find("formato nao suportado") != std::string::npos);
+        CHECK(p.lastError().find("formato não suportado") != std::string::npos);
     }
 }
 
@@ -189,8 +189,8 @@ TEST(audio_player_stream_content_type_accepted)
         CHECK(p.openStream("http://test.example/track", &http, &err));
         p.play();
         for (int j = 0; j < 400 && p.state() == PlayState::Playing; j++) plat.sleepMs(5);
-        // Must NOT be rejected as "formato nao suportado"
-        CHECK(p.lastError().find("formato nao suportado") == std::string::npos);
+        // Must NOT be rejected as "formato não suportado"
+        CHECK(p.lastError().find("formato não suportado") == std::string::npos);
     }
 }
 

@@ -57,12 +57,12 @@ public:
     {
         items_ = {
             {"1. Teclado — digitar e confirmar"},
-            {"2. Audio local — MP3 do pendrive"},
+            {"2. Áudio local — MP3 do pendrive"},
             {"3. HTTP — conectar archive.org"},
             {"4. HTTPS/TLS — conectar api.audius.co"},
-            {"5. Stream de radio — Radio Browser"},
-            {"6. Busca de musica — Internet Archive"},
-            {"7. Busca de musica — Audius"},
+            {"5. Stream de rádio — Rádio Browser"},
+            {"6. Busca de música — Internet Archive"},
+            {"7. Busca de música — Audius"},
         };
     }
 
@@ -166,7 +166,7 @@ private:
         case 4: testRadioStream(); break;
         case 5: testBuscaArchive(); break;
         case 6: testBuscaAudius(); break;
-        default: setStatus(i, Status::Fail, "nao implementado"); break;
+        default: setStatus(i, Status::Fail, "não implementado"); break;
         }
     }
 
@@ -257,7 +257,7 @@ private:
                 setStatus(idx, Status::Fail, "timeout");
             }).detach();
         } else {
-            setStatus(idx, Status::Fail, "sem favoritos — adicione uma radio primeiro");
+            setStatus(idx, Status::Fail, "sem favoritos — adicione uma rádio primeiro");
         }
     }
 

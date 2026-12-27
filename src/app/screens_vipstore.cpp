@@ -26,13 +26,13 @@ static const SupportChannel kChannels[] = {
     {
         "GitHub Sponsors",
         "Apoie diretamente os desenvolvedores pelo GitHub. "
-        "Contribuicoes mensais ou unicas, sem recompensas exclusivas.",
+        "Contribuições mensais ou unicas, sem recompensas exclusivas.",
         "",   // preencher quando disponivel
         "github.com/sponsors"
     },
     {
         "Ko-fi",
-        "Plataforma de apoio por doacao unica ou mensal. "
+        "Plataforma de apoio por doação única ou mensal. "
         "Simples, sem assinaturas obrigatorias.",
         "",
         "ko-fi.com"
@@ -40,7 +40,7 @@ static const SupportChannel kChannels[] = {
     {
         "Open Collective",
         "Transparencia total: receitas e despesas do projeto publicadas. "
-        "Ideal para contribuicoes de organizacoes.",
+        "Ideal para contribuições de organizações.",
         "",
         "opencollective.com"
     },
@@ -56,18 +56,18 @@ struct ContribWay {
 static const ContribWay kContribWays[] = {
     {
         "Reporte bugs",
-        "Abra uma issue no GitHub com detalhes do problema, versao do firmware "
+        "Abra uma issue no GitHub com detalhes do problema, versão do firmware "
         "e passos para reproduzir. Cada relato melhora o projeto para todos."
     },
     {
-        "Contribua com codigo",
-        "Pull requests sao bem-vindos. Leia o CLAUDE.md para entender a "
-        "arquitetura antes de comecar."
+        "Contribua com código",
+        "Pull requests são bem-vindos. Leia o CLAUDE.md para entender a "
+        "arquitetura antes de começar."
     },
     {
         "Teste no console real",
-        "Testes no PS4 fisico sao escassos. Relatar o que funciona (ou nao) "
-        "com versao do firmware e modelo do console e extremamente valioso."
+        "Testes no PS4 fisico são escassos. Relatar o que funciona (ou não) "
+        "com versão do firmware e modelo do console e extremamente valioso."
     },
     {
         "Divulgue o projeto",
@@ -119,7 +119,7 @@ public:
             bool active = int(tab_) == i;
             uint32_t bg = active ? theme::Accent() : theme::BgCard();
             c.fillRect(area.x + i * tabW, area.y, tabW, 48, bg);
-            c.fillRect(area.x + i * tabW, area.y + 47, tabW, 1, theme::Border());
+            c.fillRect(area.x + i * tabW, area.y + 47, tabW, 3, theme::Border());
             uint32_t fg = active ? rgba(255,255,255,255) : theme::TextMute();
             int tw = app.fonts.bold->measure(18, tabs[i]);
             app.fonts.bold->draw(c, area.x + i * tabW + (tabW - tw) / 2,
@@ -169,7 +169,7 @@ private:
         y += 44;
 
         // Subtítulo
-        const char *sub = "Sempre foi, sempre sera.";
+        const char *sub = "Sempre foi, sempre será.";
         tw = app.fonts.regular->measure(17, sub);
         app.fonts.regular->draw(c, r.x + (r.w - tw) / 2, y, 17, sub, theme::Accent());
         y += 48;
@@ -177,14 +177,14 @@ private:
         // Parágrafo 1
         struct Line { const char *text; };
         static const Line lines[] = {
-            {"O Moonlight e um centro multimidia homebrew para PS4, desenvolvido por"},
-            {"voluntarios nas horas vagas. Todo o codigo e aberto (GitHub)."},
+            {"O Moonlight e um centro multimídia homebrew para PS4, desenvolvido por"},
+            {"voluntarios nas horas vagas. Todo o código e aberto (GitHub)."},
             {""},
-            {"Nenhuma funcionalidade e bloqueada por pagamento. Nao existem planos"},
-            {"pagos, assinaturas ou conteudo exclusivo para doadores."},
+            {"Nenhuma funcionalidade e bloqueada por pagamento. Não existem planos"},
+            {"pagos, assinaturas ou conteúdo exclusivo para doadores."},
             {""},
-            {"Se o Moonlight for util para voce, considere apoiar voluntariamente."},
-            {"Qualquer contribuicao — codigo, testes ou doacao — ajuda o projeto"},
+            {"Se o Moonlight for util para você, considere apoiar voluntariamente."},
+            {"Qualquer contribuição — código, testes ou doação — ajuda o projeto"},
             {"a crescer e chegar a mais pessoas."},
         };
         for (const auto &l : lines) {
@@ -196,13 +196,13 @@ private:
 
         // Versão e repo
         y += 20;
-        c.fillRect(r.x + 48, y, r.w - 96, 1, theme::Border());
+        c.fillRect(r.x + 48, y, r.w - 96, 3, theme::Border());
         y += 16;
         const char *repo = "github.com/denisfug/Moonlight";
         tw = app.fonts.regular->measure(15, repo);
         app.fonts.regular->draw(c, r.x + (r.w - tw) / 2, y, 15, repo, theme::Accent());
         y += 28;
-        const char *lic = "Licenca: MIT  |  Codigo aberto";
+        const char *lic = "Licenca: MIT  |  Código aberto";
         tw = app.fonts.regular->measure(14, lic);
         app.fonts.regular->draw(c, r.x + (r.w - tw) / 2, y, 14, lic, theme::TextMute());
     }
@@ -213,7 +213,7 @@ private:
         int y = r.y + 20;
         app.fonts.bold->draw(c, r.x + 32, y, 20, "Apoio financeiro voluntario", theme::Text());
         app.fonts.regular->draw(c, r.x + 32, y + 30, 14,
-            "Nenhuma contribuicao concede vantagens tecnicas ou acesso exclusivo.",
+            "Nenhuma contribuição concede vantagens tecnicas ou acesso exclusivo.",
             theme::Accent());
         y += 72;
 
@@ -239,7 +239,7 @@ private:
 
         // Nota de rodapé
         y = r.y + r.h - 44;
-        c.fillRect(r.x + 24, y, r.w - 48, 1, theme::Border());
+        c.fillRect(r.x + 24, y, r.w - 48, 3, theme::Border());
         app.fonts.regular->draw(c, r.x + 32, y + 10, 13,
             "URLs serao ativadas quando as plataformas de apoio forem configuradas.",
             theme::TextMute());
@@ -251,7 +251,7 @@ private:
         int y = r.y + 20;
         app.fonts.bold->draw(c, r.x + 32, y, 20, "Como contribuir com o projeto", theme::Text());
         app.fonts.regular->draw(c, r.x + 32, y + 30, 14,
-            "Codigo, testes e relatos sao tao valiosos quanto doacoes financeiras.",
+            "Código, testes e relatos são tão valiosos quanto doações financeiras.",
             theme::TextMute());
         y += 72;
 

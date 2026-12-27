@@ -72,17 +72,40 @@ bool HostDisplay::savePng(const std::string &path) const
 }
 
 // ---------------------------------------------------------------- files
+namespace {
+// All paths in the app are UTF-8; Windows wants UTF-16 (folder names with accents).
+std::wstring wide(const std::string &s)
+{
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0);
+    std::wstring w(size_t(n > 0 ? n - 1 : 0), L'\0');
+    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, &w[0], n);
+    for (auto &c : w) if (c == L'/') c = L'\\';
+    return w;
+}
+std::string utf8(const wchar_t *w)
+{
+    int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+    std::string s(size_t(n > 0 ? n - 1 : 0), '\0');
+    if (n > 1) WideCharToMultiByte(CP_UTF8, 0, w, -1, &s[0], n, nullptr, nullptr);
+    return s;
+}
+bool absolute(const std::string &p)
+{
+    return (p.size() > 2 && p[1] == ':' && (p[2] == '\\' || p[2] == '/')) || p.compare(0, 2, "\\\\") == 0;
+}
+}  // namespace
+
 std::string HostFileSystem::map(const std::string &path) const
 {
     static const std::string kAssets = "/app0/assets";
     if (!assetsRoot.empty() && path.compare(0, kAssets.size(), kAssets) == 0)
         return assetsRoot + path.substr(kAssets.size());
-    return root_ + path;
+    return absolute(path) ? path : root_ + path;
 }
 
 bool HostFileSystem::readFile(const std::string &path, std::string &out, size_t maxBytes)
 {
-    FILE *f = std::fopen(map(path).c_str(), "rb");
+    FILE *f = _wfopen(wide(map(path)).c_str(), L"rb");
     if (!f) return false;
     out.clear();
     char buf[65536];
@@ -95,49 +118,44 @@ bool HostFileSystem::readFile(const std::string &path, std::string &out, size_t 
 
 bool HostFileSystem::writeFile(const std::string &path, const std::string &data)
 {
-    std::string tmp = map(path) + ".tmp";
-    FILE *f = std::fopen(tmp.c_str(), "wb");
+    std::wstring to = wide(map(path)), tmp = to + L".tmp";
+    FILE *f = _wfopen(tmp.c_str(), L"wb");
     if (!f) return false;
     bool ok = std::fwrite(data.data(), 1, data.size(), f) == data.size();
     ok = (std::fclose(f) == 0) && ok;
-    if (!ok) { std::remove(tmp.c_str()); return false; }
-    return std::rename(tmp.c_str(), map(path).c_str()) == 0;
+    if (ok) ok = MoveFileExW(tmp.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    if (!ok) DeleteFileW(tmp.c_str());
+    return ok;
 }
 
 bool HostFileSystem::listDir(const std::string &path, std::vector<DirEntry> &out)
 {
     out.clear();
-    std::string pattern = map(path) + "\\*";
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(pattern.c_str(), &fd);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((wide(map(path)) + L"\\*").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) return false;
     do {
-        if (!std::strcmp(fd.cFileName, ".") || !std::strcmp(fd.cFileName, "..")) continue;
+        std::string name = utf8(fd.cFileName);
+        if (name == "." || name == "..") continue;
         bool isDir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        uint64_t sz = ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
-        out.push_back({fd.cFileName, isDir, sz});
-    } while (FindNextFileA(h, &fd));
+        out.push_back({name, isDir, ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow});
+    } while (FindNextFileW(h, &fd));
     FindClose(h);
     return true;
 }
 
 bool HostFileSystem::makeDirs(const std::string &path)
 {
-    std::string full = map(path);
-    for (size_t i = root_.size() + 1; i <= full.size(); i++) {
-        if (i == full.size() || full[i] == '/' || full[i] == '\\') {
-            std::string part = full.substr(0, i);
-            if (!CreateDirectoryA(part.c_str(), nullptr)) {
-                if (GetLastError() != ERROR_ALREADY_EXISTS) return false;
-            }
-        }
-    }
-    return true;
+    std::wstring full = wide(map(path));
+    for (size_t i = 3; i <= full.size(); i++)
+        if (i == full.size() || full[i] == L'\\') CreateDirectoryW(full.substr(0, i).c_str(), nullptr);   // existing parents just fail
+    DWORD a = GetFileAttributesW(full.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
 bool HostFileSystem::exists(const std::string &path)
 {
-    return GetFileAttributesA(map(path).c_str()) != INVALID_FILE_ATTRIBUTES;
+    return GetFileAttributesW(wide(map(path)).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
 // ---------------------------------------------------------------- sockets (Winsock2)

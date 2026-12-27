@@ -72,9 +72,9 @@ public:
     {
         drawSectionHeader(app, c, area, "Detalhes do problema", "Tire uma foto desta tela e mande para quem desenvolve o app");
         int x = area.x + theme::Margin, w = area.w - 2 * theme::Margin;
-        std::string text = "Titulo: " + p_.title + "\n" + (p_.source.empty() ? "" : "Fonte / link: " + p_.source + "\n") +
+        std::string text = "Título: " + p_.title + "\n" + (p_.source.empty() ? "" : "Fonte / link: " + p_.source + "\n") +
                            (p_.where.empty() ? "" : "Servidor: " + p_.where + "\n") + "Quando: " + ago(p_.when) +
-                           "   Versao do app: " + ML_VERSION + "\n" + "Motivo: " + p_.reason + "\n\n" + p_.details;
+                           "   Versão do app: " + ML_VERSION + "\n" + "Motivo: " + p_.reason + "\n\n" + p_.details;
         std::vector<std::string> lines = pageLines(app.fonts.regular, 22, text, w);
         const int lineH = 30;
         int visible = std::max(1, (area.bottom() - 180) / lineH);
@@ -130,7 +130,7 @@ public:
                                                               "   -   X abre os detalhes para foto");
         int x = area.x + theme::Margin, w = area.w - 2 * theme::Margin, top = 176;
         if (list.empty()) {
-            app.fonts.regular->draw(c, x, top + 20, 26, "Quando um filme, serie ou video nao tocar, o motivo aparece aqui.", theme::TextSub());
+            app.fonts.regular->draw(c, x, top + 20, 26, "Quando um filme, série ou vídeo não tocar, o motivo aparece aqui.", theme::TextSub());
             return;
         }
         if (sel_ >= int(list.size())) sel_ = int(list.size()) - 1;
@@ -180,14 +180,14 @@ public:
         thumb_.px.assign(size_t(thumb_.w) * thumb_.h, 0xFF000000u);
     }
     ~VideoTestScreen() override { if (engine_) engine_->stop(); }
-    std::string title() const override { return "Teste de video"; }
+    std::string title() const override { return "Teste de vídeo"; }
 
     void onEnter() override
     {
         if (started_) return;
         started_ = true;
         path_ = app.platform.dataDir() + "/teste_video.mp4";
-        say("1. Baixando o video de teste (4 MB) com a internet do app...", theme::Text());
+        say("1. Baixando o vídeo de teste (4 MB) com a internet do app...", theme::Text());
         std::shared_ptr<Download> dl = dl_;
         Platform *plat = &app.platform;
         std::string path = path_;
@@ -205,14 +205,14 @@ public:
                 HttpResponse r = h->get(q);
                 if (!r.error.empty()) err = r.error;
                 else if (r.status != 200) err = "o servidor respondeu HTTP " + std::to_string(r.status);
-                else if (r.body.size() < 100 * 1024 || r.body.compare(4, 4, "ftyp") != 0) err = "o arquivo baixado nao e o video de teste";
-                else if (!plat->fs().writeFile(path, r.body)) err = "nao gravou em " + path + " (" + plat->fs().lastError() + ")";
+                else if (r.body.size() < 100 * 1024 || r.body.compare(4, 4, "ftyp") != 0) err = "o arquivo baixado não e o vídeo de teste";
+                else if (!plat->fs().writeFile(path, r.body)) err = "não gravou em " + path + " (" + plat->fs().lastError() + ")";
                 else dl->bytes = r.body.size();
             }
             dl->error = err;
             dl->done.store(true, std::memory_order_release);
         });
-        if (!ok) { dl_->error = "nao iniciou o download"; dl_->done = true; }
+        if (!ok) { dl_->error = "não iniciou o download"; dl_->done = true; }
         step_ = Step::Downloading;
     }
 
@@ -234,7 +234,7 @@ public:
             if (!dl_->done.load(std::memory_order_acquire)) break;
             if (!dl_->error.empty()) {
                 bad("   falhou: " + dl_->error);
-                summary_ = "o video de teste nao baixou (problema de internet, nao do player)";
+                summary_ = "o vídeo de teste não baixou (problema de internet, não do player)";
                 finish();
                 break;
             }
@@ -265,7 +265,7 @@ public:
 
     void draw(Canvas &c, Rect area) override
     {
-        drawSectionHeader(app, c, area, "Teste de video", step_ == Step::Done ? "Terminado. Tire uma foto desta tela." : "Testando... nao saia desta tela");
+        drawSectionHeader(app, c, area, "Teste de vídeo", step_ == Step::Done ? "Terminado. Tire uma foto desta tela." : "Testando... não saia desta tela");
         drawnSinceBegin_ = true;
         int x = area.x + theme::Margin;
         const int thumbW = thumb_.w, textW = area.w - 2 * theme::Margin - thumbW - 40;
@@ -328,7 +328,7 @@ private:
             failed_ = true;
             opened_ = true;
             std::string why = app.platform.videoEngineError();
-            failure_ = "o player de video do sistema nao carregou" + (why.empty() ? std::string() : " (" + why + ")");
+            failure_ = "o player de vídeo do sistema não carregou" + (why.empty() ? std::string() : " (" + why + ")");
             return;
         }
         engine_->setInternalLog(internalLog);
@@ -363,7 +363,7 @@ private:
         if (step_ == Step::Local || step_ == Step::LocalLog) {
             localOk_ = true;
             if (!d.empty()) say(d, theme::TextMute());
-            begin(Step::Network, "3. Tocando o mesmo video direto da internet (o app le, o player do PS4 decodifica)...", app.videoTestUrl, false);
+            begin(Step::Network, "3. Tocando o mesmo vídeo direto da internet (o app le, o player do PS4 decodifica)...", app.videoTestUrl, false);
         } else {
             networkOk_ = true;
             if (!d.empty()) say(d, theme::TextMute());
@@ -382,11 +382,11 @@ private:
             // once more, now capturing what the system player itself says
             begin(Step::LocalLog, "2b. De novo, anotando as mensagens internas do player do PS4...", path_, true);
         } else if (step_ == Step::LocalLog) {
-            summary_ = "o player do PS4 nao tocou nem o MP4 de teste gravado no HD";
-            say("3. Pela internet: pulado (o player nao tocou nem o arquivo do HD).", theme::TextSub());
+            summary_ = "o player do PS4 não tocou nem o MP4 de teste gravado no HD";
+            say("3. Pela internet: pulado (o player não tocou nem o arquivo do HD).", theme::TextSub());
             finish();
         } else {
-            summary_ = "o player toca o arquivo do HD, mas nao pela internet (leitura feita pelo app)";
+            summary_ = "o player toca o arquivo do HD, mas não pela internet (leitura feita pelo app)";
             finish();
         }
     }
@@ -397,11 +397,11 @@ private:
         bool ok = localOk_ && networkOk_;
         say("", theme::Text());
         say("RESULTADO: " + summary_ + ".", ok ? theme::Good : theme::Warn);
-        say("Versao " + std::string(ML_VERSION) + ". Role com as setas para ver tudo; a lista tambem fica em Problemas ao reproduzir.", theme::TextMute());
+        say("Versão " + std::string(ML_VERSION) + ". Role com as setas para ver tudo; a lista também fica em Problemas ao reproduzir.", theme::TextMute());
         if (!ok) {
             Problem p;
-            p.title = "Teste de video";
-            p.source = "video de teste do Moonlight";
+            p.title = "Teste de vídeo";
+            p.source = "vídeo de teste do Moonlight";
             p.where = hostForLog(app.videoTestUrl);
             p.reason = summary_;
             for (const auto &l : report_) p.details += l.first + "\n";

@@ -668,7 +668,7 @@ public:
         engine_ = app.platform.makeVideoEngine();
         if (!engine_) {
             // PC ou engine indisponível: skip sem preencher tela (nunca chegou a assumir o display)
-            appendDiag("engine indisponivel (PC ou makeVideoEngine=null); skip imediato");
+            appendDiag("engine indisponível (PC ou makeVideoEngine=null); skip imediato");
             done_ = true;
             return;
         }
@@ -678,7 +678,7 @@ public:
         // Registra o status do engine após open() — contém o código de retorno
         // de sceAvPlayerInit e sceAvPlayerAddSource (via AvEngine::log()).
         appendDiag("open: " + (opened ? "ok" : "falhou: " + openErr));
-        appendDiag("status apos open: " + engine_->status());
+        appendDiag("status após open: " + engine_->status());
 
         if (!opened) {
             engine_.reset();
@@ -691,7 +691,7 @@ public:
     bool handle(uint32_t pressed) override
     {
         if (pressed & (BtnCross | BtnCircle | BtnOptions)) {
-            appendDiag("usuario pressionou skip; frames=" + std::to_string(frameCount_));
+            appendDiag("usuário pressionou skip; frames=" + std::to_string(frameCount_));
             done_ = true;
         }
         return true;   // consume tudo
@@ -727,7 +727,7 @@ public:
 
         // Vídeo terminou normalmente
         if (engine_->finished()) {
-            appendDiag("video terminou normalmente; frames=" + std::to_string(frameCount_));
+            appendDiag("vídeo terminou normalmente; frames=" + std::to_string(frameCount_));
             done_ = true;
             pop();
             return;

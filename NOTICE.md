@@ -14,3 +14,11 @@ publicar o código-fonte do app sob GPL-3.0**. É o que este repositório faz (v
 
 Mochy Music (GPL-3.0) e RiMusic (GPL-3.0) serviram de referência de funcionalidades;
 nenhum arquivo deles foi copiado.
+
+## Versão de PC (Windows)
+
+| Componente | Licença | Uso |
+|---|---|---|
+| [SDL2](https://libsdl.org) | zlib | Janela, teclado, mouse, controle e som |
+| [libmpv](https://mpv.io) | GPL-2.0-or-later (inclui FFmpeg) | Vídeo e arquivos de música que não são MP3. DLL separada, compilada por [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake) |
+| Cabeçalhos do mpv (`third_party/mpv`) | ISC | Compilação |

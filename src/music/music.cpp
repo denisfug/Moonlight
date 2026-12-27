@@ -13,9 +13,14 @@ std::string lower(std::string s)
     return s;
 }
 
-bool isMp3(const std::string &n)
+// Other formats, only where the platform has an engine for them (PC).
+bool isOtherAudio(const std::string &n)
 {
-    return n.size() > 4 && lower(n.substr(n.size() - 4)) == ".mp3" && n[0] != '.';
+    size_t d = n.rfind('.');
+    if (d == std::string::npos || d == 0) return false;
+    std::string e = lower(n.substr(d));
+    for (const char *x : {".flac", ".m4a", ".ogg", ".opus", ".wav", ".aac", ".wma"}) if (e == x) return true;
+    return false;
 }
 
 uint32_t syncsafe(const unsigned char *b) { return (b[0] & 0x7F) << 21 | (b[1] & 0x7F) << 14 | (b[2] & 0x7F) << 7 | (b[3] & 0x7F); }
@@ -125,8 +130,14 @@ void titleFromFilename(const std::string &filename, std::string &title, std::str
     }
 }
 
-size_t MusicLibrary::scan(FileSystem &fs, const std::vector<std::string> &roots)
+bool isMp3(const std::string &n)
 {
+    return n.size() > 4 && lower(n.substr(n.size() - 4)) == ".mp3" && n[0] != '.';
+}
+
+size_t MusicLibrary::scan(FileSystem &fs, const std::vector<std::string> &roots, bool allFormats)
+{
+    auto isMusic = [allFormats](const std::string &n) { return isMp3(n) || (allFormats && isOtherAudio(n)); };
     size_t before = tracks_.size();
     auto addFile = [&](const std::string &dir, const DirEntry &e, Playlist &pl) {
         Track t;
@@ -158,9 +169,9 @@ size_t MusicLibrary::scan(FileSystem &fs, const std::vector<std::string> &roots)
                 if (!fs.listDir(pl.source, files)) continue;
                 std::sort(files.begin(), files.end(), byName);
                 for (const auto &f : files)
-                    if (!f.isDir && isMp3(f.name)) addFile(pl.source, f, pl);
+                    if (!f.isDir && isMusic(f.name)) addFile(pl.source, f, pl);
                 if (!pl.tracks.empty()) playlists_.push_back(std::move(pl));
-            } else if (isMp3(e.name)) {
+            } else if (isMusic(e.name)) {
                 addFile(root, e, loose);
             }
         }

@@ -55,7 +55,7 @@ static const EmulatorEntry kEntries[] = {
         "PSP",
         "PS4 (GoldHEN)",
         "Emulador de PSP para PS4 jailbroken. Baseado no PPSSPP com JIT MIPS→x86-64 "
-        "e renderizacao Vulkan via Mesa RADV. Suporta XMB nativo do PSP com firmware 6.61, "
+        "e renderização Vulkan via Mesa RADV. Suporta XMB nativo do PSP com firmware 6.61, "
         "estados de jogo, trapaças, rebobinar (L2), RetroAchievements e DualShock 4 completo. "
         "Versão 1.19 com releases públicos testados no console.",
         "GPL-2.0",
@@ -182,7 +182,7 @@ public:
             bool active = int(tab_) == i;
             uint32_t bg = active ? theme::Accent() : theme::BgCard();
             c.fillRect(area.x + i * tabW, area.y, tabW, 48, bg);
-            c.fillRect(area.x + i * tabW, area.y + 47, tabW, 1, theme::Border());
+            c.fillRect(area.x + i * tabW, area.y + 47, tabW, 3, theme::Border());
             uint32_t fg = active ? rgba(255,255,255,255) : theme::TextMute();
             int tw = app.fonts.bold->measure(18, tabs[i]);
             app.fonts.bold->draw(c, area.x + i * tabW + (tabW - tw) / 2,
@@ -240,11 +240,11 @@ private:
             "Seus jogos instalados no PS4 aparecem aqui.", theme::TextMute());
         y += 36;
         app.fonts.regular->draw(c, r.x + 32, y, 16,
-            "Homebrew PKG instalados via GoldHEN sao listados automaticamente.", theme::TextMute());
+            "Homebrew PKG instalados via GoldHEN são listados automaticamente.", theme::TextMute());
         y += 60;
         // Placeholder: future integration reads /data/ and PKG list
         drawPlaceholderCard(c, {r.x + 32, y, r.w - 64, 80},
-            "Integracao com PKG instalados em desenvolvimento",
+            "Integração com PKG instalados em desenvolvimento",
             "Requer leitura da lista de apps do sistema via sceSystemServiceGetAppStatus");
     }
 
@@ -264,18 +264,18 @@ private:
         static const OnlineItem items[] = {
             {"Jogos Nativos Online",
              "Jogos instalados com modo multiplayer. Requerem PSN.",
-             "Via PSN (nao disponivel em homebrew sem spoofing)",
+             "Via PSN (não disponível em homebrew sem spoofing)",
              rgba(220,60,60,255)},
             {"Cloud Gaming — PS Plus Premium",
              "Streaming de PS3/PS4 via servidores Sony.",
-             "Requer conta PSN ativa e APIs Sony privadas (indisponivel em homebrew)",
+             "Requer conta PSN ativa e APIs Sony privadas (indisponível em homebrew)",
              rgba(220,60,60,255)},
             {"Boosteroid / Xbox Cloud",
              "Plataformas de cloud gaming de terceiros.",
              "Requerem browser ou app dedicado — sem suporte homebrew PS4 confirmado",
              rgba(240,180,40,255)},
             {"RPCN (via RPCS3 Port)",
-             "Servidor de emulacao online para jogos PS3 (experimental).",
+             "Servidor de emulação online para jogos PS3 (experimental).",
              "Experimental — requer RPCS3 Port funcionando (ver Moonlight Lab)",
              rgba(240,180,40,255)},
         };
@@ -334,13 +334,13 @@ private:
             const EmulatorEntry &e = kEntries[sel_];
             int panelY = r.y + r.h - 110;
             c.fillRect(r.x, panelY, r.w, 110, theme::BgCard());
-            c.fillRect(r.x, panelY, r.w, 1, theme::Border());
+            c.fillRect(r.x, panelY, r.w, 3, theme::Border());
             app.fonts.bold->draw(c, r.x + 32, panelY + 10, 14, e.compatNote, compatColor(e.compat));
             if (e.repoUrl[0]) {
                 std::string repo = std::string("Repo: ") + e.repoUrl;
                 app.fonts.regular->draw(c, r.x + 32, panelY + 32, 13, repo, theme::Accent());
             }
-            std::string lic = std::string("Licenca: ") + e.license + "   Versao conhecida: " + e.lastKnownVersion;
+            std::string lic = std::string("Licenca: ") + e.license + "   Versão conhecida: " + e.lastKnownVersion;
             app.fonts.regular->draw(c, r.x + 32, panelY + 56, 13, lic, theme::TextMute());
         }
     }

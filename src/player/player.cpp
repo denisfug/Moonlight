@@ -27,9 +27,9 @@ bool AudioPlayer::openStream(const std::string &url, HttpClient *http, std::stri
     Url u = parseUrl(url);
     // Radio streams are audio only (decoded as MP3 frames, nothing else is interpreted), and most
     // stations still serve plain http, so http is accepted here; API calls still require https.
-    if (!u.valid) { if (error) *error = "endereco da radio invalido"; state_ = PlayState::Error; return false; }
-    if (!http) { if (error) *error = "rede indisponivel nesta plataforma"; state_ = PlayState::Error; return false; }
-    if (u.scheme == "https" && !http->supportsHttps()) { if (error) *error = "HTTPS indisponivel"; state_ = PlayState::Error; return false; }
+    if (!u.valid) { if (error) *error = "endereço da rádio invalido"; state_ = PlayState::Error; return false; }
+    if (!http) { if (error) *error = "rede indisponível nesta plataforma"; state_ = PlayState::Error; return false; }
+    if (u.scheme == "https" && !http->supportsHttps()) { if (error) *error = "HTTPS indisponível"; state_ = PlayState::Error; return false; }
     live_ = live;
     remote_ = true;
     streamUrl_ = u.str();
@@ -50,13 +50,13 @@ bool AudioPlayer::open(const std::string &path, std::string *error)
     live_ = false;
     remote_ = false;
     if (!platform_.fs().readFile(path, data_, kMaxFileBytes) || data_.empty()) {
-        if (error) *error = "nao foi possivel ler o arquivo";
+        if (error) *error = "não foi possível ler o arquivo";
         state_ = PlayState::Error;
         return false;
     }
     durationMs_.store(pc_scan_duration_ms(reinterpret_cast<const uint8_t *>(data_.data()), data_.size()));
     if (durationMs_.load() <= 0) {
-        if (error) *error = "arquivo nao contem audio MP3 valido";
+        if (error) *error = "arquivo não contem áudio MP3 valido";
         state_ = PlayState::Error;
         data_.clear();
         return false;
@@ -68,9 +68,47 @@ bool AudioPlayer::open(const std::string &path, std::string *error)
     return true;
 }
 
+bool AudioPlayer::openExternal(std::unique_ptr<VideoEngine> engine, const std::string &location, int64_t durationMs, std::string *error)
+{
+    stop();
+    data_.clear();
+    live_ = false;
+    remote_ = false;
+    lastError_.clear();
+    positionMs_ = 0;
+    durationMs_.store(durationMs);
+    if (!engine) { if (error) *error = "sem motor de áudio online"; state_ = PlayState::Error; return false; }
+    engine->setVolume(volume_.load());
+    if (!engine->open(location, error)) { state_ = PlayState::Error; return false; }
+    ext_ = std::move(engine);
+    state_ = PlayState::Ready;
+    return true;
+}
+
+void AudioPlayer::tick()
+{
+    if (!ext_) return;
+    PlayState s = state_.load();
+    if (s != PlayState::Playing && s != PlayState::Paused) return;
+    positionMs_ = ext_->positionMs();
+    int64_t d = ext_->durationMs();
+    if (d > 0) durationMs_.store(d);
+    if (!ext_->finished()) return;
+    std::string st = ext_->status();
+    if (st.compare(0, 4, "erro") == 0) { lastError_ = st; state_ = PlayState::Error; }
+    else state_ = PlayState::Ended;
+}
+
 void AudioPlayer::play()
 {
     PlayState s = state_.load();
+    if (ext_) {
+        if (s == PlayState::Idle || s == PlayState::Error) return;
+        if (s == PlayState::Ended) ext_->seek(0);
+        ext_->resume();
+        state_ = PlayState::Playing;
+        return;
+    }
     if (s == PlayState::Idle || s == PlayState::Error) return;
     if (s == PlayState::Ended) { seekTo_ = 0; }
     state_ = PlayState::Playing;
@@ -85,11 +123,12 @@ void AudioPlayer::play()
 
 void AudioPlayer::pause()
 {
-    if (state_.load() == PlayState::Playing) state_ = PlayState::Paused;
+    if (state_.load() == PlayState::Playing) { state_ = PlayState::Paused; if (ext_) ext_->pause(); }
 }
 
 void AudioPlayer::stop()
 {
+    if (ext_) { ext_->stop(); ext_.reset(); }
     joinThread();
     if (state_.load() != PlayState::Idle && state_.load() != PlayState::Error) state_ = PlayState::Ready;
     // Do NOT reset positionMs_ here: the UI reads it on the next frame before open() sets the new
@@ -100,6 +139,7 @@ void AudioPlayer::stop()
 
 void AudioPlayer::seek(int64_t ms)
 {
+    if (ext_) { ext_->seek(ms < 0 ? 0 : ms); positionMs_ = ms < 0 ? 0 : ms; return; }
     if (remote_) return;   // streams play from the start (no seeking yet)
     if (ms < 0) ms = 0;
     { int64_t dur = durationMs_.load(); if (dur > 0 && ms > dur) ms = dur; }
@@ -107,7 +147,11 @@ void AudioPlayer::seek(int64_t ms)
     positionMs_ = ms;
 }
 
-void AudioPlayer::setVolume(int p) { volume_ = p < 0 ? 0 : (p > 100 ? 100 : p); }
+void AudioPlayer::setVolume(int p) 
+{
+    volume_ = p < 0 ? 0 : (p > 100 ? 100 : p);
+    if (ext_) ext_->setVolume(volume_.load());
+}
 
 void AudioPlayer::threadMain(void *self) { static_cast<AudioPlayer *>(self)->run(); }
 
@@ -150,7 +194,7 @@ void AudioPlayer::run()
         std::string err;
         stream = http_->openStream(req, &err);
         if (!stream) {
-            lastError_ = (live_ ? "nao conectou na radio: " : "nao conectou no servidor: ") + err;
+            lastError_ = (live_ ? "não conectou na rádio: " : "não conectou no servidor: ") + err;
             state_ = PlayState::Error;
             out->close();
             pc_destroy(dec);
@@ -175,7 +219,7 @@ void AudioPlayer::run()
                             ct == "audio/aac" || ct == "audio/x-aac" ||
                             ct == "audio/opus" || ct == "video/mp4" || ct == "video/webm";
             if (knownBad) {
-                lastError_ = "formato nao suportado: " + stream->contentType();
+                lastError_ = "formato não suportado: " + stream->contentType();
                 state_ = PlayState::Error;
                 out->close();
                 pc_destroy(dec);
@@ -241,7 +285,7 @@ void AudioPlayer::run()
         positionMs_ = baseMs + static_cast<int64_t>(framesAtBase * 1000 / 48000);
         if (got < static_cast<size_t>(block)) {   // end of stream
             if (live_) {
-                lastError_ = pc_had_error(dec) ? "a radio enviou dados que nao sao MP3" : "a transmissao da radio caiu";
+                lastError_ = pc_had_error(dec) ? "a rádio enviou dados que não são MP3" : "a transmissão da rádio caiu";
                 state_ = PlayState::Error;
                 break;
             }
@@ -261,8 +305,8 @@ void AudioPlayer::run()
 
 const char *VideoPlayer::unavailableReason()
 {
-    return "Este aparelho nao tem player de video (no PC de testes nao existe; no PS4 o player do sistema "
-           "nao carregou). Veja docs/MEDIA_ENGINE.md.";
+    return "Este aparelho não tem player de vídeo (no PC de testes não existe; no PS4 o player do sistema "
+           "não carregou). Veja docs/MEDIA_ENGINE.md.";
 }
 
 bool VideoPlayer::open(const std::string &, std::string *error)

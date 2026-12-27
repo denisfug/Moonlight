@@ -31,6 +31,14 @@ public:
     virtual PadState read() = 0;
 };
 
+// Mouse and physical keyboard (PC only; the PS4 never produces these).
+struct UiEvent {
+    enum Kind { Buttons, Tap, Type, Backspace, Paste } kind = Buttons;
+    uint32_t buttons = 0;   // Buttons
+    int x = 0, y = 0;       // Tap: position on the 1920x1080 page
+    std::string text;       // Type / Paste
+};
+
 // ---------------------------------------------------------------- display
 // A 32-bit 0xAARRGGBB framebuffer the UI renders into, then presents.
 struct Framebuffer {
@@ -85,6 +93,7 @@ public:
     // Extra HTTP headers for an http(s) location (the source's proxyHeaders.request); call before open().
     virtual void setRequestHeaders(const std::vector<std::pair<std::string, std::string>> &) {}
     virtual bool open(const std::string &location, std::string *error) = 0;   // starts playing
+    virtual void setVolume(int) {}   // 0..100
     virtual void pause() = 0;
     virtual void resume() = 0;
     virtual void stop() = 0;
@@ -147,6 +156,15 @@ public:
     // nullptr = no video engine on this platform (the PC test build).
     virtual std::unique_ptr<VideoEngine> makeVideoEngine() { return nullptr; }
     virtual std::vector<std::string> videoDirs() const { return {}; }
+    // PC: mouse + physical keyboard. nextEvent returns false when the queue is empty.
+    virtual bool desktop() const { return false; }
+    virtual bool nextEvent(UiEvent *) { return false; }
+    virtual void setTyping(bool) {}   // true while a text field is open: letters type instead of acting as shortcuts
+    // Engine for the user's own music files that are not MP3 (FLAC, M4A, OGG...). nullptr = not available.
+    virtual std::unique_ptr<VideoEngine> makeFileAudio() { return nullptr; }
+    virtual bool playsAllAudio() const { return false; }
+    // Opens an address in the system's web browser. false = not available (the PS4 shows a QR code).
+    virtual bool openUrl(const std::string &) { return false; }
 };
 
 }  // namespace ml

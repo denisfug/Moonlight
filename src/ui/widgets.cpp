@@ -51,37 +51,100 @@ void drawGeneratedArt(Canvas &c, Fonts &f, Rect r, int radius, const std::string
     c.drawImage(it->second, r.x, r.y, radius);
 }
 
+void drawStar(Canvas &c, float x, float y, float r, Color fill, Color ink, float t)
+{
+    const float k = r * 0.30f;
+    const float p[8][2] = {{0, -r}, {k, -k}, {r, 0}, {k, k}, {0, r}, {-k, k}, {-r, 0}, {-k, -k}};
+    float mid[] = {x + k, y - k, x + k, y + k, x - k, y + k, x - k, y - k};
+    c.fillConvex(mid, 4, fill);
+    for (int i = 0; i < 8; i += 2) {
+        const float *a = p[(i + 7) % 8], *b = p[i], *d = p[(i + 1) % 8];
+        float tri[] = {x + a[0], y + a[1], x + b[0], y + b[1], x + d[0], y + d[1]};
+        c.fillConvex(tri, 3, fill);
+    }
+    for (int i = 0; i < 8; i++) c.line(x + p[i][0], y + p[i][1], x + p[(i + 1) % 8][0], y + p[(i + 1) % 8][1], t, ink);
+}
+
+void drawPlanet(Canvas &c, float cx, float cy, float r, Color ringColor, float t)
+{
+    using namespace theme::space;
+    const float a = -0.30f, rx = r * 1.95f, ry = r * 0.52f, thick = r * 0.30f;
+    auto at = [&](float g, float grow, float *out) {
+        float px = std::cos(g) * (rx + grow), py = std::sin(g) * (ry + grow);
+        out[0] = cx + px * std::cos(a) - py * std::sin(a);
+        out[1] = cy + px * std::sin(a) + py * std::cos(a);
+    };
+    auto arc = [&](float from, float to) {
+        const int n = 48;
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < n; i++) {
+                float p[2], q[2];
+                at(from + (to - from) * float(i) / n, 0, p);
+                at(from + (to - from) * float(i + 1) / n, 0, q);
+                c.line(p[0], p[1], q[0], q[1], pass ? thick : thick + 2 * t, pass ? ringColor : Navy);
+            }
+    };
+    const float pi = 3.14159265f;
+    arc(pi, 2 * pi);                       // metade de trás
+    c.fillCircle(cx, cy, r + t, Navy);
+    c.fillCircle(cx, cy, r, Cream);
+    // lado escuro: fatias do círculo à esquerda de uma curva
+    const int n = 40;
+    for (int i = 0; i < n; i++) {
+        float y0 = -r + 2 * r * float(i) / n, y1 = -r + 2 * r * float(i + 1) / n;
+        float h0 = std::sqrt(std::max(0.0f, r * r - y0 * y0)), h1 = std::sqrt(std::max(0.0f, r * r - y1 * y1));
+        float q[] = {cx - h0, cy + y0, cx + h0 * 0.45f, cy + y0, cx + h1 * 0.45f, cy + y1 + 0.6f, cx - h1, cy + y1 + 0.6f};
+        c.fillConvex(q, 4, Navy);
+    }
+    arc(-0.12f, pi + 0.12f);                // metade da frente
+}
+
 static void renderArt(Canvas &c, Fonts &f, Rect r, int radius, const std::string &seed, const std::string &title, bool showTitle)
 {
+    using namespace theme::space;
+    static const Color fills[] = {Periwinkle, Yellow, Pink, Mint, Cream};
     uint32_t h = hashStr(seed);
-    // charcoal with a low-saturation warm/red tint (black / white / red identity)
-    float hue = 345.0f + float(h % 30);
-    float sat = 0.08f + float((h >> 3) % 40) / 100.0f;
-    Color a = hsv(hue, sat, 0.30f + float((h >> 11) % 12) / 100.0f), b = hsv(hue, sat * 0.5f, 0.06f);
-    c.fillGradient(r.x, r.y, r.w, r.h, radius, a, b, 2);
+    uint32_t bg = h % 5, ring = (bg + 1 + (h / 7) % 4) % 5;
+    c.fillRect(r.x, r.y, r.w, r.h, fills[bg]);
     c.pushClip(r);
-    // decorative orbits / moons
-    float cx = r.x + r.w * (0.25f + float((h >> 8) % 50) / 100.0f);
-    float cy = r.y + r.h * (0.18f + float((h >> 16) % 30) / 100.0f);
-    float rad = std::min(r.w, r.h) * (0.22f + float((h >> 4) % 12) / 100.0f);
-    c.fillCircle(cx, cy, rad, rgba(255, 255, 255, 34));
-    c.fillCircle(cx + rad * 0.35f, cy - rad * 0.2f, rad * 0.9f, withAlpha(a, 140));
-    c.strokeCircle(cx, cy, rad * 1.6f, 2.0f, rgba(255, 255, 255, 24));
-    c.strokeCircle(cx, cy, rad * 2.3f, 1.5f, rgba(255, 255, 255, 14));
-    for (int i = 0; i < 18; i++) {   // stars
-        uint32_t s = h * (i + 7) * 2654435761u;
-        c.fillCircle(r.x + float(s % uint32_t(std::max(1, r.w))), r.y + float((s >> 12) % uint32_t(std::max(1, r.h / 2))),
-                     1.0f + float((s >> 24) % 3) * 0.5f, rgba(255, 255, 255, 90 + int((s >> 20) % 100)));
-    }
-    c.fillGradient(r.x, r.y + r.h / 2, r.w, r.h / 2, 0, rgba(0, 0, 0, 0), rgba(4, 4, 12, 220), 1);
+    float m = float(std::min(r.w, r.h)), t = std::max(2.0f, m * 0.018f);
+    float cx = r.x + r.w * 0.5f, cy = r.y + (showTitle ? r.h * 0.36f : r.h * 0.52f);
+    drawPlanet(c, cx, cy, m * 0.21f, fills[ring], t);
+    drawStar(c, r.x + r.w * 0.20f, cy - m * 0.33f, m * 0.085f, Card, Navy, t * 0.8f);
+    drawStar(c, r.x + r.w * 0.82f, cy + m * 0.32f, m * 0.065f, Card, Navy, t * 0.8f);
     if (showTitle && f.bold) {
-        int px = std::max(18, std::min(40, r.w / 7));
-        auto lines = f.bold->wrap(px, title, r.w - 32, 3);
-        int lh = f.bold->lineHeight(px);
-        int y = r.bottom() - 18 - lh * int(lines.size());
-        for (const auto &l : lines) { f.bold->draw(c, r.x + 16, y, px, l, rgba(255, 255, 255, 235)); y += lh; }
+        int px = std::max(20, std::min(34, r.w / 8));
+        auto lines = f.bold->wrap(px, title, r.w - 28, 2);
+        int lh = f.bold->lineHeight(px), boxH = lh * int(lines.size()) + 24, y = r.bottom() - boxH;
+        c.fillRect(r.x, y, r.w, boxH, Card);
+        c.fillRect(r.x, y, r.w, 3, Navy);
+        y += 12;
+        for (const auto &l : lines) { f.bold->draw(c, r.x + 14, y, px, l, Navy); y += lh; }
     }
     c.popClip();
+}
+
+void drawHeaderArt(Canvas &c, int right, int top)
+{
+    using namespace theme::space;
+    // as três faixas curvas do topo do celular
+    const Color bands[] = {theme::Ink(), Periwinkle, Yellow};
+    const float x0 = float(right) - 640, w = 700, h = 200;
+    for (int b = 0; b < 3; b++) {
+        float d = b * 25.0f + top;
+        float px = 0, py = 0;
+        for (int i = 0; i <= 60; i++) {
+            float u = float(i) / 60, v = 1 - u;
+            float x = v * v * v * 0 + 3 * v * v * u * 0.20f + 3 * v * u * u * 0.56f + u * u * u * 1.0f;
+            float y = v * v * v * 0.62f + 3 * v * v * u * 0.02f + 3 * v * u * u * 0.40f + u * u * u * -0.10f;
+            float qx = x0 + x * w, qy = d + y * h;
+            if (i) c.line(px, py, qx, qy, 26, bands[b]);
+            px = qx; py = qy;
+        }
+    }
+    drawPlanet(c, float(right) - 170, float(top) + 156, 40, Pink, 4);
+    drawStar(c, x0 - 70, float(top) + 50, 16, Yellow, theme::Ink(), 3);
+    drawStar(c, x0 + 250, float(top) + 176, 12, Pink, theme::Ink(), 3);
 }
 
 void drawIcon(Canvas &c, Icon icon, float x, float y, float s, Color col)
@@ -216,8 +279,29 @@ void drawIcon(Canvas &c, Icon icon, float x, float y, float s, Color col)
     }
 }
 
+bool gDesktopHints = false;
+
 static const char *pillLabel(uint32_t b)
 {
+    if (gDesktopHints) {
+        switch (b) {
+        case BtnCross: return "Enter";
+        case BtnCircle: return "Esc";
+        case BtnSquare: return "Espa\xC3\xA7o";
+        case BtnTriangle: return "E";
+        case BtnL1: return "A";
+        case BtnR1: return "D";
+        case BtnL2: return "-";
+        case BtnR2: return "+";
+        case BtnOptions: return "F";
+        case BtnR3: return "R";
+        case BtnL1 | BtnR1: return "A / D";
+        case BtnL2 | BtnR2: return "- / +";
+        case BtnUp | BtnDown | BtnLeft | BtnRight: return "Setas";
+        case BtnLeft | BtnRight: return "Setas";
+        default: return "?";
+        }
+    }
     switch (b) {
     case BtnL1: return "L1";
     case BtnR1: return "R1";
@@ -233,7 +317,7 @@ static const char *pillLabel(uint32_t b)
     }
 }
 
-static bool isShapeButton(uint32_t b) { return b == BtnCross || b == BtnCircle || b == BtnSquare || b == BtnTriangle; }
+static bool isShapeButton(uint32_t b) { return !gDesktopHints && (b == BtnCross || b == BtnCircle || b == BtnSquare || b == BtnTriangle); }
 
 static int glyphWidth(Fonts &f, uint32_t b, int s)
 {
@@ -245,26 +329,26 @@ int drawButtonGlyph(Canvas &c, Fonts &f, uint32_t b, int x, int y, int s)
     float cx = x + s / 2.0f, cy = y + s / 2.0f, h = s / 2.0f;
     Color ring = withAlpha(theme::Text(), 60), fg = theme::Text();
     auto disc = [&] { c.fillCircle(cx, cy, h, withAlpha(theme::Text(), 24)); c.strokeCircle(cx, cy, h, 1.5f, ring); };
-    switch (b) {
+    switch (gDesktopHints ? 0u : b) {
     case BtnCross:
         disc();
-        c.line(cx - h * 0.38f, cy - h * 0.38f, cx + h * 0.38f, cy + h * 0.38f, 2.2f, rgba(140, 170, 255));
-        c.line(cx - h * 0.38f, cy + h * 0.38f, cx + h * 0.38f, cy - h * 0.38f, 2.2f, rgba(140, 170, 255));
+        c.line(cx - h * 0.38f, cy - h * 0.38f, cx + h * 0.38f, cy + h * 0.38f, 2.2f, rgba(80, 112, 200));
+        c.line(cx - h * 0.38f, cy + h * 0.38f, cx + h * 0.38f, cy - h * 0.38f, 2.2f, rgba(80, 112, 200));
         return s;
     case BtnCircle:
         disc();
-        c.strokeCircle(cx, cy, h * 0.45f, 2.2f, rgba(255, 120, 140));
+        c.strokeCircle(cx, cy, h * 0.45f, 2.2f, rgba(214, 70, 100));
         return s;
     case BtnSquare:
         disc();
-        c.strokeRoundRect(int(cx - h * 0.38f), int(cy - h * 0.38f), int(h * 0.76f), int(h * 0.76f), 1, 2, rgba(240, 140, 220));
+        c.strokeRoundRect(int(cx - h * 0.38f), int(cy - h * 0.38f), int(h * 0.76f), int(h * 0.76f), 1, 2, rgba(190, 80, 160));
         return s;
     case BtnTriangle: {
         disc();
         float t0x = cx, t0y = cy - h * 0.45f, t1x = cx + h * 0.45f, t1y = cy + h * 0.32f, t2x = cx - h * 0.45f;
-        c.line(t0x, t0y, t1x, t1y, 2.2f, rgba(110, 230, 200));
-        c.line(t1x, t1y, t2x, t1y, 2.2f, rgba(110, 230, 200));
-        c.line(t2x, t1y, t0x, t0y, 2.2f, rgba(110, 230, 200));
+        c.line(t0x, t0y, t1x, t1y, 2.2f, rgba(30, 140, 115));
+        c.line(t1x, t1y, t2x, t1y, 2.2f, rgba(30, 140, 115));
+        c.line(t2x, t1y, t0x, t0y, 2.2f, rgba(30, 140, 115));
         return s;
     }
     default: {
@@ -279,7 +363,8 @@ int drawButtonGlyph(Canvas &c, Fonts &f, uint32_t b, int x, int y, int s)
     }
 }
 
-void drawHints(Canvas &c, Fonts &f, const std::vector<std::pair<uint32_t, std::string>> &hints, int xRight, int y)
+void drawHints(Canvas &c, Fonts &f, const std::vector<std::pair<uint32_t, std::string>> &hints, int xRight, int y,
+               std::vector<HintBox> *boxes)
 {
     const int s = 34, px = 22;
     int x = xRight;
@@ -291,6 +376,7 @@ void drawHints(Canvas &c, Fonts &f, const std::vector<std::pair<uint32_t, std::s
         int gw = glyphWidth(f, it->first, s);
         x -= gw;
         drawButtonGlyph(c, f, it->first, x, y, s);
+        if (boxes) boxes->push_back({{x - 8, y - 6, gw + tw + 26, s + 12}, it->first});
         x -= 34;
     }
 }
@@ -306,9 +392,9 @@ void drawProgress(Canvas &c, int x, int y, int w, int h, double frac, Color fg, 
 
 void drawFocusRing(Canvas &c, Rect r, int radius)
 {
-    // Lilac glow ring (space identity: purple highlight on focused elements)
-    c.strokeRoundRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8, radius + 4, 1, withAlpha(theme::Highlight(), 60));
-    c.strokeRoundRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, radius + 2, 2, theme::Highlight());
+    c.strokeRoundRect(r.x - 9, r.y - 9, r.w + 18, r.h + 18, radius + 9, 3, theme::Ink());
+    c.strokeRoundRect(r.x - 6, r.y - 6, r.w + 12, r.h + 12, radius + 6, 6, theme::space::Yellow);
+    c.strokeRoundRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, radius + 1, 3, theme::Ink());
 }
 
 std::string formatTime(int64_t ms)
@@ -329,7 +415,8 @@ void Keyboard::open(std::string title, std::string initial, bool urlMode)
     urlMode_ = urlMode;
     active_ = true;
     upper_ = false;
-    row_ = col_ = 0;
+    row_ = 0;
+    col_ = compact ? 1 : 0;
 }
 
 std::vector<std::vector<std::string>> Keyboard::rows() const
@@ -344,11 +431,12 @@ std::vector<std::vector<std::string>> Keyboard::rows() const
     r.push_back(split(upper_ ? "QWERTYUIOP" : "qwertyuiop"));
     r.push_back(split(upper_ ? "ASDFGHJKL-" : "asdfghjkl-"));
     r.push_back(split(upper_ ? "ZXCVBNM_.," : "zxcvbnm_.,"));
+    if (compact) return {{"Cancelar", "OK"}};
     if (urlMode_) {
         r.push_back(split(":/?&=%#@~+"));
         r.push_back({"https://", ".com", ".com.br", ".app", "/manifest.json"});
     }
-    r.push_back({"Maiusc", "Espaco", "Apagar", "OK"});
+    r.push_back({"Maiúsc", "Espaço", "Apagar", "OK"});
     return r;
 }
 
@@ -374,10 +462,11 @@ Keyboard::Result Keyboard::handle(uint32_t p)
     if (p & (BtnR2 | BtnOptions)) { active_ = false; return Result::Done; }
     if (p & BtnCross) {
         const std::string &k = rs[size_t(row_)][size_t(col_)];
+        if (k == "Cancelar") { active_ = false; return Result::Cancelled; }
         if (k == "OK") { /* R2 confirms; X on OK key still confirms for convenience */ active_ = false; return Result::Done; }
         if (k == "Apagar") return handle(BtnSquare);
-        if (k == "Espaco") text_ += ' ';
-        else if (k == "Maiusc") upper_ = !upper_;
+        if (k == "Espaço") text_ += ' ';
+        else if (k == "Maiúsc") upper_ = !upper_;
         else if (text_.size() < 2048) text_ += k;
     }
     return Result::Editing;
@@ -386,22 +475,25 @@ Keyboard::Result Keyboard::handle(uint32_t p)
 void Keyboard::draw(Canvas &c, Fonts &f)
 {
     if (!active_) return;
-    c.fillRect(0, 0, c.width(), c.height(), rgba(0, 0, 0, 170));
+    keys_.clear();
+    c.fillRect(0, 0, c.width(), c.height(), rgba(20, 40, 75, 150));
     auto rs = rows();
     const int key = 92, gap = 12;
     int kw = 10 * key + 9 * gap;
-    int panelW = kw + 120, panelH = 260 + int(rs.size()) * (key + gap);
+    int panelW = kw + 120, panelH = (compact ? 200 : 260) + int(rs.size()) * (key + gap) + (compact ? 60 : 0);
     int px = (c.width() - panelW) / 2, py = (c.height() - panelH) / 2;
     c.shadow(px, py, panelW, panelH, 28, 40, rgba(0, 0, 0, 160));
     c.fillRoundRect(px, py, panelW, panelH, 28, theme::BgSurface());
-    c.strokeRoundRect(px, py, panelW, panelH, 28, 1, theme::Border());
+    c.strokeRoundRect(px, py, panelW, panelH, 28, 3, theme::Border());
     f.bold->draw(c, px + 60, py + 36, 34, title_, theme::Text());
     // text field
     int fx = px + 60, fy = py + 96, fw = kw, fh = 76;
     c.fillRoundRect(fx, fy, fw, fh, 16, theme::Bg());
     c.strokeRoundRect(fx, fy, fw, fh, theme::RadiusSm, 2, theme::Red);
     std::string shown = text_;
-    while (f.regular->measure(32, shown + "|") > fw - 40 && !shown.empty()) shown.erase(0, 1);
+    while (f.regular->measure(32, shown + "|") > fw - 40 && !shown.empty()) {
+        do shown.erase(0, 1); while (!shown.empty() && (static_cast<unsigned char>(shown[0]) & 0xC0) == 0x80);
+    }
     int tw = f.regular->draw(c, fx + 20, fy + (fh - f.regular->lineHeight(32)) / 2, 32, shown, theme::Text());
     c.fillRect(fx + 22 + tw, fy + 18, 3, fh - 36, theme::TextSub());
     int y = fy + fh + 36;
@@ -411,6 +503,7 @@ void Keyboard::draw(Canvas &c, Fonts &f)
         int x = fx;
         for (int i = 0; i < n; i++) {
             bool foc = int(r) == row_ && i == col_;
+            keys_.push_back({{x, y, w, key}, int(r), i});
             if (foc) c.fillRoundRect(x, y, w, key, 14, theme::Red);
             else c.fillRoundRect(x, y, w, key, 14, theme::BgHover());
             int ts = rs[r][size_t(i)].size() > 1 ? 26 : 36;
@@ -421,7 +514,7 @@ void Keyboard::draw(Canvas &c, Fonts &f)
         }
         y += key + gap;
     }
-    drawHints(c, f, {{BtnSquare, "Apagar"}, {BtnTriangle, "Espaco"}, {BtnL1, "Maiusc"}, {BtnR2, "Confirmar"}, {BtnCircle, "Cancelar"}},
+    if (!compact) drawHints(c, f, {{BtnSquare, "Apagar"}, {BtnTriangle, "Espaço"}, {BtnL1, "Maiúsc"}, {BtnR2, "Confirmar"}, {BtnCircle, "Cancelar"}},
               px + panelW - 60, py + panelH - 62);
 }
 

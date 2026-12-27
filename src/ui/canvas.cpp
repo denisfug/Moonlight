@@ -1,4 +1,5 @@
 #include "ui/canvas.hpp"
+#include "ui/theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -248,6 +249,11 @@ void Canvas::strokeCircle(float cx, float cy, float r, float t, Color c)
 
 void Canvas::shadow(int x, int y, int w, int h, int radius, int spread, Color c)
 {
+    if (spread >= 12) {      // cartões, avisos e janelas: sombra sólida deslocada
+        int d = spread >= 24 ? 9 : 7;
+        fillRoundRect(x + d, y + d, w, h, radius, theme::HardShadow());
+        return;
+    }
     // Quadratic falloff from the shape edge outward; cheap and good enough for focus glows.
     int x0 = std::max(x - spread, clip_.x), x1 = std::min(x + w + spread, clip_.right());
     int y0 = std::max(y - spread, clip_.y), y1 = std::min(y + h + spread, clip_.bottom());

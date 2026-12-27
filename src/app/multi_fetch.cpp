@@ -29,7 +29,7 @@ std::shared_ptr<MultiFetch> MultiFetch::start(Platform &p, std::vector<Item> ite
             delete arg;
             mf->lock();
             mf->slots_[i].state = State::Failed;
-            mf->slots_[i].error = "nao iniciou a busca";
+            mf->slots_[i].error = "não iniciou a busca";
             mf->unlock();
         }
     }

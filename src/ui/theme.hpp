@@ -1,5 +1,5 @@
-// Moonlight HB visual identity: space palette (space black, deep purple, luminous lilac,
-// rocket red, lunar white) in a dark (default) and a light variant.
+// Moonlight visual identity, the same as the phone app: cream paper, navy outlines, hard
+// shadows and yellow/pink/periwinkle accents, in a light (default) and a dark variant.
 // Fixed colours (Red, Good, Warn, Bad) are constexpr; the ones that change with the theme are
 // functions that read theme::activeTheme (a plain enum: no static constructor, see CLAUDE.md).
 #pragma once
@@ -30,75 +30,72 @@ constexpr int PosterH = 210;  // poster height (3:2)
 constexpr int BannerH = 320;  // wide banner height
 constexpr int HeroH   = 480;  // hero banner height
 
-// ── Space palette — fixed brand colours ───────────────────────────────────────
-// Preto espacial:    #0A0A14  — fundo principal do app
-// Roxo profundo:     #1A0A2E  — superfície cards/sidebar
-// Lilás luminoso:    #9B6DFF  — destaques, foco, links
-// Vermelho foguete:  #E8213A  — ações primárias, identidade, foguete
-// Branco lunar:      #F0EEF8  — texto principal
+// ── A mesma paleta do app de celular (ui/theme no Android) ────────────────────
 namespace space {
-    constexpr Color SpaceBlack  = rgba(10,  10,  20);    // #0A0A14 — fundo
-    constexpr Color DeepPurple  = rgba(26,  10,  46);    // #1A0A2E — card/surface
-    constexpr Color MidPurple   = rgba(45,  20,  80);    // #2D1450 — hover/active
-    constexpr Color LilacDim    = rgba(100, 60,  180);   // #643CB4 — lilás escuro
-    constexpr Color Lilac       = rgba(155, 109, 255);   // #9B6DFF — lilás luminoso
-    constexpr Color LilacBright = rgba(185, 145, 255);   // #B991FF — lilás claro
-    constexpr Color RocketRed   = rgba(232, 33,  58);    // #E8213A — vermelho foguete
-    constexpr Color RocketRedDim= rgba(185, 25,  45);    // #B9192D — hover/pressed
-    constexpr Color LunarWhite  = rgba(240, 238, 248);   // #F0EEF8 — branco lunar
-    constexpr Color StarDust    = rgba(180, 170, 210);   // #B4AAD2 — texto secundário
-    constexpr Color Nebula      = rgba(100, 90,  140);   // #645A8C — texto apagado
-    // Gradiente do fundo: de SpaceBlack para DeepPurple (vertical, top->bottom)
+    constexpr Color Navy        = rgba(20,  40,  75);    // #14284B contorno e texto
+    constexpr Color Cream       = rgba(253, 240, 213);   // #FDF0D5 papel
+    constexpr Color Card        = rgba(255, 251, 241);   // #FFFBF1
+    constexpr Color Yellow      = rgba(249, 192, 78);    // #F9C04E
+    constexpr Color Periwinkle  = rgba(180, 198, 245);   // #B4C6F5
+    constexpr Color Pink        = rgba(249, 175, 195);   // #F9AFC3
+    constexpr Color Mint        = rgba(158, 216, 198);   // #9ED8C6
+    // nomes antigos, ainda usados por algumas telas
+    constexpr Color SpaceBlack  = rgba(15,  29,  54);
+    constexpr Color DeepPurple  = rgba(26,  45,  81);
+    constexpr Color MidPurple   = rgba(42,  64,  106);
+    constexpr Color LilacDim    = rgba(120, 145, 205);
+    constexpr Color Lilac       = Periwinkle;
+    constexpr Color LilacBright = rgba(205, 217, 250);
+    constexpr Color RocketRed   = Yellow;
+    constexpr Color RocketRedDim= rgba(226, 166, 52);
+    constexpr Color LunarWhite  = Cream;
+    constexpr Color StarDust    = rgba(182, 194, 220);
+    constexpr Color Nebula      = rgba(130, 146, 180);
 }
 
-// ── Fixed palette (does not change with the theme) ───────────────────────────
-// Identity red (kept for backward compat — same visual as RocketRed)
-constexpr Color Red    = rgba(232, 33,  58);    // #E8213A rocket red
-constexpr Color RedDim = rgba(185, 25,  45);    // #B9192D hover/pressed
-// Accent purple (new, for focus rings and links)
-constexpr Color Purple     = rgba(155, 109, 255);  // #9B6DFF lilac
-constexpr Color PurpleDim  = rgba(100, 60,  180);  // #643CB4 hover
-constexpr Color Good       = rgba(34,  197, 94);   // status green
-constexpr Color Warn       = rgba(234, 179, 8);    // warning yellow
-constexpr Color Bad        = rgba(239, 68,  68);   // error (distinct from Red)
+// Destaque (botões, seleção, progresso): amarelo com texto azul-marinho.
+constexpr Color Red    = space::Yellow;
+constexpr Color RedDim = space::RocketRedDim;
+constexpr Color Purple     = space::Periwinkle;
+constexpr Color PurpleDim  = space::LilacDim;
+constexpr Color Good       = rgba(38,  150, 110);
+constexpr Color Warn       = rgba(196, 122, 20);
+constexpr Color Bad        = rgba(214, 60,  66);
 
-// ── Dark theme — space identity (default) ─────────────────────────────────────
 namespace dark {
-    constexpr Color Bg         = rgba(10,  10,  20);    // Space Black
-    constexpr Color BgCard     = rgba(26,  10,  46);    // Deep Purple
-    constexpr Color BgSurface  = rgba(35,  16,  60);    // mid-purple surface
-    constexpr Color BgHover    = rgba(45,  20,  80);    // mid-purple hover
-    constexpr Color Border     = rgba(155, 109, 255, 30);  // lilac tint border
-    constexpr Color BorderFoc  = rgba(155, 109, 255, 200); // lilac focus ring
-    constexpr Color BorderAccent = rgba(232, 33, 58, 160); // red accent border
-    constexpr Color Text       = rgba(240, 238, 248);   // Lunar White
-    constexpr Color TextSub    = rgba(180, 170, 210);   // Stardust
-    constexpr Color TextMute   = rgba(100, 90,  140);   // Nebula
-    constexpr Color Accent     = rgba(232, 33,  58);    // Rocket Red
-    constexpr Color AccentText = rgba(255, 255, 255);
-    constexpr Color Highlight  = rgba(155, 109, 255);   // Lilac highlight
-    // Gradient stops for background: Bg -> BgCard, top-to-bottom
-    constexpr Color BgGrad0    = rgba(10,  10,  20);    // top
-    constexpr Color BgGrad1    = rgba(20,  8,   36);    // bottom
+    constexpr Color Bg         = rgba(15,  29,  54);
+    constexpr Color BgCard     = rgba(26,  45,  81);
+    constexpr Color BgSurface  = rgba(26,  45,  81);
+    constexpr Color BgHover    = rgba(42,  64,  106);
+    constexpr Color Border     = space::Cream;
+    constexpr Color BorderFoc  = space::Yellow;
+    constexpr Color BorderAccent = space::Cream;
+    constexpr Color Text       = space::Cream;
+    constexpr Color TextSub    = rgba(182, 194, 220);
+    constexpr Color TextMute   = rgba(140, 156, 190);
+    constexpr Color Accent     = space::Yellow;
+    constexpr Color AccentText = space::Navy;
+    constexpr Color Highlight  = space::Yellow;
+    constexpr Color BgGrad0    = Bg;
+    constexpr Color BgGrad1    = Bg;
 }
 
-// ── Light theme ───────────────────────────────────────────────────────────────
 namespace light {
-    constexpr Color Bg         = rgba(245, 243, 255);   // near-white with purple tint
-    constexpr Color BgCard     = rgba(255, 255, 255);
-    constexpr Color BgSurface  = rgba(235, 232, 250);
-    constexpr Color BgHover    = rgba(220, 215, 245);
-    constexpr Color Border     = rgba(155, 109, 255, 40);
-    constexpr Color BorderFoc  = rgba(155, 109, 255, 200);
-    constexpr Color BorderAccent = rgba(232, 33, 58, 140);
-    constexpr Color Text       = rgba(15,  12,  30);
-    constexpr Color TextSub    = rgba(60,  50,  100);
-    constexpr Color TextMute   = rgba(130, 120, 165);
-    constexpr Color Accent     = rgba(232, 33,  58);
-    constexpr Color AccentText = rgba(255, 255, 255);
-    constexpr Color Highlight  = rgba(155, 109, 255);
-    constexpr Color BgGrad0    = rgba(245, 243, 255);
-    constexpr Color BgGrad1    = rgba(230, 225, 255);
+    constexpr Color Bg         = space::Cream;
+    constexpr Color BgCard     = space::Card;
+    constexpr Color BgSurface  = space::Card;
+    constexpr Color BgHover    = rgba(250, 226, 178);
+    constexpr Color Border     = space::Navy;
+    constexpr Color BorderFoc  = space::Navy;
+    constexpr Color BorderAccent = space::Navy;
+    constexpr Color Text       = space::Navy;
+    constexpr Color TextSub    = rgba(82,  97,  127);
+    constexpr Color TextMute   = rgba(120, 130, 152);
+    constexpr Color Accent     = space::Yellow;
+    constexpr Color AccentText = space::Navy;
+    constexpr Color Highlight  = space::Navy;
+    constexpr Color BgGrad0    = Bg;
+    constexpr Color BgGrad1    = Bg;
 }
 
 // ── Active theme ─────────────────────────────────────────────────────────────
@@ -131,12 +128,15 @@ inline Color TextDim()         { return TextSub(); }
 // Focus ring for a card or button: use this colour + 2px stroke
 inline Color FocusRing()       { return BorderFoc(); }
 // Sidebar gradient start/end
-inline Color SidebarBg()       { return isDark() ? rgba(16, 6, 32) : rgba(230, 225, 255); }
-inline Color SidebarBgSel()    { return isDark() ? rgba(45, 20, 80) : rgba(200, 192, 240); }
+inline Color SidebarBg()       { return BgCard(); }
+// Contorno dos cartões e sombra dura, sem desfoque, como no celular.
+inline Color Ink()             { return isDark() ? space::Cream : space::Navy; }
+inline Color HardShadow()      { return isDark() ? rgba(6, 13, 27) : space::Navy; }
+inline Color SidebarBgSel()    { return space::Yellow; }
 
 // Badge colours (notification dots, counts)
-constexpr Color BadgeRed  = rgba(232, 33,  58);
-constexpr Color BadgePurple = rgba(155, 109, 255);
+constexpr Color BadgeRed  = space::Pink;
+constexpr Color BadgePurple = space::Periwinkle;
 
 // Tagline text (configurable, default "Seu universo de entretenimento.")
 // Stored here as a compile-time default; App overrides from settings.

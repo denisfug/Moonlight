@@ -1,0 +1,19 @@
+Moonlight para PC
+
+COMO ABRIR
+  1. Extraia a pasta inteira do zip (não abra de dentro dele).
+  2. Dê dois cliques em Moonlight.exe.
+  Se o Windows avisar que não conhece o programa: "Mais informações" e "Executar assim mesmo".
+
+COMO USAR
+  Mouse: clique em tudo. Roda do mouse sobe e desce, Shift + roda vai para os lados,
+         botão direito volta.
+  Teclado: setas, Enter abre, Esc volta, Espaço pausa, A e D trocam a faixa,
+           + e - volume, F busca música (resultado do YouTube Music abre no navegador), E busca filme, F11 tela cheia.
+  Controle de PS4, PS5 ou Xbox funciona.
+  Para colar o link de uma fonte: Ajustes, Fontes, F, Ctrl+V.
+
+ONDE FICAM AS COISAS
+  Seus dados: %APPDATA%\Moonlight
+  Se algo der errado, mande o arquivo moonlight.log dessa pasta.
+  Não apague SDL2.dll, libmpv-2.dll nem a pasta assets.

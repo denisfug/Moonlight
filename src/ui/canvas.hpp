@@ -40,6 +40,7 @@ public:
     void clear(Color c);
     void pushClip(Rect r);   // intersected with the current clip
     void popClip();
+    Rect clip() const { return clip_; }
 
     void fillRect(int x, int y, int w, int h, Color c);
     void fillRoundRect(int x, int y, int w, int h, int radius, Color c);

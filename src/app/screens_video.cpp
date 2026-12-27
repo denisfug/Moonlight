@@ -19,13 +19,14 @@ bool isVideo(const std::string &n)
     if (dot == std::string::npos) return false;
     std::string e = n.substr(dot + 1);
     for (auto &c : e) c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (gDesktopHints) for (const char *x : {"mkv", "webm", "avi", "mov", "m4v", "ts", "wmv"}) if (e == x) return true;   // libmpv opens all
     return e == "mp4" || e == "m4v" || e == "mov";
 }
 
 class VideosScreen : public Screen {
 public:
     using Screen::Screen;
-    std::string title() const override { return "Videos"; }
+    std::string title() const override { return "Vídeos"; }
 
     void onEnter() override { scan(); }
 
@@ -45,7 +46,7 @@ public:
     bool handle(uint32_t p) override
     {
         int n = int(files_.size());
-        if (p & BtnTriangle) { scan(); app.toast(std::to_string(files_.size()) + " videos encontrados"); return true; }
+        if (p & BtnTriangle) { scan(); app.toast(std::to_string(files_.size()) + " vídeos encontrados"); return true; }
         if (p & BtnUp) { if (sel_ > 0) sel_--; return true; }
         if (p & BtnDown) { if (sel_ + 1 < n) sel_++; return true; }
         if ((p & BtnCross) && n > 0) {
@@ -68,15 +69,16 @@ public:
 
     void draw(Canvas &c, Rect area) override
     {
-        drawSectionHeader(app, c, area, "Videos", "Seus arquivos MP4 (H.264): " + app.platform.dataDir() + "/videos ou pendrive Videos/");
+        drawSectionHeader(app, c, area, "Vídeos", app.desktop() ? std::string("Os vídeos da sua pasta Vídeos") : "Seus arquivos MP4 (H.264): " + app.platform.dataDir() + "/videos ou pendrive Videos/");
         int x = area.x + theme::Margin, top = 186, w = area.w - 2 * theme::Margin;
         if (files_.empty()) {
             Rect r{x, top, w, 260};
             c.fillRoundRect(r.x, r.y, r.w, r.h, 24, theme::BgSurface());
             drawIcon(c, Icon::Film, float(r.x + 80), float(r.y + 90), 64, theme::TextSub());
-            app.fonts.bold->draw(c, r.x + 150, r.y + 50, 32, "Nenhum video encontrado", theme::Text());
-            auto lines = app.fonts.regular->wrap(23, "Coloque arquivos .mp4 numa pasta Videos na raiz do pendrive, ou em " + app.platform.dataDir() +
-                                                         "/videos pelo FTP, e aperte triangulo para procurar de novo. O player do PS4 ainda e "
+            app.fonts.bold->draw(c, r.x + 150, r.y + 50, 32, "Nenhum vídeo encontrado", theme::Text());
+            auto lines = app.desktop() ? app.fonts.regular->wrap(23, "Coloque seus vídeos na pasta Vídeos do Windows e abra esta tela de novo.", r.w - 200, 4)
+                                       : app.fonts.regular->wrap(23, "Coloque arquivos .mp4 numa pasta Videos (sem acento) na raiz do pendrive, ou em " + app.platform.dataDir() +
+                                                         "/videos pelo FTP, e aperte triângulo para procurar de novo. O player do PS4 ainda é "
                                                          "experimental: se algo falhar, a tela do player mostra em que passo parou.",
                                                  r.w - 200, 4);
             int y = r.y + 104;
@@ -90,17 +92,13 @@ public:
             const File &f = files_[i];
             bool foc = int(i) == sel_ && !app.sidebarFocused();
             Rect r{x, y, w, 80};
-            if (foc) {
-                c.shadow(r.x, r.y, r.w, r.h, 16, 16, withAlpha(rgba(0, 0, 0), 90));
-                c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgHover());
-                c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 2, theme::Red);
-            } else {
-                c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgSurface());
-            }
+            app.hit(c, r, [this, i] { app.unfocusSidebar(); sel_ = int(i); });
+            c.fillRoundRect(r.x, r.y, r.w, r.h, 16, foc ? theme::BgHover() : theme::BgSurface());
+            c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 3, theme::Border());
             drawGeneratedArt(c, app.fonts, {r.x + 10, r.y + 10, 106, 60}, 10, "video:" + f.name, "", false);
             drawIcon(c, Icon::Play, float(r.x + 63), float(r.y + 40), 24, rgba(255, 255, 255, 230));
             app.fonts.bold->draw(c, r.x + 140, r.y + 12, 25, app.fonts.bold->ellipsize(25, f.name, r.w - 360), theme::Text());
-            std::string where = f.path.compare(0, 8, "/mnt/usb") == 0 ? "pendrive" : "HD do PS4";
+            std::string where = f.path.compare(0, 8, "/mnt/usb") == 0 ? "pendrive" : app.desktop() ? "PC" : "HD do PS4";
             char sz[32];
             std::snprintf(sz, sizeof sz, "%.1f MB", double(f.size) / (1024.0 * 1024.0));
             app.fonts.regular->draw(c, r.x + 140, r.y + 46, 19, where + "  -  " + sz, theme::TextMute());
@@ -164,7 +162,7 @@ public:
     void update(float) override
     {
         if (!opened_) {
-            if (drawn_ < 2) return;   // let "Abrindo o video..." reach the screen first
+            if (drawn_ < 2) return;   // let "Abrindo o vídeo..." reach the screen first
             opened_ = true;
             std::string err;
             if (!engine_->open(location_, &err)) fail(err);
@@ -191,7 +189,7 @@ public:
         p.where = hostForLog(location_);
         p.reason = reason;
         std::string diag = engine_->diagnostics();
-        p.details = "ultimo passo: " + engine_->status() + (diag.empty() ? "" : "\n" + diag);
+        p.details = "último passo: " + engine_->status() + (diag.empty() ? "" : "\n" + diag);
         app.reportProblem(p);
         engine_->stop();
     }
@@ -199,12 +197,15 @@ public:
 
     void draw(Canvas &c, Rect) override
     {
+        // the overlay sits on the picture: always the dark theme's light text
+        struct DarkWhile { theme::ThemeMode old = theme::activeTheme; DarkWhile() { theme::activeTheme = theme::ThemeMode::Dark; } ~DarkWhile() { theme::activeTheme = old; } } dark;
         c.drawImage(frame_, 0, 0);
         newFrame_ = false;
+        app.hit(c, {0, 0, theme::W, theme::H}, nullptr, opened_ && error_.empty() ? BtnCross : BtnCircle);   // click: pause (or leave after an error)
         if (!opened_) {
             drawn_++;
             app.fonts.bold->draw(c, 80, 50, 40, app.fonts.bold->ellipsize(40, title_, theme::W - 160), theme::Text());
-            app.fonts.regular->draw(c, 200, theme::H / 2 - 20, 30, "Abrindo o video... (pode levar alguns segundos)", theme::TextSub());
+            app.fonts.regular->draw(c, 200, theme::H / 2 - 20, 30, "Abrindo o vídeo... (pode levar alguns segundos)", theme::TextSub());
             return;
         }
         bool overlay = !error_.empty() || details_ || engine_->paused() || app.now() < overlayUntil_;
@@ -213,23 +214,29 @@ public:
         c.fillGradient(0, 0, theme::W, 160, 0, rgba(0, 0, 0, 190), rgba(0, 0, 0, 0), 1);
         app.fonts.bold->draw(c, 80, 50, 40, app.fonts.bold->ellipsize(40, title_, theme::W - 160), theme::Text());
         if (!error_.empty()) {
-            auto lines = app.fonts.regular->wrap(28, "Nao foi possivel tocar: " + error_, theme::W - 400, 5);
+            auto lines = app.fonts.regular->wrap(28, "Não foi possível tocar: " + error_, theme::W - 400, 5);
             int y = theme::H / 2 - 40;
             for (const auto &l : lines) { app.fonts.regular->draw(c, 200, y, 28, l, theme::Warn); y += 40; }
-            app.fonts.regular->draw(c, 200, y + 20, 22, "Ficou anotado em Configuracoes > Problemas ao reproduzir (com os detalhes para foto).", theme::TextSub());
-            app.fonts.regular->draw(c, 200, y + 56, 22, "O para voltar", theme::TextSub());
+            app.fonts.regular->draw(c, 200, y + 20, 22, "Ficou anotado em Ajustes > Problemas ao reproduzir (com os detalhes para foto).", theme::TextSub());
+            app.fonts.regular->draw(c, 200, y + 56, 22, app.desktop() ? "Esc para voltar" : "O para voltar", theme::TextSub());
             return;
         }
         int64_t pos = engine_->positionMs(), dur = engine_->durationMs();
         int x = 80, y = theme::H - 110, w = theme::W - 160;
         drawIcon(c, engine_->paused() ? Icon::Play : Icon::Pause, float(x + 20), float(y - 30), 34, theme::Text());
         drawProgress(c, x + 70, y - 34, w - 340, 8, dur > 0 ? double(pos) / double(dur) : 0, theme::Red, withAlpha(theme::Text(), 50));
+        for (int k = 0; k < 100 && dur > 0; k++) {   // click on the bar: jump there
+            int x0 = x + 70 + (w - 340) * k / 100, x1 = x + 70 + (w - 340) * (k + 1) / 100;
+            app.hit(c, {x0, y - 56, x1 - x0, 52}, [this, k, dur] { engine_->seek(dur * k / 100); overlayUntil_ = app.now() + 4000; }, 0);
+        }
         app.fonts.regular->draw(c, x + w - 250, y - 48, 24, formatTime(pos) + " / " + (dur > 0 ? formatTime(dur) : "--:--"), theme::Text());
-        drawHints(c, app.fonts, {{BtnCross, "Pausar"}, {BtnLeft | BtnRight | BtnUp | BtnDown, "-10s / +10s"}, {BtnL1 | BtnR1, "-1 / +1 min"},
+        std::vector<HintBox> boxes;
+        drawHints(c, app.fonts, {{BtnCross, "Pausar"}, {app.desktop() ? uint32_t(BtnLeft | BtnRight) : uint32_t(BtnLeft | BtnRight | BtnUp | BtnDown), "-10s / +10s"}, {BtnL1 | BtnR1, "-1 / +1 min"},
                                  {BtnTriangle, "Detalhes"}, {BtnCircle, "Sair"}},
-                  x + w, y + 10);
+                  x + w, y + 10, &boxes);
+        app.hitHints(c, boxes);
         if (details_) app.fonts.regular->draw(c, 80, 110, 22, "Motor: " + engine_->status(), theme::TextSub());
-        if (engine_->finished()) app.fonts.bold->draw(c, 80, 150, 26, "Fim do video. O para voltar.", theme::TextSub());
+        if (engine_->finished()) app.fonts.bold->draw(c, 80, 150, 26, app.desktop() ? "Fim do vídeo. Esc para voltar." : "Fim do vídeo. O para voltar.", theme::TextSub());
     }
 
 private:

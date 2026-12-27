@@ -1,5 +1,6 @@
 // Windows desktop platform — SDL2 Display + Input sobre HostPlatform.
 #include "platform/win/win_platform.hpp"
+#include "platform/win/mpv_dyn.hpp"
 #include "platform/win/win_video.hpp"
 
 #include <algorithm>
@@ -39,6 +40,8 @@ WinDisplay::WinDisplay(SDL_Window *win, int w, int h)
     if (!renderer_)
         renderer_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_SOFTWARE);
 
+    SDL_RenderSetLogicalSize(renderer_, w_, h_);   // keeps 16:9, borders when the window is not
+
     // ARGB8888 = 0xAARRGGBB em memória little-endian — igual ao Canvas do Moonlight.
     texture_ = SDL_CreateTexture(renderer_,
         SDL_PIXELFORMAT_ARGB8888,
@@ -57,27 +60,24 @@ void WinDisplay::present()
 {
     if (!texture_ || !renderer_) return;
     SDL_UpdateTexture(texture_, nullptr, pixels_.data(), w_ * 4);
+    SDL_SetRenderDrawColor(renderer_, 253, 240, 213, 255);
+    SDL_RenderClear(renderer_);
     SDL_RenderCopy(renderer_, texture_, nullptr, nullptr);
     SDL_RenderPresent(renderer_);
 }
 
-void WinDisplay::resize(int w, int h)
+void WinDisplay::toPage(int wx, int wy, int *x, int *y) const
 {
-    if (w == w_ && h == h_) return;
-    w_ = w; h_ = h;
-    pixels_.assign(static_cast<size_t>(w) * h, 0xFF000000u);
-    if (texture_) { SDL_DestroyTexture(texture_); texture_ = nullptr; }
-    if (renderer_) {
-        texture_ = SDL_CreateTexture(renderer_,
-            SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w_, h_);
-    }
+    float fx = 0, fy = 0;
+    SDL_RenderWindowToLogical(renderer_, wx, wy, &fx, &fy);
+    *x = int(fx);
+    *y = int(fy);
 }
 
 // ================================================================ WinInput
 
 WinInput::WinInput()
 {
-    SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
     // Abre o primeiro controle disponível (DualShock 4, DualSense, Xbox…)
     for (int i = 0; i < SDL_NumJoysticks(); i++) {
         if (SDL_IsGameController(i)) {
@@ -119,126 +119,121 @@ uint32_t WinInput::sdlButtonToMl(SDL_GameControllerButton b) const
     }
 }
 
+// Keyboard shortcuts (the hint bar shows the same keys, see pillLabel in ui/widgets.cpp).
+void WinInput::key(const SDL_KeyboardEvent &k)
+{
+    const SDL_Keycode c = k.keysym.sym;
+    const bool ctrl = (k.keysym.mod & KMOD_CTRL) != 0;
+    if (c == SDLK_F11 || (c == SDLK_RETURN && (k.keysym.mod & KMOD_ALT))) {
+        if (k.repeat) return;
+        if (SDL_Window *w = SDL_GetWindowFromID(k.windowID))
+            SDL_SetWindowFullscreen(w, (SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+        return;
+    }
+    switch (c) {   // same meaning everywhere
+    case SDLK_UP: push(BtnUp); return;
+    case SDLK_DOWN: push(BtnDown); return;
+    case SDLK_LEFT: push(BtnLeft); return;
+    case SDLK_RIGHT: push(BtnRight); return;
+    case SDLK_ESCAPE: if (!k.repeat) push(BtnCircle); return;
+    default: break;
+    }
+    if (typing_) {
+        if (c == SDLK_RETURN || c == SDLK_KP_ENTER) { if (!k.repeat) push(BtnOptions); return; }
+        if (c == SDLK_BACKSPACE) { UiEvent e; e.kind = UiEvent::Backspace; push(e); return; }
+        if (ctrl && c == SDLK_v) {
+            if (char *t = SDL_GetClipboardText()) {
+                UiEvent e;
+                e.kind = UiEvent::Paste;
+                e.text = t;
+                SDL_free(t);
+                push(e);
+            }
+        }
+        return;   // letters arrive as SDL_TEXTINPUT
+    }
+    if (c == SDLK_MINUS || c == SDLK_KP_MINUS) { push(BtnL2); return; }
+    if (c == SDLK_EQUALS || c == SDLK_PLUS || c == SDLK_KP_PLUS) { push(BtnR2); return; }
+    if (k.repeat) return;
+    switch (c) {
+    case SDLK_RETURN: case SDLK_KP_ENTER: push(BtnCross); break;
+    case SDLK_BACKSPACE: push(BtnCircle); break;
+    case SDLK_SPACE: case SDLK_AUDIOPLAY: push(BtnSquare); break;
+    case SDLK_a: case SDLK_PAGEUP: case SDLK_AUDIOPREV: push(BtnL1); break;
+    case SDLK_d: case SDLK_PAGEDOWN: case SDLK_AUDIONEXT: push(BtnR1); break;
+    case SDLK_e: push(BtnTriangle); break;
+    case SDLK_f: case SDLK_SLASH: case SDLK_F3: push(BtnOptions); break;
+    case SDLK_r: push(BtnR3); break;
+    default: break;
+    }
+}
+
+bool WinInput::nextEvent(UiEvent *e)
+{
+    if (queue_.empty()) return false;
+    *e = queue_.front();
+    queue_.erase(queue_.begin());
+    return true;
+}
+
 bool WinInput::pollEvents()
 {
-    // Zera botões a cada poll — o App::frame() chama read() logo depois.
-    // Mantemos apenas o estado do eixo analógico (lx/ly).
-    state_.buttons = 0;
-
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         switch (ev.type) {
         case SDL_QUIT:
             quit = true;
             return false;
-
-        // ---- teclado ----
-        case SDL_KEYDOWN: {
-            switch (ev.key.keysym.sym) {
-            case SDLK_UP:        state_.buttons |= BtnUp;      break;
-            case SDLK_DOWN:      state_.buttons |= BtnDown;    break;
-            case SDLK_LEFT:      state_.buttons |= BtnLeft;    break;
-            case SDLK_RIGHT:     state_.buttons |= BtnRight;   break;
-            case SDLK_RETURN:
-            case SDLK_KP_ENTER:  state_.buttons |= BtnCross;   break;
-            case SDLK_BACKSPACE:
-            case SDLK_ESCAPE:    state_.buttons |= BtnCircle;  break;
-            case SDLK_PAGEUP:    state_.buttons |= BtnL1;      break;
-            case SDLK_PAGEDOWN:  state_.buttons |= BtnR1;      break;
-            case SDLK_TAB:       state_.buttons |= BtnR1;      break;
-            case SDLK_SPACE:     state_.buttons |= BtnCross;   break;
-            case SDLK_F1:        state_.buttons |= BtnTriangle; break;
-            case SDLK_F4:        state_.buttons |= BtnOptions; break;
-            case SDLK_F11:
-                // Alterna tela cheia (a janela é acessada via evento window ID)
-                {
-                    SDL_Window *w = SDL_GetWindowFromID(ev.key.windowID);
-                    if (w) {
-                        Uint32 flags = SDL_GetWindowFlags(w);
-                        SDL_SetWindowFullscreen(w,
-                            (flags & SDL_WINDOW_FULLSCREEN_DESKTOP)
-                                ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
-                    }
-                }
-                break;
-            default: break;
-            }
+        case SDL_KEYDOWN: key(ev.key); break;
+        case SDL_TEXTINPUT:
+            if (typing_) { UiEvent e; e.kind = UiEvent::Type; e.text = ev.text.text; push(e); }
+            break;
+        case SDL_MOUSEWHEEL: {
+            bool side = (SDL_GetModState() & KMOD_SHIFT) != 0;
+            if (ev.wheel.y > 0) push(side ? BtnLeft : BtnUp);
+            if (ev.wheel.y < 0) push(side ? BtnRight : BtnDown);
+            if (ev.wheel.x < 0) push(BtnLeft);
+            if (ev.wheel.x > 0) push(BtnRight);
             break;
         }
-
-        // ---- mouse (scroll = navegar) ----
-        case SDL_MOUSEWHEEL:
-            if (ev.wheel.y > 0) state_.buttons |= BtnUp;
-            if (ev.wheel.y < 0) state_.buttons |= BtnDown;
-            if (ev.wheel.x < 0) state_.buttons |= BtnLeft;
-            if (ev.wheel.x > 0) state_.buttons |= BtnRight;
-            break;
-
-        // ---- clique esquerdo = Cross (confirmar) ----
         case SDL_MOUSEBUTTONDOWN:
-            if (ev.button.button == SDL_BUTTON_LEFT)  state_.buttons |= BtnCross;
-            if (ev.button.button == SDL_BUTTON_RIGHT) state_.buttons |= BtnCircle;
-            break;
-
-        // ---- gamepad ----
-        case SDL_CONTROLLERBUTTONDOWN:
-            state_.buttons |= sdlButtonToMl(
-                static_cast<SDL_GameControllerButton>(ev.cbutton.button));
-            break;
-
-        case SDL_CONTROLLERAXISMOTION: {
-            // Eixo analógico esquerdo → D-pad digital (threshold 50%)
-            if (ev.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) {
-                state_.lx = uint8_t((ev.caxis.value + 32768) >> 8);
-                if (ev.caxis.value < -16384) state_.buttons |= BtnLeft;
-                if (ev.caxis.value >  16384) state_.buttons |= BtnRight;
+            if (ev.button.button == SDL_BUTTON_LEFT) {
+                // the renderer's logical size already converts mouse events to page coordinates
+                UiEvent e;
+                e.kind = UiEvent::Tap;
+                e.x = ev.button.x;
+                e.y = ev.button.y;
+                push(e);
             }
-            if (ev.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) {
-                state_.ly = uint8_t((ev.caxis.value + 32768) >> 8);
-                if (ev.caxis.value < -16384) state_.buttons |= BtnUp;
-                if (ev.caxis.value >  16384) state_.buttons |= BtnDown;
-            }
-            // Gatilhos L2/R2
-            if (ev.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT  && ev.caxis.value > 16384)
-                state_.buttons |= BtnL2;
-            if (ev.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT && ev.caxis.value > 16384)
-                state_.buttons |= BtnR2;
+            if (ev.button.button == SDL_BUTTON_RIGHT || ev.button.button == SDL_BUTTON_X1) push(BtnCircle);
             break;
-        }
-
         case SDL_CONTROLLERDEVICEADDED:
-            if (!gc_ && SDL_IsGameController(ev.cdevice.which)) {
-                gc_ = SDL_GameControllerOpen(ev.cdevice.which);
-                if (gc_)
-                    std::fprintf(stderr, "[win] controle conectado: %s\n",
-                        SDL_GameControllerName(gc_));
-            }
+            if (!gc_ && SDL_IsGameController(ev.cdevice.which)) gc_ = SDL_GameControllerOpen(ev.cdevice.which);
             break;
-
         case SDL_CONTROLLERDEVICEREMOVED:
-            if (gc_ && SDL_GameControllerGetJoystick(gc_) ==
-                       SDL_JoystickFromInstanceID(ev.cdevice.which)) {
+            if (gc_ && SDL_GameControllerGetJoystick(gc_) == SDL_JoystickFromInstanceID(ev.cdevice.which)) {
                 SDL_GameControllerClose(gc_);
                 gc_ = nullptr;
-                std::fprintf(stderr, "[win] controle desconectado\n");
             }
             break;
-
-        // IME / entrada de texto (usado por startTextInput)
-        case SDL_TEXTINPUT:
-            // Acumulado pelo WinPlatform via evento interno — não tratado aqui.
-            break;
-
         default: break;
         }
+    }
+    // controller: the held state, so holding a direction repeats like on the PS4
+    state_.buttons = 0;
+    state_.lx = state_.ly = 128;
+    if (gc_) {
+        for (int b = 0; b < SDL_CONTROLLER_BUTTON_MAX; b++)
+            if (SDL_GameControllerGetButton(gc_, SDL_GameControllerButton(b))) state_.buttons |= sdlButtonToMl(SDL_GameControllerButton(b));
+        state_.lx = uint8_t((SDL_GameControllerGetAxis(gc_, SDL_CONTROLLER_AXIS_LEFTX) + 32768) >> 8);
+        state_.ly = uint8_t((SDL_GameControllerGetAxis(gc_, SDL_CONTROLLER_AXIS_LEFTY) + 32768) >> 8);
+        if (SDL_GameControllerGetAxis(gc_, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 16384) state_.buttons |= BtnL2;
+        if (SDL_GameControllerGetAxis(gc_, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16384) state_.buttons |= BtnR2;
     }
     return true;
 }
 
-PadState WinInput::read()
-{
-    return state_;
-}
+PadState WinInput::read() { return state_; }
 
 // ================================================================ WinPlatform
 
@@ -251,6 +246,7 @@ WinPlatform::WinPlatform(const std::string &sandbox, const std::string &assetsDi
 WinPlatform::~WinPlatform()
 {
     winDisplay_.reset();
+    if (window_) SDL_DestroyWindow(window_);
     SDL_Quit();
 }
 
@@ -269,12 +265,22 @@ static std::string wstrToUtf8(const wchar_t *ws)
 }
 #endif
 
+#if defined(_WIN32)
+static std::wstring utf8ToW(const std::string &s)
+{
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0);
+    std::wstring w(size_t(n > 0 ? n - 1 : 0), L'\0');
+    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, &w[0], n);
+    return w;
+}
+#endif
+
 // Verifica se um caminho é um diretório existente.
 static bool isDir(const std::string &path)
 {
     if (path.empty()) return false;
 #if defined(_WIN32)
-    DWORD attrs = GetFileAttributesA(path.c_str());
+    DWORD attrs = GetFileAttributesW(utf8ToW(path).c_str());
     return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY);
 #else
     struct stat st{};
@@ -335,7 +341,7 @@ static std::string readXdgMusicDir()
 
 std::vector<std::string> WinPlatform::musicDirs() const
 {
-    std::vector<std::string> dirs;
+    std::vector<std::string> dirs{dataDir_ + "/music"};
 
 #if defined(_WIN32)
     // Windows: pasta Música conhecida pelo shell.
@@ -350,7 +356,7 @@ std::vector<std::string> WinPlatform::musicDirs() const
         }
     }
     // Fallback: %USERPROFILE%\Music (caso SHGetFolderPathW falhe ou retorne vazio)
-    if (dirs.empty()) {
+    if (dirs.size() < 2) {
         const char *profile = std::getenv("USERPROFILE");
         if (profile) {
             std::string candidate = std::string(profile) + "\\Music";
@@ -389,75 +395,94 @@ std::vector<std::string> WinPlatform::musicDirs() const
 
 bool WinPlatform::initWindow(std::string *err)
 {
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
+    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
         if (err) *err = std::string("SDL_Init falhou: ") + SDL_GetError();
         return false;
     }
-
-    SDL_Window *win = SDL_CreateWindow(
-        "Moonlight HB",
-        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        w_, h_,
-        SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
-
-    if (!win) {
+    SDL_InitSubSystem(SDL_INIT_AUDIO);   // no sound card is not a reason to stay closed
+    // The page is 1920x1080; the window takes what fits on the screen, 16:9.
+    SDL_Rect use{0, 0, 1280, 720};
+    SDL_GetDisplayUsableBounds(0, &use);
+    int ww = std::min(1600, use.w * 94 / 100), wh = ww * 9 / 16;
+    if (wh > use.h * 88 / 100) { wh = use.h * 88 / 100; ww = wh * 16 / 9; }
+    window_ = SDL_CreateWindow("Moonlight", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww, wh,
+                               SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    if (!window_) {
         if (err) *err = std::string("SDL_CreateWindow falhou: ") + SDL_GetError();
         return false;
     }
-
-    winDisplay_ = std::unique_ptr<WinDisplay>(new WinDisplay(win, w_, h_));
+    SDL_SetWindowMinimumSize(window_, 640, 360);
+    winDisplay_ = std::unique_ptr<WinDisplay>(new WinDisplay(window_, w_, h_));
+    SDL_StartTextInput();
     return true;
 }
 
-void WinPlatform::notify(const std::string &text)
-{
-    std::fprintf(stderr, "[moonlight] %s\n", text.c_str());
-}
+void WinPlatform::notify(const std::string &text) { std::fprintf(stderr, "[moonlight] %s\n", text.c_str()); }
 
-bool WinPlatform::startTextInput(const std::string &/*title*/,
-                                  const std::string &initial, bool /*url*/)
-{
-    imeText_      = initial;
-    imeDone_      = false;
-    imeCancelled_ = false;
-    imeActive_    = true;
-    SDL_StartTextInput();
-    return false;   // usa teclado próprio do Moonlight (IME SDL é bônus futuro)
-}
+// ================================================================ som (SDL)
+namespace {
+class SdlAudioOut : public AudioOut {
+public:
+    ~SdlAudioOut() override { close(); }
+    bool open() override
+    {
+        SDL_AudioSpec want{}, have{};
+        want.freq = 48000;
+        want.format = AUDIO_S16SYS;
+        want.channels = 2;
+        want.samples = 1024;
+        dev_ = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);   // SDL converts to what the card wants
+        if (dev_) SDL_PauseAudioDevice(dev_, 0);
+        return dev_ != 0;
+    }
+    int framesPerBlock() const override { return 1024; }
+    bool write(const int16_t *s) override
+    {
+        const Uint32 bytes = 1024 * 4;
+        // about 85 ms queued: short enough for pause, long enough for a busy PC
+        for (int i = 0; i < 400 && SDL_GetQueuedAudioSize(dev_) > bytes * 3; i++) SDL_Delay(3);
+        return SDL_QueueAudio(dev_, s, bytes) == 0;
+    }
+    void close() override
+    {
+        if (!dev_) return;
+        for (int i = 0; i < 40 && SDL_GetQueuedAudioSize(dev_) > 0; i++) SDL_Delay(3);
+        SDL_CloseAudioDevice(dev_);
+        dev_ = 0;
+    }
 
-int WinPlatform::pollTextInput(std::string *out)
-{
-    if (!imeActive_) return -1;
-    if (imeCancelled_) { imeActive_ = false; return -1; }
-    if (imeDone_)      { imeActive_ = false; if (out) *out = imeText_; return 1; }
-    return 0;
-}
+private:
+    SDL_AudioDeviceID dev_ = 0;
+};
+}  // namespace
+
+std::unique_ptr<AudioOut> WinPlatform::makeAudioOut() { return std::unique_ptr<AudioOut>(new SdlAudioOut()); }
 
 std::unique_ptr<VideoEngine> WinPlatform::makeVideoEngine()
 {
-    return std::make_unique<WinVideoEngine>();
+    if (!mpvLib().ok()) return nullptr;
+    return std::unique_ptr<VideoEngine>(new WinVideoEngine());
 }
-
-bool WinPlatform::pollEvents()
+std::unique_ptr<VideoEngine> WinPlatform::makeFileAudio()
 {
-    // Processa eventos de janela (resize, fullscreen) antes de delegar ao WinInput.
-    // SDL_PumpEvents garante que a fila esteja atualizada.
-    SDL_PumpEvents();
-
-    // Consome apenas SDL_WINDOWEVENT da fila sem remover os outros.
-    SDL_Event ev;
-    while (SDL_PeepEvents(&ev, 1, SDL_GETEVENT,
-                          SDL_WINDOWEVENT, SDL_WINDOWEVENT) > 0) {
-        if (ev.window.event == SDL_WINDOWEVENT_RESIZED) {
-            int nw = ev.window.data1;
-            int nh = ev.window.data2;
-            if (nw > 0 && nh > 0 && winDisplay_)
-                winDisplay_->resize(nw, nh);
-        }
-    }
-
-    // WinInput processa o restante da fila normalmente.
-    return winInput_.pollEvents();
+    if (!mpvLib().ok()) return nullptr;
+    return std::unique_ptr<VideoEngine>(new WinVideoEngine(true));
 }
+bool WinPlatform::playsAllAudio() const { return mpvLib().ok(); }
+std::string WinPlatform::videoEngineError() { return mpvLib().error; }
+
+std::vector<std::string> WinPlatform::videoDirs() const
+{
+    std::vector<std::string> v{dataDir_ + "/videos"};
+#if defined(_WIN32)
+    wchar_t buf[MAX_PATH] = {};
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_MYVIDEO, nullptr, SHGFP_TYPE_CURRENT, buf))) v.push_back(wstrToUtf8(buf));
+#endif
+    return v;
+}
+
+bool WinPlatform::pollEvents() { return winInput_.pollEvents(); }
 
 }  // namespace ml::win

@@ -227,7 +227,7 @@ TEST(playback_options_hide_what_cannot_play_and_log_problems)
     CHECK_EQ(h.app.currentTitle(), std::string("Filme de Teste"));
 
     h.press(BtnCross);   // "Assistir"
-    CHECK_EQ(h.app.currentTitle(), std::string("Opcoes de reproducao"));
+    CHECK_EQ(h.app.currentTitle(), std::string("Opções de reprodução"));
     // A's playable links show up while B is still being waited for; C already failed; torrent + MKV hidden
     CHECK(h.waitState("links=2 escondidos=2 pendentes=1 falhas=1", 1000));
     CHECK(h.app.currentState().find("sel=A MP4 fmt=mp4") != std::string::npos);   // what the PS4 can play comes first
@@ -252,7 +252,7 @@ TEST(playback_options_hide_what_cannot_play_and_log_problems)
         CHECK(p.when > 1700000000);
     }
     h.press(BtnCircle);   // leave the player
-    CHECK_EQ(h.app.currentTitle(), std::string("Opcoes de reproducao"));
+    CHECK_EQ(h.app.currentTitle(), std::string("Opções de reprodução"));
 
     h.press(BtnDown);
     CHECK(h.app.currentState().find("sel=B direto") != std::string::npos);   // unknown format: second
@@ -268,7 +268,7 @@ TEST(playback_options_hide_what_cannot_play_and_log_problems)
     h.press(BtnDown);
     CHECK(h.app.currentState().find("sel=A torrent") != std::string::npos);   // not supported: last
     h.press(BtnCross);
-    CHECK_EQ(h.app.modalTitle(), std::string("Nao suportado"));
+    CHECK_EQ(h.app.modalTitle(), std::string("Não suportado"));
     h.press(BtnCross);
     h.press(BtnCircle);   // back to the details
 
@@ -362,7 +362,7 @@ TEST(video_test_screen_steps)
         CHECK_EQ(h.app.problems.entries().size(), size_t(1));
         if (!h.app.problems.entries().empty()) {
             const Problem &p = h.app.problems.entries()[0];
-            CHECK_EQ(p.title, std::string("Teste de video"));
+            CHECK_EQ(p.title, std::string("Teste de vídeo"));
             CHECK(p.details.find("recusado de teste (0x806A0002)") != std::string::npos);
             CHECK(p.details.find("log interno: ligado") != std::string::npos);
         }
@@ -374,6 +374,6 @@ TEST(video_test_screen_steps)
         h.app.videoTestUrl = s.url("/nao-existe.mp4");
         h.app.push(makeVideoTest(h.app));
         CHECK(h.waitState("passo=fim", 6000));
-        CHECK(h.app.currentState().find("nao baixou") != std::string::npos);
+        CHECK(h.app.currentState().find("não baixou") != std::string::npos);
     }
 }

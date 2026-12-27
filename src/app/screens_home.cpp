@@ -21,6 +21,17 @@ void drawSectionHeader(App &app, Canvas &c, Rect area, const std::string &title,
         app.fonts.regular->draw(c, area.x + theme::Margin, 122, 24, subtitle, theme::TextMute());
 }
 
+void drawSearchBox(App &app, Canvas &c, Rect area, const std::string &text, uint32_t button)
+{
+    if (!app.desktop()) return;   // with a controller the hint bar already says which button searches
+    Rect r{area.x + 520, 46, 420, 58};
+    c.fillRoundRect(r.x, r.y, r.w, r.h, r.h / 2, theme::BgSurface());
+    c.strokeRoundRect(r.x, r.y, r.w, r.h, r.h / 2, 3, theme::Border());
+    drawIcon(c, Icon::Search, float(r.x + 36), float(r.y + r.h / 2), 24, theme::Text());
+    app.fonts.regular->draw(c, r.x + 66, r.y + (r.h - app.fonts.regular->lineHeight(22)) / 2, 22, app.fonts.regular->ellipsize(22, text, r.w - 90), theme::TextSub());
+    app.hit(c, r, [&app] { app.unfocusSidebar(); }, button);
+}
+
 void drawPosterCard(App &app, Canvas &c, Rect r, const std::string &seed, const std::string &title,
                     const std::string &subtitle, bool focused, double progress, const std::string &posterUrl,
                     const std::string &badge)
@@ -33,7 +44,7 @@ void drawPosterCard(App &app, Canvas &c, Rect r, const std::string &seed, const 
     c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, theme::BgCard());
     if (const Image *img = app.images.get(posterUrl, r.w, r.h)) c.drawImage(*img, r.x, r.y, theme::Radius);
     else drawGeneratedArt(c, app.fonts, r, theme::Radius, seed, title, true);
-    c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 1, theme::Border());
+    c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 3, theme::Border());
     if (progress >= 0) drawProgress(c, r.x + 14, r.bottom() - 16, r.w - 28, 6, progress, theme::Red, rgba(255, 255, 255, 50));
     if (!badge.empty()) {
         int bw = app.fonts.bold->measure(15, badge) + 20;
@@ -83,7 +94,7 @@ struct Cont {
 class HomeScreen : public Screen {
 public:
     explicit HomeScreen(App &a) : Screen(a), loader_(new CatalogLoader(a.platform, a.platform.http())) {}
-    std::string title() const override { return "Inicio"; }
+    std::string title() const override { return "Início"; }
 
     // Source catalogs load in the background: 01.11 fetched them here synchronously, before the first
     // frame, and the console stayed on the splash screen while the network answered (or timed out).
@@ -140,10 +151,10 @@ public:
         // rows -> strip below the hero (no "Continuar assistindo" row: it is the left panel now)
         rows_.clear();
         addMetaRow("Filmes em destaque", Shape::Poster, app.videoDemo() ? demo::movies() : std::vector<addon::MetaPreview>{});
-        addMetaRow("Series para maratonar", Shape::Poster, app.videoDemo() ? demo::series() : std::vector<addon::MetaPreview>{});
+        addMetaRow("Séries para maratonar", Shape::Poster, app.videoDemo() ? demo::series() : std::vector<addon::MetaPreview>{});
         for (const auto &s : srcs_)
             if (!s.metas.empty()) addMetaRow(s.title, Shape::Poster, s.metas);
-        Row mus{"Sua musica", Shape::Square};
+        Row mus{"Sua música", Shape::Square};
         for (size_t i = 0; i < app.music.playlists().size(); i++) {
             const auto &p = app.music.playlists()[i];
             Card cd{"playlist:" + p.name, "music", p.name, std::to_string(p.tracks.size()) + " faixas" + (p.source == "demo" ? " (demo)" : "")};
@@ -225,7 +236,7 @@ public:
         const int L = area.x + 52, R = theme::W - 56;
         // top bar band: flat card colour with a hairline at the bottom
         c.fillRect(area.x, 0, area.w, 120, theme::BgCard());
-        c.fillRect(area.x, 120, area.w, 1, theme::Border());
+        c.fillRect(area.x, 120, area.w, 3, theme::Border());
         drawTopBar(c, L, R);
         const int bandY = 134, bandH = 544, panelW = 372, gap = 28;
         if (!continue_.empty()) drawContinuePanel(c, {L, bandY, panelW, bandH});
@@ -278,7 +289,7 @@ private:
     {
         // active tab: identity red; the others: surface + hairline
         if (solid) c.fillRoundRect(x, y, w, h, theme::RadiusSm, theme::Red);
-        else { c.fillRoundRect(x, y, w, h, theme::RadiusSm, theme::BgSurface()); c.strokeRoundRect(x, y, w, h, theme::RadiusSm, 1, theme::Border()); }
+        else { c.fillRoundRect(x, y, w, h, theme::RadiusSm, theme::BgSurface()); c.strokeRoundRect(x, y, w, h, theme::RadiusSm, 3, theme::Border()); }
         Color col = solid ? theme::AccentText() : theme::TextSub();
         app.fonts.bold->draw(c, x + (w - app.fonts.bold->measure(sz, text)) / 2, y + (h - app.fonts.bold->lineHeight(sz)) / 2, sz, text, col);
     }
@@ -289,12 +300,12 @@ private:
         // search field
         int sw = 520;
         c.fillRoundRect(L, y, sw, h, theme::RadiusSm, theme::BgSurface());
-        c.strokeRoundRect(L, y, sw, h, theme::RadiusSm, 1, theme::Border());
+        c.strokeRoundRect(L, y, sw, h, theme::RadiusSm, 3, theme::Border());
         c.strokeCircle(float(L + 34), float(y + h / 2 - 2), 9, 2, theme::TextMute());
         c.line(float(L + 41), float(y + h / 2 + 5), float(L + 48), float(y + h / 2 + 12), 2, theme::TextMute());
-        app.fonts.regular->draw(c, L + 62, y + (h - app.fonts.regular->lineHeight(22)) / 2, 22, "Buscar filmes e series", theme::TextMute());
+        app.fonts.regular->draw(c, L + 62, y + (h - app.fonts.regular->lineHeight(22)) / 2, 22, "Buscar filmes e séries", theme::TextMute());
         // top tabs (content filters; the sidebar is the main nav)
-        const char *tabs[] = {"Inicio", "Filmes", "Series", "Musica"};
+        const char *tabs[] = {"Início", "Filmes", "Séries", "Música"};
         int tx = L + sw + 22;
         for (int i = 0; i < 4; i++) {
             int tw = app.fonts.bold->measure(21, tabs[i]) + 52;
@@ -304,7 +315,7 @@ private:
         // profile chip (no fake name)
         int pw = 170, px = R - pw;
         c.fillRoundRect(px, y, pw, h, theme::RadiusSm, theme::BgSurface());
-        c.strokeRoundRect(px, y, pw, h, theme::RadiusSm, 1, theme::Border());
+        c.strokeRoundRect(px, y, pw, h, theme::RadiusSm, 3, theme::Border());
         c.fillCircle(float(px + 30), float(y + 30), 22, theme::BgHover());   // plain avatar, no gradient
         app.fonts.bold->draw(c, px + 62, y + 10, 19, "PS4", theme::Text());
         app.fonts.regular->draw(c, px + 62, y + 33, 15, "GoldHEN", theme::TextMute());
@@ -313,7 +324,7 @@ private:
     void drawContinuePanel(Canvas &c, Rect r)
     {
         c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, theme::BgCard());
-        c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 1, theme::Border());
+        c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 3, theme::Border());
         int pad = 24;
         app.fonts.bold->draw(c, r.x + pad, r.y + 22, 24, "Continuar assistindo", theme::Text());
         app.fonts.regular->draw(c, r.right() - pad - 20, r.y + 24, 18, std::to_string(continue_.size()), theme::TextMute());
@@ -352,7 +363,7 @@ private:
         // left fade for text legibility (one gradient instead of ~200 per-column fills)
         c.fillGradient(r.x, r.y, int(r.w * 0.78f), r.h, 0, withAlpha(theme::Bg(), 235), withAlpha(theme::Bg(), 0), 0);
         c.popClip();
-        c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 1, theme::Border());
+        c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 3, theme::Border());
 
         if (!hasFeatured_) {
             app.fonts.bold->draw(c, r.x + 48, r.y + r.h / 2, 34, "Adicione fontes para ver destaques", theme::TextSub());
@@ -370,7 +381,7 @@ private:
         app.fonts.bold->draw(c, x + 54, by + (64 - app.fonts.bold->lineHeight(22)) / 2, 22, "Assistir", theme::AccentText());
         int lw = app.fonts.bold->measure(22, "Minha lista") + 76;
         c.fillRoundRect(x + bw + 14, by, lw, 64, theme::RadiusSm, theme::BgSurface());
-        c.strokeRoundRect(x + bw + 14, by, lw, 64, theme::RadiusSm, 1, theme::Border());
+        c.strokeRoundRect(x + bw + 14, by, lw, 64, theme::RadiusSm, 3, theme::Border());
         app.fonts.bold->draw(c, x + bw + 14 + 38, by + (64 - app.fonts.bold->lineHeight(22)) / 2, 22, "Minha lista", theme::Text());
         // title + meta + description stacked above the buttons
         int ty = by - 24;

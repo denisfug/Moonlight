@@ -72,10 +72,10 @@ TEST(font_render_and_wrap)
     CHECK(f.ok());
     CHECK(f.measure(30, "Moonlight") > 100);
     CHECK(f.measure(30, "Moonlight") < f.measure(40, "Moonlight"));
-    std::string e = f.ellipsize(30, "Um titulo bem comprido que nao cabe", 200);
+    std::string e = f.ellipsize(30, "Um título bem comprido que não cabe", 200);
     CHECK(f.measure(30, e) <= 200);
     CHECK(e.size() >= 3 && e.compare(e.size() - 3, 3, "...") == 0);
-    auto lines = f.wrap(24, "uma frase com varias palavras para quebrar em linhas curtas", 200, 2);
+    auto lines = f.wrap(24, "uma frase com várias palavras para quebrar em linhas curtas", 200, 2);
     CHECK_EQ(lines.size(), size_t(2));
     std::vector<uint32_t> px(300 * 60, 0xFF000000u);
     ui::Canvas c({px.data(), 300, 60, 300});
@@ -112,17 +112,16 @@ TEST(theme_light_dark_and_persisted)
         Harness h(sb);
         std::string err;
         CHECK(h.app.init(&err));
-        CHECK(ui::theme::activeTheme == ui::theme::ThemeMode::Dark);   // default
-        CHECK_EQ(ui::theme::Bg(), ui::theme::dark::Bg);
+        CHECK(ui::theme::activeTheme == ui::theme::ThemeMode::Light);   // default: the phone's paper
         h.app.settings.lightTheme = true;
         h.app.applyTheme();
         h.app.saveSettings();
         CHECK_EQ(ui::theme::Bg(), ui::theme::light::Bg);
         CHECK_EQ(ui::theme::Text(), ui::theme::light::Text);
         h.app.dirty();
-        h.app.frame();   // hint bar (bottom-right corner, no hint there) is drawn in the light card colour
+        h.app.frame();   // hint bar (bottom-right corner, no hint there) is drawn in the page colour
         Framebuffer fb = h.plat.display_.backBuffer();
-        CHECK_EQ(fb.pixels[size_t(fb.height - 4) * size_t(fb.stride) + size_t(fb.width - 8)] & 0xFFFFFFu, ui::theme::light::BgCard & 0xFFFFFFu);
+        CHECK_EQ(fb.pixels[size_t(fb.height - 4) * size_t(fb.stride) + size_t(fb.width - 8)] & 0xFFFFFFu, ui::theme::light::Bg & 0xFFFFFFu);
         ui::theme::activeTheme = ui::theme::ThemeMode::Dark;
     }
     {
@@ -148,12 +147,10 @@ TEST(app_navigation_headless)
     if (!err.empty()) { std::printf("[%s] ", err.c_str()); return; }
     h.app.frame();
     CHECK(h.app.renderedLastFrame());
-    CHECK(h.app.section() == Section::Home);
+    CHECK(h.app.section() == Section::Music);
     CHECK(!h.app.sidebarFocused());
     h.press(BtnLeft);                       // first card -> sidebar
     CHECK(h.app.sidebarFocused());
-    h.press(BtnDown);                       // sidebar: Musica
-    CHECK(h.app.section() == Section::Music);
     h.press(BtnDown);                       // Filmes (Radios is hidden by default)
     CHECK(h.app.section() == Section::Movies);
     h.press(BtnDown);                       // Series
@@ -170,13 +167,13 @@ TEST(app_navigation_headless)
     h.press(BtnCross);                      // Favoritar
     CHECK_EQ(h.app.library.favorites().size(), size_t(1));
     h.press(BtnCircle);                     // back to grid
-    h.press(BtnR2);                         // next section: Videos
-    CHECK(h.app.section() == Section::Videos);
+    h.press(BtnR2);                         // next section
+    CHECK(h.app.section() == Section::Settings);
     h.app.playVideo("/data/moonlight/videos/x.mp4", "x");   // PC build: no video engine -> explained
     CHECK(h.app.modalOpen());
     h.press(BtnCross);
-    h.press(BtnR2);                         // Canais
-    CHECK(h.app.section() == Section::Live);
+    h.press(BtnR2);                         // around, back to music
+    CHECK(h.app.section() == Section::Music);
     // nothing rendered when idle
     h.app.frame();
     h.app.frame();
@@ -362,7 +359,7 @@ TEST(safe_start_after_crash)
         std::string s;
         CHECK(h.plat.fs().readFile(h.plat.dataDir() + "/startup.txt", s, 100));
         CHECK_EQ(s, std::string("estavel"));
-        h.plat.fs().writeFile(h.plat.dataDir() + "/startup.txt", "primeira conexao segura (handshake TLS)");   // simulated crash
+        h.plat.fs().writeFile(h.plat.dataDir() + "/startup.txt", "primeira conexão segura (handshake TLS)");   // simulated crash
     }
     Harness h(sb);
     std::string err;

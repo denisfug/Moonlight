@@ -52,7 +52,7 @@ void Updater::check()
     set(s);
     if (!platform_.startThread(&Updater::checkMain, this, "ml_update")) {
         s.phase = Phase::Failed;
-        s.error = "nao iniciou a thread";
+        s.error = "não iniciou a thread";
         set(s);
         busy_ = false;
     }
@@ -69,7 +69,7 @@ void Updater::download()
     set(s);
     if (!platform_.startThread(&Updater::downloadMain, this, "ml_update_dl")) {
         s.phase = Phase::Failed;
-        s.error = "nao iniciou a thread";
+        s.error = "não iniciou a thread";
         set(s);
         busy_ = false;
     }
@@ -84,7 +84,7 @@ std::string Updater::parseRelease(const std::string &json, std::string *tag, std
     Json j = parseJson(json, &err, JsonLimits{2 * 1024 * 1024, 32});
     if (!err.ok()) return "resposta invalida do GitHub";
     *tag = j["tag_name"].str("");
-    if (tag->empty()) return "nenhuma versao publicada";
+    if (tag->empty()) return "nenhuma versão publicada";
     if (title) *title = j["name"].str("");
     const Json &assets = j["assets"];
     for (size_t i = 0; i < assets.size(); i++) {
@@ -95,7 +95,7 @@ std::string Updater::parseRelease(const std::string &json, std::string *tag, std
             if (!assetUrl->empty()) return "";
         }
     }
-    return "a versao " + *tag + " nao tem arquivo .pkg";
+    return "a versão " + *tag + " não tem arquivo .pkg";
 }
 
 std::string Updater::parseFeed(const std::string &json, const std::string &feedUrl, State *out)
@@ -203,7 +203,7 @@ void Updater::runDownload()
             unlock();
         }
         if (err.empty() && s.size > 0 && int64_t(data.size()) != s.size) err = "download incompleto";
-        if (err.empty() && (data.size() < 4 || data.compare(0, 4, "\x7F" "CNT") != 0)) err = "o arquivo baixado nao e um PKG";
+        if (err.empty() && (data.size() < 4 || data.compare(0, 4, "\x7F" "CNT") != 0)) err = "o arquivo baixado não e um PKG";
         if (err.empty() && !s.sha256.empty()) {
             unsigned char d[32];
             mbedtls_sha256(reinterpret_cast<const unsigned char *>(data.data()), data.size(), d, 0);
@@ -229,7 +229,7 @@ void Updater::runDownload()
             if (fs.writeFile(path, data)) { s.path = path; saved = true; break; }
             tried += std::string(d) + ": " + (fs.lastError().empty() ? std::string("falhou") : fs.lastError()) + "; ";
         }
-        if (!saved) err = "nao gravou o arquivo (" + tried + "espaco livre?)";
+        if (!saved) err = "não gravou o arquivo (" + tried + "espaço livre?)";
     }
     if (err.empty()) {
         s.phase = Phase::Downloaded;

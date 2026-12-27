@@ -24,8 +24,8 @@ public:
     Framebuffer backBuffer() override { return {pixels_.data(), w_, h_, w_}; }
     void present() override;   // SDL_UpdateTexture + SDL_RenderCopy + SDL_RenderPresent
 
-    // Recria textura SDL para novo tamanho (chamado ao redimensionar a janela).
-    void resize(int w, int h);
+    // Window pixels -> page pixels (the page is always 1920x1080, scaled to fit the window).
+    void toPage(int wx, int wy, int *x, int *y) const;
 
     int width()  const { return w_; }
     int height() const { return h_; }
@@ -58,12 +58,23 @@ public:
 
     // Chamado pelo WinPlatform::pollEvents antes de delegar aqui,
     // para permitir que eventos de janela sejam filtrados externamente.
-    void clearButtons() { state_.buttons = 0; }
 
 private:
     PadState state_;
     SDL_GameController *gc_ = nullptr;
 
+    bool typing_ = false;
+    std::vector<UiEvent> queue_;
+    void key(const SDL_KeyboardEvent &k);
+
+public:
+    bool nextEvent(UiEvent *e);
+    void setTyping(bool on) { typing_ = on; }
+    void push(uint32_t buttons) { UiEvent e; e.buttons = buttons; queue_.push_back(e); }
+    void push(const UiEvent &e) { queue_.push_back(e); }
+    const WinDisplay *display = nullptr;
+
+private:
     // Mapeamento: botão SDL → bit Button do Moonlight
     uint32_t sdlButtonToMl(SDL_GameControllerButton b) const;
 };
@@ -84,8 +95,17 @@ public:
     Input   &input()   override { return winInput_; }
 
     void notify(const std::string &text) override;
-    bool startTextInput(const std::string &title, const std::string &initial, bool url) override;
-    int  pollTextInput(std::string *out) override;
+    bool desktop() const override { return true; }
+    bool nextEvent(UiEvent *e) override { return winInput_.nextEvent(e); }
+    void setTyping(bool on) override { winInput_.setTyping(on); }
+    std::unique_ptr<AudioOut> makeAudioOut() override;
+    std::unique_ptr<VideoEngine> makeFileAudio() override;
+    bool playsAllAudio() const override;
+    bool openUrl(const std::string &url) override { return url.compare(0, 8, "https://") == 0 && SDL_OpenURL(url.c_str()) == 0; }
+    std::string videoEngineError() override;
+    std::vector<std::string> videoDirs() const override;
+    WinInput &winInput() { return winInput_; }
+    WinDisplay &winDisplay() { return *winDisplay_; }
 
     // Retorna false quando a janela foi fechada (sinal para encerrar o loop principal).
     // Trata resize de janela internamente; redesenha ao redimensionar.
@@ -102,14 +122,10 @@ public:
 private:
     std::string dataDir_;
     int w_, h_;
+    SDL_Window *window_ = nullptr;
     std::unique_ptr<WinDisplay> winDisplay_;
     WinInput winInput_;
 
-    // IME simples via SDL_StartTextInput
-    bool    imeActive_  = false;
-    std::string imeText_;
-    bool    imeDone_    = false;
-    bool    imeCancelled_ = false;
 };
 
 }  // namespace ml::win

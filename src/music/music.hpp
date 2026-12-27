@@ -38,11 +38,13 @@ Id3Info parseId3(const std::string &head);
 // "Artist - Title.mp3", "001 - Title.mp3" -> fills missing title/artist.
 void titleFromFilename(const std::string &filename, std::string &title, std::string &artist);
 
+bool isMp3(const std::string &path);
+
 class MusicLibrary {
 public:
     // Every subfolder of each root is a playlist; MP3s directly in a root form "Soltas".
     // Reads at most 64 KiB of each file for tags. Returns the number of tracks found.
-    size_t scan(FileSystem &fs, const std::vector<std::string> &roots);
+    size_t scan(FileSystem &fs, const std::vector<std::string> &roots, bool allFormats = false);
     void addDemo();   // demonstration playlists (no audio) so the UI can be exercised without files
     // Adds a playlist of server songs (source "server"); returns the track indices added.
     std::vector<size_t> addRemote(const std::string &playlistName, const std::vector<Track> &tracks, bool asPlaylist);

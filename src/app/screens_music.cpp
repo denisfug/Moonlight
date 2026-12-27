@@ -36,7 +36,7 @@ std::string lowered(std::string s)
 class MusicScreen : public Screen {
 public:
     using Screen::Screen;
-    std::string title() const override { return "Musica"; }
+    std::string title() const override { return "Música"; }
     std::string describe() const override
     {
         std::string s = std::string("view=") + (view_ == View::Detail ? "detail" : "shelves") + " row=" + std::to_string(row_) +
@@ -72,7 +72,7 @@ public:
         }
         if (p & BtnTriangle) {
             app.queue.setShuffle(!app.queue.shuffle(), uint32_t(app.now()));
-            app.toast(app.queue.shuffle() ? "Aleatorio ligado" : "Aleatorio desligado");
+            app.toast(app.queue.shuffle() ? "Aleatório ligado" : "Aleatório desligado");
             return true;
         }
         if (p & BtnR3) {
@@ -83,7 +83,7 @@ public:
             return true;
         }
         if (p & BtnOptions) {
-            app.openKeyboard("Buscar musica, artista ou album", search_, false, [this](const std::string &q) { runSearch(q); });
+            app.openKeyboard("Buscar música, artista ou álbum", search_, false, [this](const std::string &q) { runSearch(q); });
             return true;
         }
         if (view_ == View::Detail) {
@@ -111,6 +111,14 @@ public:
         if (p & BtnRight) { if (sh.col + 1 < int(sh.cards.size())) sh.col++; return true; }
         if ((p & BtnCross) && sh.col < int(sh.cards.size())) {
             const Card &cd = sh.cards[size_t(sh.col)];
+            if (cd.kind == Card::YoutubeRef && app.desktop() && onYouTube(ytResults_[cd.ref])) {
+                const std::string &u = ytResults_[cd.ref].url;
+                std::string id = ytmusic::isYtMusicRef(u) ? ytmusic::videoIdFrom(u) : youtube::videoIdFrom(u);
+                std::string link = id.compare(0, 9, "playlist:") == 0 ? "https://music.youtube.com/playlist?list=" + id.substr(9)
+                                                                       : "https://music.youtube.com/watch?v=" + id;
+                app.toast(app.platform.openUrl(link) ? "Abrindo no YouTube Music..." : "Não foi possível abrir o navegador");
+                return true;
+            }
             if (cd.kind == Card::YoutubeRef) {
                 // YouTube refs are metadata-only: no authorized audio stream available.
                 const catalog::Song &yt = ytResults_[cd.ref];
@@ -129,7 +137,7 @@ public:
             } else {
                 detail_ = Detail{};
                 detail_.album = int(cd.ref);
-                detail_.kind = "ALBUM  -  INTERNET ARCHIVE";
+                detail_.kind = "ÁLBUM  -  INTERNET ARCHIVE";
                 detail_.title = arch_[cd.ref].item.title;
                 view_ = View::Detail;
                 openAlbum(int(cd.ref));
@@ -144,7 +152,7 @@ public:
         if (serverPending_ && drawnLoading_) {
             serverPending_ = false;
             std::string e = app.loadServerMusic();
-            if (!e.empty()) app.toast("Servidor de musica: " + e);
+            if (!e.empty()) app.toast("Servidor de música: " + e);
             rebuild();
             app.dirty();
         }
@@ -173,15 +181,15 @@ public:
         size_t localTracks = 0;
         for (const auto &t : app.music.tracks()) if (!t.demo && !t.remote && t.url.empty()) localTracks++;
         std::string sub;
-        if (!search_.empty()) sub = "Resultados para \"" + search_ + "\"" + (searching() ? "  -  procurando online..." : "") + "  -  O volta ao inicio";
+        if (!search_.empty()) sub = "Resultados para \"" + search_ + "\"" + (searching() ? "  -  procurando online..." : "") + "";
         else {
-            sub = localTracks ? std::to_string(localTracks) + " faixas no HD/pendrive" : "Nenhum MP3 local";
+            sub = localTracks ? std::to_string(localTracks) + " faixas neste aparelho" : "Nenhuma música neste aparelho";
             if (serverPending_) sub += "  -  conectando ao servidor...";
             else if (app.server.configured()) sub += "  -  servidor " + app.serverStatus;
-            sub += "  -  OPTIONS busca";
         }
         if (serverPending_) drawnLoading_ = true;
-        drawSectionHeader(app, c, area, "Musica", sub);
+        drawSectionHeader(app, c, area, "Música", sub);
+        drawSearchBox(app, c, area, search_.empty() ? "Buscar música" : search_, BtnOptions);
         int bottomPanel = 170;
         Rect view{area.x + theme::Margin, kTop, area.right() - theme::Margin - (area.x + theme::Margin), area.h - kTop - bottomPanel - 20};
         if (view_ == View::Detail) drawDetail(c, view);
@@ -193,9 +201,9 @@ public:
     {
         if (view_ == View::Detail)
             return {{BtnCross, "Tocar"}, {BtnCircle, "Voltar"}, {BtnSquare, "Pausar"}, {BtnL1 | BtnR1, "Faixa"}, {BtnL2 | BtnR2, "Volume"},
-                    {BtnTriangle, "Aleatorio"}, {BtnOptions, "Buscar"}};
+                    {BtnTriangle, "Aleatório"}, {BtnOptions, "Buscar"}};
         return {{BtnCross, "Tocar / abrir"}, {BtnSquare, "Pausar"}, {BtnL1 | BtnR1, "Faixa"}, {BtnL2 | BtnR2, "Volume"},
-                {BtnTriangle, "Aleatorio"}, {BtnR3, "Repetir"}, {BtnOptions, "Buscar"}};
+                {BtnTriangle, "Aleatório"}, {BtnR3, "Repetir"}, {BtnOptions, "Buscar"}};
     }
 
 private:
@@ -297,6 +305,8 @@ private:
         return idx.empty() ? size_t(-1) : idx[0];
     }
 
+    static bool onYouTube(const catalog::Song &s) { return ytmusic::isYtMusicRef(s.url) || youtube::isYouTubeRef(s.url); }
+
     std::vector<size_t> addSongs(const std::vector<catalog::Song> &songs)
     {
         std::vector<size_t> out;
@@ -372,7 +382,7 @@ private:
     {
         if (ytResults_.empty()) return;
         Shelf sh;
-        sh.title = "Apenas metadados - sem reproducao";
+        sh.title = app.desktop() ? "YouTube Music (abre no navegador)" : "Apenas metadados - sem reprodução";
         for (size_t i = 0; i < ytResults_.size() && i < 25; i++) sh.cards.push_back({Card::YoutubeRef, i});
         for (const auto &old : shelves_) if (old.title == sh.title) sh.col = std::min(old.col, int(sh.cards.size()) - 1);
         out.push_back(std::move(sh));
@@ -400,7 +410,7 @@ private:
         std::string focused = row_ < int(shelves_.size()) ? shelves_[size_t(row_)].title : "";
         std::vector<Shelf> out;
         if (!search_.empty()) {
-            addShelf(out, "Musicas", Card::Song, results_, 60);
+            addShelf(out, "Músicas", Card::Song, results_, 60);
             std::vector<size_t> al;
             for (size_t i = 0; i < arch_.size(); i++) al.push_back(i);
             addShelf(out, "Albuns no Internet Archive", Card::AlbumCard, al);
@@ -410,7 +420,7 @@ private:
             const auto &h = app.musicHome;
             addShelf(out, "Tocadas recentemente", Card::Song, recent_, 20);
             if (app.settings.audius) {
-                if (!h.forYouGenre.empty()) addShelf(out, "Porque voce ouve " + h.forYouGenre, Card::Song, h.forYou, 20);
+                if (!h.forYouGenre.empty()) addShelf(out, "Porque você ouve " + h.forYouGenre, Card::Song, h.forYou, 20);
                 if (!h.moreOfArtist.empty()) addShelf(out, "Mais de " + h.moreOfArtist, Card::Song, h.moreOf, 20);
                 addShelf(out, "Em alta no Audius", Card::Song, h.trending);
             }
@@ -423,7 +433,7 @@ private:
                 // Reset ytResults_ to only hold authenticated browse data for the home view
                 ytResults_.clear();
                 addYtMusicAuthShelf(out, "Curtidas no YouTube Music", ytLikedSongs_);
-                addYtMusicAuthShelf(out, "Historico do YouTube Music", ytHistorySongs_);
+                addYtMusicAuthShelf(out, "Histórico do YouTube Music", ytHistorySongs_);
                 // Playlists shelf (reuse existing Playlist card type with Playlist structs)
                 if (!ytPlaylists_.empty()) {
                     // Add ytPlaylists_ as server-style playlists via a YoutubeRef shelf
@@ -933,7 +943,7 @@ private:
             if (r == 1) {
                 al.tracks = addSongs(archive::parseItem(j, app.archiveBase));
                 al.state = al.tracks.empty() ? Album::Failed : Album::Loaded;
-                if (al.tracks.empty()) app.toast("\"" + al.item.title + "\" nao tem faixas em MP3");
+                if (al.tracks.empty()) app.toast("\"" + al.item.title + "\" não tem faixas em MP3");
             } else {
                 al.state = Album::Failed;
                 app.toast(std::string(archive::kName) + ": " + e);
@@ -947,6 +957,7 @@ private:
     void drawCover(Canvas &c, Rect r, int radius, const std::string &art, bool online, const std::string &seed)
     {
         const Image *img = art.empty() ? nullptr : app.images.get(art, r.w, r.h);
+        struct Edge { Canvas &c; Rect r; int rad; ~Edge() { c.strokeRoundRect(r.x, r.y, r.w, r.h, rad, 3, theme::Border()); } } edge{c, r, radius};
         if (img) { c.drawImage(*img, r.x, r.y, radius); return; }
         if (online) {   // the source has no cover (or it has not arrived): neutral square, never another picture
             c.fillRoundRect(r.x, r.y, r.w, r.h, radius, theme::BgHover());
@@ -977,7 +988,7 @@ private:
             const Album &al = arch_[cd.ref];
             drawCover(c, cover, 14, archive::coverUrl(al.item.id, app.archiveBase), true, "");
             title = al.item.title;
-            line2 = al.item.creator.empty() ? "Artista nao informado" : al.item.creator;
+            line2 = al.item.creator.empty() ? "Artista não informado" : al.item.creator;
             line3 = archive::kName;
         }
         if (cd.kind == Card::YoutubeRef) {
@@ -985,7 +996,8 @@ private:
             drawCover(c, cover, 14, yt.art, true, "yt:" + yt.title);
             title = yt.title;
             line2 = yt.artist;
-            line3 = (yt.source.empty() ? std::string("YouTube") : yt.source) + "  -  sem reproducao";
+            line3 = yt.source.empty() ? std::string("YouTube") : yt.source;
+            if (!(app.desktop() && onYouTube(yt))) line3 += "  -  sem reprodução";
         }
         if (focused) drawFocusRing(c, cover, 14);
         if (playing) {
@@ -994,14 +1006,14 @@ private:
         }
         app.fonts.bold->draw(c, x, y + kCover + 10, 20, app.fonts.bold->ellipsize(20, title, kCover), focused ? theme::Text() : theme::TextSub());
         app.fonts.regular->draw(c, x, y + kCover + 36, 17, app.fonts.regular->ellipsize(17, line2, kCover), theme::TextMute());
-        if (!line3.empty()) app.fonts.regular->draw(c, x, y + kCover + 58, 14, line3, theme::Red);
+        if (!line3.empty()) app.fonts.regular->draw(c, x, y + kCover + 58, 14, app.fonts.regular->ellipsize(14, line3, kCover), theme::TextMute());
     }
 
     void drawShelves(Canvas &c, Rect view)
     {
         if (shelves_.empty()) {
-            std::string msg = !search_.empty() ? (searching() ? "Procurando..." : "Nada encontrado. Aperte OPTIONS para buscar outra coisa.")
-                                               : "Nada por aqui ainda. Aperte OPTIONS para buscar uma musica, um artista ou um album.";
+            std::string msg = !search_.empty() ? (searching() ? "Procurando..." : "Nada encontrado. Use a busca para achar outra coisa.")
+                                               : "Nada por aqui ainda. Use a busca para achar uma música, um artista ou um álbum.";
             app.fonts.regular->draw(c, view.x, view.y + 20, 24, msg, theme::TextSub());
             return;
         }
@@ -1015,8 +1027,11 @@ private:
             bool rowFocus = contentFocus && i == row_;
             app.fonts.bold->draw(c, view.x, y, 26, sh.title, rowFocus ? theme::Text() : theme::TextSub());
             int first = std::max(0, sh.col - (cols - 1));
-            for (int k = first; k < int(sh.cards.size()) && k < first + cols; k++)
+            for (int k = first; k < int(sh.cards.size()) && k < first + cols; k++) {
+                app.hit(c, {view.x + (k - first) * (kCover + kGap), y + 44, kCover, kCover + 80}, [this, i, k] {
+                    app.unfocusSidebar(); row_ = i; shelves_[size_t(i)].col = k; });
                 drawCard(c, view.x + (k - first) * (kCover + kGap), y + 44, sh.cards[size_t(k)], rowFocus && k == sh.col);
+            }
             if (first + cols < int(sh.cards.size()))
                 app.fonts.regular->draw(c, view.right() - 90, y + 6, 17, "+" + std::to_string(int(sh.cards.size()) - first - cols), theme::TextMute());
         }
@@ -1026,6 +1041,7 @@ private:
     void drawDetail(Canvas &c, Rect view)
     {
         c.fillRoundRect(view.x, view.y, view.w, view.h, 22, theme::BgSurface());
+        c.strokeRoundRect(view.x, view.y, view.w, view.h, 22, 3, theme::Border());
         auto tr = detailTracks();
         Rect art{view.x + 28, view.y + 24, 170, 170};
         const Album *al = detail_.album >= 0 && detail_.album < int(arch_.size()) ? &arch_[size_t(detail_.album)] : nullptr;
@@ -1034,11 +1050,11 @@ private:
         int hx = art.right() + 28, hw = view.w - (hx - view.x) - 28;
         app.fonts.regular->draw(c, hx, view.y + 34, 17, detail_.kind, theme::TextMute());
         app.fonts.bold->draw(c, hx, view.y + 62, 38, app.fonts.bold->ellipsize(38, detail_.title, hw), theme::Text());
-        std::string who = al ? (al->item.creator.empty() ? "Artista nao informado" : al->item.creator) : "";
+        std::string who = al ? (al->item.creator.empty() ? "Artista não informado" : al->item.creator) : "";
         if (!who.empty()) app.fonts.regular->draw(c, hx, view.y + 116, 22, app.fonts.regular->ellipsize(22, who, hw), theme::TextSub());
         std::string count = std::to_string(tr.size()) + " faixas";
-        if (al && al->state == Album::Loading) count = "Abrindo o album no Internet Archive...";
-        if (al && al->state == Album::Failed) count = "Nao foi possivel abrir este album. Aperte X para tentar de novo.";
+        if (al && al->state == Album::Loading) count = "Abrindo o álbum no Internet Archive...";
+        if (al && al->state == Album::Failed) count = "Não foi possível abrir este álbum. Escolha de novo para tentar.";
         app.fonts.regular->draw(c, hx, view.y + 152, 19, count, theme::TextMute());
         int head = 214;
         c.pushClip({view.x, view.y + head, view.w, view.h - head - 8});
@@ -1050,7 +1066,8 @@ private:
             bool f = i == detail_.sel && !app.sidebarFocused();
             bool isPlaying = tr[size_t(i)] == playing && app.audio.state() != PlayState::Idle && !t.demo;
             Rect r{view.x + 12, ty, view.w - 24, 66};
-            if (f) { c.fillRoundRect(r.x, r.y, r.w, r.h, 14, theme::BgHover()); c.strokeRoundRect(r.x, r.y, r.w, r.h, 14, 2, theme::Red); }
+            app.hit(c, r, [this, i] { app.unfocusSidebar(); detail_.sel = i; });
+            if (f) { c.fillRoundRect(r.x, r.y, r.w, r.h, 14, theme::BgHover()); c.strokeRoundRect(r.x, r.y, r.w, r.h, 14, 3, theme::Border()); }
             if (isPlaying) drawIcon(c, app.audio.state() == PlayState::Playing ? Icon::Music : Icon::Pause, float(r.x + 30), float(r.y + 33), 22, theme::TextSub());
             else app.fonts.regular->draw(c, r.x + 18, r.y + 20, 20, std::to_string(i + 1), theme::TextMute());
             int textW = r.w / 2 - 90;
@@ -1066,7 +1083,7 @@ private:
     void drawNowPlaying(Canvas &c, Rect r)
     {
         c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, theme::BgCard());
-        c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 1, theme::Border());
+        c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 3, theme::Border());
         size_t t = app.queue.current();
         bool active = t < app.music.tracks().size() && app.audio.state() != PlayState::Idle && app.audio.state() != PlayState::Error;
         Rect art{r.x + 20, r.y + 20, r.h - 40, r.h - 40};
@@ -1076,24 +1093,36 @@ private:
         int x = r.x + r.h;
         if (!active) {
             app.fonts.bold->draw(c, x, r.y + 30, 26, "Nada tocando", theme::Text());
-            app.fonts.regular->draw(c, x, r.y + 70, 20, "Escolha uma faixa e aperte X. A musica para se voce sair do app (veja docs/ROADMAP.md).", theme::TextSub());
+            app.fonts.regular->draw(c, x, r.y + 70, 20, "Escolha uma faixa para tocar.", theme::TextSub());
         } else {
             const music::Track &tr = app.music.tracks()[t];
             app.fonts.bold->draw(c, x, r.y + 22, 28, app.fonts.bold->ellipsize(28, tr.title, 700), theme::Text());
             app.fonts.regular->draw(c, x, r.y + 60, 21, app.fonts.regular->ellipsize(21, tr.artist + (tr.album.empty() ? "" : "  -  " + tr.album), 700), theme::TextSub());
             int64_t pos = app.audio.getPosition(), dur = app.audio.getDuration();
+            app.hit(c, {x, r.y + r.h - 60, 760, 48}, nullptr, 0);
+            for (int k = 0; k < 40; k++)   // click on the bar: jump there
+                app.hit(c, {x + k * 19, r.y + r.h - 60, 19, 48}, [this, k, dur] { if (dur > 0) app.audio.seek(dur * k / 40); }, 0);
             drawProgress(c, x, r.y + r.h - 40, 760, 8, dur > 0 ? double(pos) / double(dur) : 0, theme::Red, withAlpha(theme::Text(), 40));
             app.fonts.regular->draw(c, x + 780, r.y + r.h - 52, 19, formatTime(pos) + " / " + formatTime(dur), theme::TextSub());
         }
         // transport + status icons (right side)
         int ix = r.right() - 420;
         float cy = float(r.y + r.h / 2);
+        const int hy = int(cy) - 34;
+        app.hit(c, {ix - 28, hy, 56, 68}, [this] { app.skip(-1); }, 0);
+        app.hit(c, {ix + 34, hy, 72, 68}, [this] { app.togglePause(); }, 0);
+        app.hit(c, {ix + 112, hy, 56, 68}, [this] { app.skip(+1); }, 0);
+        app.hit(c, {ix + 186, hy, 48, 68}, nullptr, BtnTriangle);
+        app.hit(c, {ix + 238, hy, 48, 68}, nullptr, BtnR3);
+        for (int k = 0; k <= 10; k++)
+            app.hit(c, {ix + 333 + k * 7, hy, 7, 68}, [this, k] { app.settings.volume = k * 10; app.audio.setVolume(k * 10); app.saveSettings(); }, 0);
         drawIcon(c, Icon::Prev, float(ix), cy, 28, theme::TextSub());
         c.fillCircle(float(ix + 70), cy, 34, theme::Red);
-        drawIcon(c, app.audio.state() == PlayState::Playing ? Icon::Pause : Icon::Play, float(ix + 72), cy, 28, theme::AccentText());
+        c.strokeCircle(float(ix + 70), cy, 34, 3, theme::Border());
+        drawIcon(c, active && app.audio.state() == PlayState::Playing ? Icon::Pause : Icon::Play, float(ix + 72), cy, 28, theme::AccentText());
         drawIcon(c, Icon::Next, float(ix + 140), cy, 28, theme::TextSub());
-        drawIcon(c, Icon::Shuffle, float(ix + 210), cy, 26, app.queue.shuffle() ? theme::Red : theme::TextMute());
-        drawIcon(c, Icon::Repeat, float(ix + 262), cy, 26, app.queue.repeat() == music::Repeat::Off ? theme::TextMute() : theme::Red);
+        drawIcon(c, Icon::Shuffle, float(ix + 210), cy, 26, app.queue.shuffle() ? theme::Text() : withAlpha(theme::TextMute(), 110));
+        drawIcon(c, Icon::Repeat, float(ix + 262), cy, 26, app.queue.repeat() == music::Repeat::Off ? withAlpha(theme::TextMute(), 110) : theme::Text());
         if (app.queue.repeat() == music::Repeat::One) app.fonts.bold->draw(c, ix + 276, int(cy) - 26, 14, "1", theme::TextSub());
         drawIcon(c, Icon::Volume, float(ix + 314), cy, 24, theme::TextSub());
         drawProgress(c, ix + 336, int(cy) - 4, 70, 8, app.settings.volume / 100.0, theme::Red, withAlpha(theme::Text(), 40));
