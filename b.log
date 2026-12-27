@@ -1,0 +1,20 @@
+Moonlight PC 01.60
+  dados: C:\Users\RUNNER~1\AppData\Local\Temp\tmpvnztslne\ação teste\Moonlight
+  assets: D:\a\Moonlight\Moonlight\app\Moonlight PC/assets
+  mpv: ok
+[moonlight] 01.50 A init
+[moonlight] 01.50 B fonte1
+[moonlight] 01.50 C fonte2
+[moonlight] 01.50 D fontes ok
+[moonlight] 01.50 E assets ok
+[moonlight] 01.50 F dados ok
+[moonlight] 01.50 G música ok
+[moonlight] 01.50 H telas ok
+[moonlight] 01.45: primeiro frame ok
+[teste] D:\a\Moonlight\Moonlight\saida\b-1busca.png | Música | view=shelves row=0 col=0 shelves=1 albums=0 songs=0 trend=40 foryou=0 recent=0 shelf=Em alta no Audius | som=2 pos=3242 dur=5276 
+[capa] v.audius.rickyrombo.com: HTTP 404 , application/json, 24 bytes
+[capa] val001.open-audio-validator.com: HTTP 0 val001.open-audio-validator.com: conexão recusada, , 0 bytes
+[capa] val001.open-audio-validator.com: HTTP 0 val001.open-audio-validator.com: conexão recusada, , 0 bytes
+[teste] D:\a\Moonlight\Moonlight\saida\b-2resultado.png | Música | view=shelves row=0 col=0 shelves=3 albums=13 songs=26 trend=40 foryou=0 recent=0 shelf=Músicas | som=4 pos=5276 dur=5276 
+[teste] D:\a\Moonlight\Moonlight\saida\b-3tocando.png | Música | view=shelves row=0 col=0 shelves=3 albums=13 songs=26 trend=40 foryou=0 recent=0 shelf=Músicas | som=2 pos=22272 dur=185000 
+[teste] D:\a\Moonlight\Moonlight\saida\b-4pausa.png | Música | view=shelves row=0 col=0 shelves=3 albums=13 songs=26 trend=40 foryou=0 recent=0 shelf=Músicas | som=3 pos=23061 dur=185000 

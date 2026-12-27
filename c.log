@@ -1,0 +1,23 @@
+Moonlight PC 01.60
+  dados: C:\Users\RUNNER~1\AppData\Local\Temp\tmpvnztslne\ação teste\Moonlight
+  assets: D:\a\Moonlight\Moonlight\app\Moonlight PC/assets
+  mpv: ok
+[moonlight] 01.50 A init
+[moonlight] 01.50 B fonte1
+[moonlight] 01.50 C fonte2
+[moonlight] 01.50 D fontes ok
+[moonlight] 01.50 E assets ok
+[moonlight] 01.50 F dados ok
+[moonlight] 01.50 G música ok
+[moonlight] 01.50 H telas ok
+[moonlight] 01.45: primeiro frame ok
+[capa] audius.zeogrid.com: HTTP 0 audius.zeogrid.com: conexão recusada, , 0 bytes
+[capa] cn2.mainnet.audiusindex.org: HTTP 503 , application/json, 23 bytes
+[teste] D:\a\Moonlight\Moonlight\saida\c-1lista.png | Ajustes |  | som=4 pos=5276 dur=5276 
+[capa] val001.open-audio-validator.com: HTTP 0 val001.open-audio-validator.com: conexão recusada, , 0 bytes
+[capa] val001.open-audio-validator.com: HTTP 0 val001.open-audio-validator.com: conexão recusada, , 0 bytes
+[teste] D:\a\Moonlight\Moonlight\saida\c-2videos.png | Vídeos |  | som=4 pos=5276 dur=5276 
+[capa] audius-creator-9.theblueprint.xyz: HTTP 0 audius-creator-9.theblueprint.xyz: conexão recusada, , 0 bytes
+[teste] D:\a\Moonlight\Moonlight\saida\c-3player.png | teste |  | som=1 pos=5276 dur=5276 
+[teste] D:\a\Moonlight\Moonlight\saida\c-4player.png | teste |  | som=1 pos=5276 dur=5276 
+[teste] D:\a\Moonlight\Moonlight\saida\c-5volta.png | Vídeos |  | som=1 pos=5276 dur=5276 

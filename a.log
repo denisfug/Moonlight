@@ -1,0 +1,20 @@
+Moonlight PC 01.60
+  dados: C:\Users\RUNNER~1\AppData\Local\Temp\tmpvnztslne\ação teste\Moonlight
+  assets: D:\a\Moonlight\Moonlight\app\Moonlight PC/assets
+  mpv: ok
+[moonlight] 01.50 A init
+[moonlight] 01.50 B fonte1
+[moonlight] 01.50 C fonte2
+[moonlight] 01.50 D fontes ok
+[moonlight] 01.50 E assets ok
+[moonlight] 01.50 F dados ok
+[moonlight] 01.50 G música ok
+[moonlight] 01.50 H telas ok
+[moonlight] 01.45: primeiro frame ok
+[teste] D:\a\Moonlight\Moonlight\saida\a-1inicio.png | Música | view=shelves row=0 col=0 shelves=1 albums=0 songs=0 trend=40 foryou=0 recent=0 shelf=Em alta no Audius | som=2 pos=4202 dur=5276 
+[capa] val001.open-audio-validator.com: HTTP 0 val001.open-audio-validator.com: conexão recusada, , 0 bytes
+[capa] val001.open-audio-validator.com: HTTP 0 val001.open-audio-validator.com: conexão recusada, , 0 bytes
+[teste] D:\a\Moonlight\Moonlight\saida\a-2filmes.png | Filmes | aba=Cinemeta abas=1 linhas=21 | som=4 pos=5276 dur=5276 
+[teste] D:\a\Moonlight\Moonlight\saida\a-3detalhe.png | Dune |  | som=4 pos=5276 dur=5276 
+[teste] D:\a\Moonlight\Moonlight\saida\a-4ajustes.png | Ajustes |  | som=4 pos=5276 dur=5276 
+[teste] D:\a\Moonlight\Moonlight\saida\a-5fontes.png | Fontes |  | som=4 pos=5276 dur=5276 
