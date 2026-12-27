@@ -225,8 +225,23 @@ std::unique_ptr<TcpConn> HostSockets::connect(const std::string &host, int port,
         return nullptr;
     }
     SOCKET s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
-    if (s != INVALID_SOCKET) setTimeoutsWin(s, timeoutMs);
-    bool ok = s != INVALID_SOCKET && ::connect(s, res->ai_addr, (int)res->ai_addrlen) == 0;
+    bool ok = false;
+    if (s != INVALID_SOCKET) {   // connect() alone would wait ~21 s for a dead server
+        setTimeoutsWin(s, timeoutMs);
+        u_long nb = 1;
+        ioctlsocket(s, FIONBIO, &nb);
+        ok = ::connect(s, res->ai_addr, (int)res->ai_addrlen) == 0;
+        if (!ok && WSAGetLastError() == WSAEWOULDBLOCK) {
+            fd_set wr, ex;
+            FD_ZERO(&wr); FD_ZERO(&ex);
+            FD_SET(s, &wr); FD_SET(s, &ex);
+            int ms = timeoutMs > 0 && timeoutMs < 6000 ? timeoutMs : 6000;
+            timeval tv{ms / 1000, (ms % 1000) * 1000};
+            ok = select(0, nullptr, &wr, &ex, &tv) > 0 && FD_ISSET(s, &wr) && !FD_ISSET(s, &ex);
+        }
+        nb = 0;
+        ioctlsocket(s, FIONBIO, &nb);
+    }
     freeaddrinfo(res);
     if (!ok) {
         if (err) *err = "conexão recusada";

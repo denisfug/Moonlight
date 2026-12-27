@@ -92,7 +92,7 @@ jobs:
           cmake -B build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" -DCMAKE_C_FLAGS="-fsanitize=address" . > /dev/null
           cmake --build build-asan -j"$(nproc)" --target moonlight_host 2>&1 | grep -E "error|Built target moonlight" || true
           mkdir -p asan/dados/data/moonlight && echo '{"ytmusic":true,"showDemo":false}' > asan/dados/data/moonlight/settings.json
-          timeout 200 build-asan/moonlight_host asan/dados assets asan "wait:2000 shot:inicio search:coldplay+yellow wait:15000 shot:busca down down wait:500 shot:busca2 x wait:4000 shot:toca" 2>&1 | grep -v "01\." | tail -80 | tee asan/asan.log
+          timeout 200 ./build-asan/moonlight_host "$PWD/asan/dados" "$PWD/assets" "$PWD/asan" "wait:2000 shot:inicio search:coldplay+yellow wait:15000 shot:busca down down wait:500 shot:busca2 x wait:4000 shot:toca" 2>&1 | grep -v "01\." | tail -80 | tee asan/asan.log
 
       - name: Upload artifact (Actions — download temporário)
         continue-on-error: true

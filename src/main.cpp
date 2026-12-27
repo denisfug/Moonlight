@@ -80,9 +80,9 @@ int main(int argc, char **argv)
         if (s.compare(0, 7, "search:") == 0) {   // current screen's search field, "+" = space
             std::string q = s.substr(7);
             for (auto &ch : q) if (ch == '+') ch = ' ';
-            plat.input_.state.buttons = ml::BtnOptions; app.frame(); plat.input_.state.buttons = 0; app.frame();
+            platform.input_.state.buttons = ml::BtnOptions; app.frame(); platform.input_.state.buttons = 0; app.frame();
             app.keyboard.type(q);
-            plat.input_.state.buttons = ml::BtnOptions; app.frame(); plat.input_.state.buttons = 0; app.frame();
+            platform.input_.state.buttons = ml::BtnOptions; app.frame(); platform.input_.state.buttons = 0; app.frame();
             continue;
         }
         if (s.compare(0, 5, "shot:") == 0) {

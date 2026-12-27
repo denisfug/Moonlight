@@ -984,7 +984,7 @@ private:
             drawCover(c, cover, 14, "", false, "pl:" + pl.name);
             title = pl.name;
             line2 = std::to_string(pl.tracks.size()) + " faixas";
-        } else {
+        } else if (cd.kind == Card::AlbumCard) {
             const Album &al = arch_[cd.ref];
             drawCover(c, cover, 14, archive::coverUrl(al.item.id, app.archiveBase), true, "");
             title = al.item.title;

@@ -39,7 +39,8 @@ private:
     Platform &platform_;
     HttpClient *http_;
     std::atomic_flag lock_ = ATOMIC_FLAG_INIT;
-    std::atomic<bool> updated_{false}, started_{false}, quit_{false}, running_{false};
+    std::atomic<bool> updated_{false}, started_{false}, quit_{false};
+    std::atomic<int> running_{0};   // download threads alive
     std::deque<Job> queue_;
     std::unordered_map<std::string, Image> done_;
     std::unordered_map<std::string, bool> failed_, queued_;
