@@ -1,0 +1,9 @@
+saiu com 0
+moon.call('video:rows','movie').then(r=>r.map(x=>x.sourceNam => "Cinemeta: Popular | Cinemeta: New | Cinemeta: Featured | Cinema livre: Clássicos para ver agora | Cinema livre: Em português | Cinema livre: Terror e ficção científica | Cinema livre: Comédias antigas | Cinema livre: Filmes noir | Cinema livre: Cinema mudo"
+moon.call('video:catalog',{source:'https://cinema-livre.moon => "50 Charlie Chaplin Festival"
+import('./views/titles.js').then(m=>moon.call('video:catalog => "Charlie Chaplin Festival"
+document.querySelector('.drawer .src').click() => undefined
+var v=document.querySelector('video');[v.currentTime,v.durat => "12.792791,4646.4,640,210095"
+document.querySelector('.video footer .txt').click() => undefined
+moon.call('library:get').then(l=>JSON.stringify(Object.value => "[[\"Breaking Bad\",1500,2880],[\"Charlie Chaplin Festival\",23,4646]]"
+--- log

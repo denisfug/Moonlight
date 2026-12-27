@@ -1,0 +1,2 @@
+document.querySelector('.band .btn').click() => undefined
+1 => 1

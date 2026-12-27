@@ -1,0 +1,8 @@
+saiu com 0
+document.querySelector('.band .btn').click() => undefined
+1 => 1
+--- log
+2026-12-27T19:33:50.414Z youtube: 9qnqYL0eNNI VISIONOS: Faça login para confirmar que você não é um bot
+2026-12-27T19:33:50.528Z youtube: 9qnqYL0eNNI ANDROID_VR: Faça login para confirmar que você não é um bot
+2026-12-27T19:33:50.650Z youtube: 9qnqYL0eNNI IOS: Faça login para confirmar que você não é um bot
+2026-12-27T19:33:50.768Z youtube: 9qnqYL0eNNI YTMUSIC: Faça login para confirmar que você não é um bot

@@ -1,0 +1,14 @@
+saiu com 0
+document.getElementById('busca').focus();var b=document.getE => true
+[...document.querySelectorAll('.song')].slice(0,5).map(x=>x. => "Yellow / Coldplay / Parachutes / 4:27 || Yellow Coldplay (Deep House Cover) - Melissa Danielle / Melissa Danielle / Audius / 3:05 || Coldplay - Fix You / alvaroyellow / Audius / 4:56 || coldplay yellow / Serene Soundscapes / safety dance / 0:30 || Daddy / Coldplay / Everyday Life / 4:59"
+moon.call('music:search',{q:'coldplay yellow',ticket:'z'}).t => "ok"
+document.querySelector('.song button.art').click() => undefined
+document.querySelector('.bar')?document.querySelector('.bar' => "Yellow Coldplay 0:00 4:27"
+document.querySelector('.time input').value=200;document.que => true
+document.querySelector('.bar .time').innerText.replace(/\n/g => "0:00 4:27"
+document.querySelector('[aria-label=Fila]').click() => undefined
+--- log
+2026-12-27T19:33:50.414Z youtube: 9qnqYL0eNNI VISIONOS: Faça login para confirmar que você não é um bot
+2026-12-27T19:33:50.528Z youtube: 9qnqYL0eNNI ANDROID_VR: Faça login para confirmar que você não é um bot
+2026-12-27T19:33:50.650Z youtube: 9qnqYL0eNNI IOS: Faça login para confirmar que você não é um bot
+2026-12-27T19:33:50.768Z youtube: 9qnqYL0eNNI YTMUSIC: Faça login para confirmar que você não é um bot

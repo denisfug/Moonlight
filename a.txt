@@ -1,0 +1,15 @@
+saiu com 0
+document.querySelector('.page').scrollTop=430 => 430
+document.querySelector('.page').scrollTop=900 => 900
+document.querySelector('.page').scrollTop=9999 => 9999
+document.querySelectorAll('.grid .card')[1].click() => undefined
+document.querySelector('.hero .acts .btn').click() => undefined
+document.querySelector('.page').scrollTop=420 => 420
+document.querySelector('.band .btn').click() => undefined
+document.querySelector('.time span').textContent => "0:06"
+document.querySelector('[aria-label=Fila]').click() => undefined
+document.querySelector('[aria-label=Fila]').click() => undefined
+document.querySelector('.toast')&&document.querySelector('.t => "Teste de navegador abriu no navegador"
+document.getElementById('busca').focus();var b=document.getE => true
+[...document.querySelectorAll('.nav')][5].click() => undefined
+--- log
