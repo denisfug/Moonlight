@@ -126,7 +126,10 @@ export function pickStream(it, meta, ep) { picker.set({ on: { it, meta, ep, tick
 export function Picker() {
   const p = use(picker, x => x.on); return p ? html`<${Streams} key=${p.ticket} p=${p}/>` : null;
 }
-const rank = x => { const t = `${x.name} ${x.description}`; return (/2160|4k/i.test(t) ? 1 : /1080/.test(t) ? 0 : /720/.test(t) ? 2 : 3); };
+/** Pelo que o nome do link diz: 0 toca liso, 1 pode travar, 2 pesado para computador simples. */
+export const weight = x => { const t = `${x.name} ${x.description} ${x.file || ''}`; return /2160|\b4k\b|\buhd\b|\bav1\b|remux/i.test(t) || (/hevc|[xh]\.?265/i.test(t) && /10.?bit|hdr|\bdv\b/i.test(t)) ? 2 : /hevc|[xh]\.?265|10.?bit|60 ?fps|truehd|dts/i.test(t) ? 1 : 0; };
+const LOAD = [['Toca liso', 'good'], ['Pode travar', 'warm'], ['Pesado', 'bad']];
+const rank = x => { const t = `${x.name} ${x.description}`; return weight(x) * 10 + (/1080/.test(t) ? 0 : /720/.test(t) ? 1 : 2); };
 function Streams({ p }) {
   const { it, ep } = p, [s, set] = useState({ parts: [], total: null }), box = useRef(), close = () => picker.set({ on: null });
   useEffect(() => {
@@ -141,7 +144,7 @@ function Streams({ p }) {
     const eps = ((p.meta && p.meta.videos) || []).filter(e => e.season > 0 && !(e.released && new Date(e.released) > new Date())).sort((a, b) => a.season - b.season || (a.episode || a.number) - (b.episode || b.number)), i = ep ? eps.findIndex(e => e.id === ep.id) : -1, n = i >= 0 && eps[i + 1];
     watch({ url: x.url, headers: x.headers, file: `${x.name} ${x.description} ${x.file || ''}`, title: titleOf(item), start: same ? w.pos : 0, item, next: n && { label: 'Próximo episódio', run: () => pickStream(it, p.meta, { id: n.id, season: n.season, episode: n.episode || n.number, name: n.name || n.title, thumb: n.thumbnail }) } });
   };
-  const Src = ({ x }) => html`<button class="src" onClick=${() => x.kind === 'web' ? (close(), call('app:open', x.url.replace(/^http:/, 'https:')).then(() => toast('Abrindo no navegador'), fail)) : run(x)}><b>${x.name.replace(/\s+/g, ' ')}</b>${x.description && html`<span>${x.description.slice(0, 220)}</span>`}<div class="meta"><span class="pill">${x.from}</span>${x.kind === 'web' && html`<span class="pill">Abre no navegador</span>`}</div></button>`;
+  const Src = ({ x }) => html`<button class="src" onClick=${() => x.kind === 'web' ? (close(), call('app:open', x.url.replace(/^http:/, 'https:')).then(() => toast('Abrindo no navegador'), fail)) : run(x)}><b>${x.name.replace(/\s+/g, ' ')}</b>${x.description && html`<span>${x.description.slice(0, 220)}</span>`}<div class="meta">${x.kind === 'play' && html`<span class=${'pill ' + LOAD[weight(x)][1]}>${LOAD[weight(x)][0]}</span>`}<span class="pill">${x.from}</span>${x.kind === 'web' && html`<span class="pill">Abre no navegador</span>`}</div></button>`;
   return html`<div class="scrim" onClick=${close}/><aside class="drawer" role="dialog" aria-label="Onde assistir" tabindex="-1" ref=${box}><header><h2>Onde assistir</h2><${Round} small icon="x" label="Fechar" onClick=${close}/></header><p class="note" style="margin:-6px 8px 18px">${titleOf({ ...it, ...(ep || {}), name: it.name })}</p>
     <div class="stack">${can.map(x => html`<${Src} x=${x}/>`)}${out.map(x => html`<${Src} x=${x}/>`)}
       ${waiting > 0 && html`<div class="sk" style="height:74px;border-radius:18px"/>`}
