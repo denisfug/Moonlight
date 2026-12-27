@@ -4,6 +4,8 @@ import glob, os, shutil, subprocess, sys, tempfile, threading, http.server, func
 os.makedirs('saida', exist_ok=True)
 z = glob.glob('pacote/**/*.zip', recursive=True)[0]
 shutil.copy(z, 'saida/Moonlight-PC.zip')
+for f in glob.glob('pacote/**/*', recursive=True):
+    if os.path.isfile(f) and not f.endswith('.zip'): shutil.copy(f, 'saida/')
 shutil.unpack_archive(z, 'app')
 exe = os.path.abspath(glob.glob('app/*/Moonlight.exe')[0])
 out = os.path.abspath('saida')

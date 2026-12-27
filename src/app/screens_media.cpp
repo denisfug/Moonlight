@@ -874,7 +874,6 @@ public:
     void draw(Canvas &c, Rect area) override
     {
         c.fillRect(area.x, 0, area.w, area.h, theme::Bg());
-        drawHeaderArt(c, theme::W, 0);
         int x = area.x + theme::Margin;
         Rect poster{x, 70, 260, 390};
         c.shadow(poster.x, poster.y, poster.w, poster.h, 18, 30, rgba(0, 0, 0, 160));

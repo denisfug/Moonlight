@@ -77,6 +77,14 @@ int main(int argc, char **argv)
             if (!e.empty()) { std::fprintf(stderr, "source: %s\n", e.c_str()); return 3; }
             continue;
         }
+        if (s.compare(0, 7, "search:") == 0) {   // current screen's search field, "+" = space
+            std::string q = s.substr(7);
+            for (auto &ch : q) if (ch == '+') ch = ' ';
+            plat.input_.state.buttons = ml::BtnOptions; app.frame(); plat.input_.state.buttons = 0; app.frame();
+            app.keyboard.type(q);
+            plat.input_.state.buttons = ml::BtnOptions; app.frame(); plat.input_.state.buttons = 0; app.frame();
+            continue;
+        }
         if (s.compare(0, 5, "shot:") == 0) {
             runFrames(30);   // let animations settle
             std::string path = outdir + "/" + s.substr(5) + ".png";

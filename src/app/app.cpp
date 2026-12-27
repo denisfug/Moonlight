@@ -1051,7 +1051,7 @@ void App::draw(Canvas &c)
                             : current().hints();
     bool usesL2R2 = false;
     for (const auto &x : h) if (x.first & (BtnL2 | BtnR2)) usesL2R2 = true;
-    if (!sidebarFocus_ && stack_.empty() && !usesL2R2) h.push_back({BtnL2 | BtnR2, "Seção"});
+    if (!sidebarFocus_ && stack_.empty() && !usesL2R2 && !desktop()) h.push_back({BtnL2 | BtnR2, "Seção"});
     std::vector<HintBox> boxes;
     drawHints(c, fonts, h, theme::W - theme::Margin, theme::H - 54, &boxes);
     hitHints(c, boxes);

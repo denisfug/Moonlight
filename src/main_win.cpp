@@ -40,6 +40,20 @@ static std::string defaultDataDir()
 #endif
 }
 
+#ifdef _WIN32
+// A crash leaves its place in moonlight.log (offsets inside the program), so it can be found later.
+static LONG WINAPI onCrash(EXCEPTION_POINTERS *e)
+{
+    char *base = reinterpret_cast<char *>(GetModuleHandleW(nullptr));
+    std::fprintf(stderr, "FECHOU SOZINHO: codigo %08lx em %llx\n", e->ExceptionRecord->ExceptionCode,
+                 (unsigned long long)(static_cast<char *>(e->ExceptionRecord->ExceptionAddress) - base));
+    void *f[32];
+    int n = CaptureStackBackTrace(0, 32, f, nullptr);
+    for (int i = 0; i < n; i++) std::fprintf(stderr, "  %llx\n", (unsigned long long)(static_cast<char *>(f[i]) - base));
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+#endif
+
 struct Step { uint64_t at; std::string what; };
 
 static std::vector<Step> parseScript(const std::string &s)
@@ -94,6 +108,9 @@ int main(int argc, char **argv)
         if (std::strncmp(argv[i], "--assets=", 9) == 0) assetsDir = argv[i] + 9;
         if (std::strncmp(argv[i], "--script=", 9) == 0) script = argv[i] + 9;
     }
+#ifdef _WIN32
+    SetUnhandledExceptionFilter(onCrash);
+#endif
     ml::win::WinPlatform platform(dataDir, assetsDir);
     platform.fs().makeDirs(dataDir);
 #ifdef _WIN32

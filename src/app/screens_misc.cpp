@@ -292,6 +292,7 @@ public:
         const Source &s = src[size_t(std::min(list_.sel, int(src.size()) - 1))];
         Rect d{x + listW + 28, top, area.right() - theme::Margin - (x + listW + 28), area.bottom() - top - 20};
         c.fillRoundRect(d.x, d.y, d.w, d.h, 24, theme::BgSurface());
+        c.strokeRoundRect(d.x, d.y, d.w, d.h, 24, 3, theme::Border());
         int dy = d.y + 28;
         auto lineOut = [&](const std::string &k, const std::string &v) {
             app.fonts.bold->draw(c, d.x + 28, dy, 19, k, theme::TextMute());
@@ -721,7 +722,7 @@ public:
             app.hit(c, r, [this, row] { app.unfocusSidebar(); sel_ = row; });
             drawListRow(app, c, r, row == sel_ && !app.sidebarFocused());
             app.fonts.bold->draw(c, r.x + 30, r.y + 12, 27, items[i].title, theme::Text());
-            app.fonts.regular->draw(c, r.x + 30, r.y + 50, 20, items[i].desc, theme::TextMute());
+            app.fonts.regular->draw(c, r.x + 30, r.y + 50, 20, app.fonts.regular->ellipsize(20, items[i].desc, r.w - (items[i].toggle >= 0 ? 170 : 60)), theme::TextMute());
             if (items[i].toggle >= 0) {
                 bool on = items[i].toggle == 1;
                 int tx = r.right() - 110, ty = r.y + 22;

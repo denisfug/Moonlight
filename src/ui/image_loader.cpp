@@ -1,5 +1,6 @@
 #include "ui/image_loader.hpp"
 
+#include <cstdio>
 #include <cstdlib>
 
 extern "C" {
@@ -104,6 +105,7 @@ void ImageLoader::run()
         HttpResponse r = http_->get(req);
         Image img;
         bool ok = r.ok() && decodeImage(r.body, job.w, job.h, img);
+        if (!ok) std::fprintf(stderr, "[capa] %s: HTTP %d %s, %s, %zu bytes\n", parseUrl(job.url).host.c_str(), r.status, r.error.c_str(), r.contentType.c_str(), r.body.size());
         lock();
         queued_.erase(job.key);
         if (ok) {
