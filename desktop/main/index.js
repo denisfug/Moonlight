@@ -116,7 +116,7 @@ app.whenReady().then(async () => {
   }
   const b = store.get('window', { width: 1360, height: 820 });
   win = new BrowserWindow({ ...b, minWidth: 900, minHeight: 560, show: false, backgroundColor: '#070B1E', title: 'Moonlight', titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#C9D2F5', height: 44 },
-    icon: path.join(__dirname, '..', 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false } });
+    icon: path.join(__dirname, '..', 'ui', 'logo.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false } });
   if (b.max) win.maximize();
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });

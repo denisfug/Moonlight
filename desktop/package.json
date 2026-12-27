@@ -18,12 +18,13 @@
   },
   "build": {
     "appId": "com.moonlight.desktop",
+    "publish": null,
     "files": ["main/**", "ui/**", "package.json"],
     "extraResources": [{ "from": "player", "to": "player", "filter": ["**/*"] }],
-    "directories": { "buildResources": "build", "output": "saida" },
+    "directories": { "buildResources": "icones", "output": "saida" },
     "electronLanguages": ["pt-BR", "en-US"],
-    "win": { "target": ["nsis", "zip"], "icon": "build/icon.ico" },
+    "win": { "target": ["nsis", "zip"], "icon": "icones/icon.ico" },
     "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Moonlight-${version}-instalador.${ext}", "shortcutName": "Moonlight" },
-    "linux": { "target": ["AppImage", "tar.gz"], "icon": "build/icon.png", "category": "AudioVideo", "artifactName": "Moonlight-${version}-linux.${ext}" }
+    "linux": { "target": ["AppImage", "tar.gz"], "icon": "icones/icon.png", "category": "AudioVideo", "artifactName": "Moonlight-${version}-linux.${ext}" }
   }
 }
