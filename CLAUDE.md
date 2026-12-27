@@ -3,6 +3,8 @@
 Centro multimídia homebrew para PS4 (GoldHEN), C++17, toolchain OpenOrbis. Leia também `docs/ROADMAP.md`
 (estado real de cada item) e `docs/COMPATIBILITY.md` (o que foi testado onde).
 
+**Desktop (Windows e Linux): pasta `desktop/`, ver `docs/DESKTOP.md`. O código em `src/` é o do PS4, parado a pedido do usuário.**
+
 ## Regras do projeto (obrigatórias)
 
 - Funcionalidade só está concluída com: implementação + compilação + teste + resultado no ROADMAP.

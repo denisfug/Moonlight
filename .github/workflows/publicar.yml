@@ -40,12 +40,8 @@ jobs:
           body_path: RELEASE_NOTES.md
           files: release/*
 
-  # PC e PS4 entram na mesma versão. Se um deles falhar, o Android já está no ar.
+  # O PC entra na mesma versão. Se um deles falhar, o Android já está no ar.
   windows:
     needs: android
-    uses: ./.github/workflows/build-windows.yml
-    with: { tag: "${{ needs.android.outputs.tag }}" }
-  ps4:
-    needs: android
-    uses: ./.github/workflows/build-pkg.yml
+    uses: ./.github/workflows/build-desktop.yml
     with: { tag: "${{ needs.android.outputs.tag }}" }

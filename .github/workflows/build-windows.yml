@@ -1,15 +1,7 @@
 name: Build Windows EXE
 
+# Versão antiga (C++). Substituída por desktop/ em 27/12/2026; fica só para consulta.
 on:
-  push:
-    branches: [ moonlight-v34-entertainment ]
-    paths:
-      - 'src/**'
-      - 'CMakeLists.txt'
-      - 'cmake/mingw-w64-toolchain.cmake'
-      - 'assets/**'
-      - 'tools/pc/**'
-      - '.github/workflows/build-windows.yml'
   workflow_dispatch:
   workflow_call:
     inputs: { tag: { type: string, default: '' } }

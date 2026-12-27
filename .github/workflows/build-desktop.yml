@@ -1,0 +1,68 @@
+name: Moonlight Desktop (Windows e Linux)
+
+on:
+  push:
+    branches: [ moonlight-v34-entertainment ]
+    paths: [ 'desktop/**', '.github/workflows/build-desktop.yml' ]
+  workflow_dispatch:
+  workflow_call:
+    inputs: { tag: { type: string, default: '' } }
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - name: Dependências e testes
+        run: cd desktop && npm ci --no-audit --no-fund && npm test
+      - name: Player completo (mpv)
+        run: |
+          # Build comum (sem "v3"): abre também em processadores antigos.
+          for repo in shinchiro/mpv-winbuild-cmake zhongfly/mpv-winbuild; do
+            URL=$(gh api "repos/$repo/releases?per_page=5" --jq '.[].assets[] | select(.name|test("^mpv-x86_64-[0-9]{8}")) | .browser_download_url' | head -1)
+            [ -n "$URL" ] && break
+          done
+          echo "$URL"; curl -fsSL -o mpv.7z "$URL"; 7z x -y -ompv mpv.7z > /dev/null
+          mkdir -p desktop/player && cp "$(find mpv -name mpv.exe | head -1)" desktop/player/ && ls -la desktop/player
+      - name: Empacotar
+        run: cd desktop && npx electron-builder --win --publish never && ls -la saida
+      - name: Abrir de verdade e guardar as telas
+        if: inputs.tag == ''
+        run: python desktop/tools/smoke.py
+      - name: Publicar telas e programa
+        if: always() && inputs.tag == ''
+        run: |
+          mkdir -p telas && cp desktop/saida/*.zip telas/moonlight.zip 2>/dev/null || true; cp desktop/saida/*instalador.exe telas/ 2>/dev/null || true
+          cd telas && for f in moonlight.zip *.exe; do [ -f "$f" ] && split -b 80m "$f" "$f.parte-" && rm "$f"; done
+          git init -q -b ci-desktop && git config user.name ci && git config user.email ci@users.noreply.github.com && git add -A && git commit -qm "desktop ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-desktop
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with: { name: Moonlight-Windows, path: "desktop/saida/*.exe\ndesktop/saida/*.zip", retention-days: 30 }
+      - name: Anexar à versão publicada
+        if: inputs.tag != ''
+        run: cp desktop/saida/*instalador.exe Moonlight-Windows.exe && gh release upload "${{ inputs.tag }}" Moonlight-Windows.exe --clobber
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: cd desktop && npm ci --no-audit --no-fund && npm test && npx electron-builder --linux --publish never && ls -la saida
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with: { name: Moonlight-Linux, path: "desktop/saida/*.AppImage\ndesktop/saida/*.tar.gz", retention-days: 30 }
+      - name: Anexar à versão publicada
+        if: inputs.tag != ''
+        run: cp desktop/saida/*.AppImage Moonlight-Linux.AppImage && gh release upload "${{ inputs.tag }}" Moonlight-Linux.AppImage --clobber
