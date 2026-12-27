@@ -4,6 +4,8 @@ const { Store } = require('./store'), { makeHttp } = require('./http'), { Addons
 const { Local, hash } = require('./local'), { Files, inside } = require('./server'), { Games } = require('./games'), { WebPlay, KEYS } = require('./webplay');
 const { findMpv, playMpv } = require('./mpv'), { migrate } = require('./migrate'), { MANIFEST: FREE } = require('./freecinema');
 
+const { YouTube } = require('./youtube');
+
 const arg = n => (process.argv.find(a => a.startsWith(`--${n}=`)) || '').slice(n.length + 3);
 const dataDir = arg('dados') || path.join(app.getPath('appData'), 'Moonlight Desktop');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -19,6 +21,19 @@ const http = makeHttp((u, o) => net.fetch(u, o), { version: app.getVersion() });
 const files = new Files(), addons = new Addons(store, http), music = new Music(store, http), web = new WebPlay();
 const local = new Local(store, files, path.join(dataDir, 'capas'));
 const games = new Games(store, files, path.join(dataDir, 'jogos'), web);
+// O script do YouTube roda numa página vazia e isolada: sem Node, sem arquivos, sem rede.
+let lab = null;
+async function evaluate(code, env) {
+  if (!lab || lab.isDestroyed()) {
+    const ses = session.fromPartition('isolado'); ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(data|about):/.test(d.url) }));
+    lab = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, session: ses, webSecurity: true } });
+    lab.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    await lab.loadURL('data:text/html,<title>x</title>');
+  }
+  let t; const run = lab.webContents.executeJavaScript(`(()=>{const f=new Function(${JSON.stringify(code)});return f()})()`);
+  try { return await Promise.race([run, new Promise((_, no) => { t = setTimeout(() => { lab.destroy(); no(new Error('o script demorou demais')); }, 15000); })]); } finally { clearTimeout(t); }
+}
+const youtube = new YouTube({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }), evaluate, http, log: m => log(m) });
 let win, awake = null;
 const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
 const log = m => { try { fs.appendFileSync(path.join(dataDir, 'moonlight.log'), `${new Date().toISOString()} ${m}\n`); } catch {} };
@@ -66,6 +81,7 @@ const api = {
   // música
   'music:local': () => local.tracks(), 'music:scan': () => local.music(folder('musicFolders'), n => send('scan', n)),
   'music:trending': genre => music.trending(genre), 'music:radios': () => music.radios(), 'music:search': ({ q, ticket }) => music.search(q, part => send('music', { ticket, ...part })),
+  'music:youtube': id => youtube.url(id), 'music:similar': id => youtube.similar(id),
   'music:sources': () => ({ list: music.list(), server: music.server() && { url: music.server().url, user: music.server().user } }), 'music:toggle': id => music.toggle(id), 'music:server': s => music.setServer(s),
   'music:serverSongs': () => music.server() ? music.subsonic('getRandomSongs.view?size=40') : [],
   // jogos
@@ -126,6 +142,7 @@ app.whenReady().then(async () => {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://moonlight/')) e.preventDefault(); });
   win.webContents.on('render-process-gone', (_, d) => { log('a tela fechou: ' + d.reason); if (d.reason !== 'clean-exit') win.reload(); });
   win.webContents.on('console-message', e => { if (e.level === 'error') log('tela: ' + e.message); });
+  win.on('closed', () => { win = null; if (lab && !lab.isDestroyed()) lab.destroy(); });
   win.on('close', () => { store.set('window', { ...win.getNormalBounds(), max: win.isMaximized() }); });
   win.on('enter-full-screen', () => send('full', true)); win.on('leave-full-screen', () => send('full', false));
   web.onBack = () => { if (win.isMinimized()) win.restore(); win.show(); win.focus(); if (process.platform === 'win32') { win.setAlwaysOnTop(true); win.setAlwaysOnTop(false); } };
@@ -139,4 +156,4 @@ app.whenReady().then(async () => {
   if (arg('roteiro')) require('./script').run(win, arg('roteiro'), { games, addons, store });
 });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { store.flush(); files.stop(); web.stop(); });
+app.on('before-quit', () => { store.flush(); files.stop(); web.stop(); youtube.stop(); });

@@ -16,26 +16,29 @@ async function load(t) {
   if (hls) { hls.destroy(); hls = null; }
   clock.set({ pos: 0, dur: t.duration || 0 }); counted = null; player.set({ loading: true, playing: true });
   clearInterval(fadeT); audio.volume = level();
-  if (/\.m3u8(\?|$)/.test(t.url)) { const { default: Hls } = await import('./lib/hls.js'); if (current() !== t) return; hls = new Hls(); hls.loadSource(t.url); hls.attachMedia(audio); hls.on(Hls.Events.ERROR, (_, d) => d.fatal && broken()); }
-  else audio.src = t.url;
+  let url = t.url;
+  if (isYt(t)) { try { url = await call('music:youtube', t.id.slice(8)); } catch (e) { if (current() === t) { toast(e.message); broken(true); } return; } if (current() !== t) return; }
+  if (/\.m3u8(\?|$)/.test(url)) { const { default: Hls } = await import('./lib/hls.js'); if (current() !== t) return; hls = new Hls(); hls.loadSource(url); hls.attachMedia(audio); hls.on(Hls.Events.ERROR, (_, d) => d.fatal && broken()); }
+  else audio.src = url;
+  if (!player.get().playing) return;   // pausou enquanto o link chegava
   audio.play().catch(() => {});
   if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album || '', artwork: t.art ? [{ src: t.art, sizes: '480x480' }] : [] });
 }
-function broken() {
+const isYt = t => /^ytmusic:/.test(t.id);
+function broken(said) {
   const t = current(); if (!t) return;
   if (++errors > 3) { errors = 0; player.set({ playing: false, loading: false }); toast('Várias músicas não abriram. Confira a internet.'); return; }
-  toast(`${t.title} não abriu`); if (!step(1, false)) player.set({ playing: false, loading: false });
+  if (said !== true) toast(`${t.title} não abriu`); if (!step(1, false)) player.set({ playing: false, loading: false });
 }
 export function play(list, t) {
-  if (t.web) { call('app:open', t.web).then(() => toast('Abrindo no YouTube Music')); return; }
   const same = current(); if (same && same.id === t.id) return toggle();
-  const queue = list.filter(x => !x.web), at = Math.max(0, queue.findIndex(x => x.id === t.id));
-  order = []; player.set({ queue, at }); errors = 0; load(queue[at]);
+  const queue = list.length ? [...list] : [t], at = Math.max(0, queue.findIndex(x => x.id === t.id));
+  order = []; player.set({ queue, at }); errors = 0; load(queue[at]); refill();
 }
 export function toggle() {
   const p = player.get(), t = current(); if (!t) return;
   if (p.playing) { player.set({ playing: false }); fade(0, 260, () => { audio.pause(); audio.volume = level(); }); }
-  else { player.set({ playing: true }); if (!audio.src && !hls) return load(t); audio.volume = 0; audio.play().then(() => fade(level(), 260)).catch(broken); }
+  else { player.set({ playing: true }); if (!audio.getAttribute('src') && !hls) return load(t); audio.volume = 0; audio.play().then(() => fade(level(), 260)).catch(broken); }
 }
 export function pause() { if (player.get().playing) toggle(); }
 export function step(d, byHand = true) {
@@ -46,7 +49,14 @@ export function step(d, byHand = true) {
   if (p.shuffle && d > 0) { if (order.length >= p.queue.length - 1) { if (p.repeat === 'off' && !byHand) return false; order = []; } order.push(p.queue[p.at].id); const rest = p.queue.map((_, i) => i).filter(i => i !== p.at && !order.includes(p.queue[i].id)); at = rest.length ? rest[Math.floor(Math.random() * rest.length)] : p.at; }
   else if (p.shuffle && order.length) { const id = order.pop(); at = p.queue.findIndex(x => x.id === id); }
   else { at = p.at + d; if (at >= p.queue.length) { if (p.repeat === 'off' && !byHand) return false; at = 0; } if (at < 0) at = p.queue.length - 1; }
-  player.set({ at }); load(p.queue[at]); return true;
+  player.set({ at }); load(p.queue[at]); refill(); return true;
+}
+/** Perto do fim da fila, junta parecidas do YouTube Music para a música não parar. */
+let filling = '';
+async function refill() {
+  const p = player.get(), t = p.queue[p.at]; if (!t || !isYt(t) || p.repeat !== 'off' || p.queue.length - p.at > 3 || filling === t.id) return;
+  filling = t.id;
+  try { const more = await call('music:similar', t.id.slice(8)), q = player.get(); if ((q.queue[q.at] || {}).id !== t.id) return; const have = new Set(q.queue.map(x => x.id)); player.set({ queue: [...q.queue, ...more.filter(x => !have.has(x.id)).slice(0, 24)] }); } catch {}
 }
 export function playNext(t) { const p = player.get(); if (p.at < 0) return play([t], t); const queue = p.queue.filter((x, i) => i === p.at || x.id !== t.id), at = queue.indexOf(p.queue[p.at]); queue.splice(at + 1, 0, t); player.set({ queue, at }); toast('Toca em seguida'); }
 export function seek(s) { if (isFinite(audio.duration)) { audio.currentTime = s; clock.set({ pos: s }); } }
@@ -93,5 +103,5 @@ export function Queue() {
 export function Songs({ list, numbers = true }) {
   const now = use(player, p => (p.queue[p.at] || {}).id), fav = use(lib, l => l.fav);
   return html`<div class="list">${list.map((t, i) => html`<div class=${'song' + (now === t.id ? ' now' : '')} key=${t.id + i} onDblClick=${() => play(list, t)} onContextMenu=${e => songMenu(e, t)}><span class="n">${numbers ? i + 1 : ''}</span><button class="art" style="border-radius:10px;display:block" aria-label=${'Tocar ' + t.title} onClick=${() => play(list, t)}><${Art} src=${t.art} name=${t.title} cls="tiny"/></button><div><b>${t.title}</b><span class="by">${t.artist}</span></div><span class="al">${t.album || t.source || ''}</span>
-    <div class="end"><button class=${fav['music:' + t.id] ? 'on' : ''} aria-label="Favoritar" onClick=${() => toggleFav({ ...t, type: 'music' })}><${Icon} n="heart" fill=${!!fav['music:' + t.id]} size="18"/></button><button aria-label="Mais opções" onClick=${e => songMenu(e, t)}><${Icon} n=${t.web ? 'out' : 'more'} size="18"/></button><span>${t.live ? 'Ao vivo' : t.duration ? time(t.duration) : ''}</span></div></div>`)}</div>`;
+    <div class="end"><button class=${fav['music:' + t.id] ? 'on' : ''} aria-label="Favoritar" onClick=${() => toggleFav({ ...t, type: 'music' })}><${Icon} n="heart" fill=${!!fav['music:' + t.id]} size="18"/></button><button aria-label="Mais opções" onClick=${e => songMenu(e, t)}><${Icon} n="more" size="18"/></button><span>${t.live ? 'Ao vivo' : t.duration ? time(t.duration) : ''}</span></div></div>`)}</div>`;
 }

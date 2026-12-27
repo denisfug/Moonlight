@@ -21,6 +21,8 @@ Centro multimídia homebrew para PS4 (GoldHEN), C++17, toolchain OpenOrbis. Leia
   - Extração de streams de áudio/vídeo de serviços que não autorizam (YouTube, YouTube Music,
     Spotify, Deezer faixa completa sem API autorizada, etc.) — independentemente da biblioteca usada
     (yt-dlp, InnerTube, ytmusicapi ou equivalentes).
+    **Exceção decidida pelo dono do projeto em 27/12/2026:** o YouTube Music toca dentro do app no Android e no
+    Desktop (`desktop/main/youtube.js`), sem gravar o áudio no disco e sem contornar DRM. Vale só para o YouTube Music.
   - Scraping proibido pelos termos do serviço.
   - Credenciais de serviços no código ou tokens em logs.
   Investigação técnica permitida (não confundir com as proibições acima):

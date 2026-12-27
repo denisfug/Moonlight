@@ -1,7 +1,7 @@
 {
   "name": "moonlight-desktop",
   "productName": "Moonlight",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Música, filmes, séries e jogos num lugar só",
   "author": "Moonlight",
   "license": "GPL-3.0-or-later",
@@ -11,20 +11,67 @@
     "test": "node --test test/motor.test.js",
     "pack": "electron-builder --publish never"
   },
-  "dependencies": { "fflate": "^0.8.4", "music-metadata": "^11.0.0" },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "music-metadata": "^11.0.0",
+    "youtubei.js": "^18.3.0"
+  },
   "devDependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.0.0", "@fontsource-variable/outfit": "^5.0.0",
-    "electron": "45.8.2", "electron-builder": "^26.0.0", "hls.js": "1.7.5", "htm": "3.1.1", "lucide-static": "^0.468.0", "preact": "10.29.0"
+    "@fontsource-variable/bricolage-grotesque": "^5.0.0",
+    "@fontsource-variable/outfit": "^5.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.0",
+    "hls.js": "1.7.5",
+    "htm": "3.1.1",
+    "lucide-static": "^0.468.0",
+    "preact": "10.29.0"
   },
   "build": {
     "appId": "com.moonlight.desktop",
     "publish": null,
-    "files": ["main/**", "ui/**", "package.json"],
-    "extraResources": [{ "from": "player", "to": "player", "filter": ["**/*"] }],
-    "directories": { "buildResources": "icones", "output": "saida" },
-    "electronLanguages": ["pt-BR", "en-US"],
-    "win": { "target": ["nsis", "zip"], "icon": "icones/icon.ico" },
-    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Moonlight-${version}-instalador.${ext}", "shortcutName": "Moonlight" },
-    "linux": { "target": ["AppImage", "tar.gz"], "icon": "icones/icon.png", "category": "AudioVideo", "artifactName": "Moonlight-${version}-linux.${ext}" }
+    "files": [
+      "main/**",
+      "ui/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "player",
+        "to": "player",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "directories": {
+      "buildResources": "icones",
+      "output": "saida"
+    },
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "icones/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Moonlight-${version}-instalador.${ext}",
+      "shortcutName": "Moonlight"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "icon": "icones/icon.png",
+      "category": "AudioVideo",
+      "artifactName": "Moonlight-${version}-linux.${ext}"
+    }
   }
 }

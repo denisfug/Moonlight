@@ -10,7 +10,7 @@ Electron, que usa a placa de vídeo. O Android não mudou. O PS4 continua em `sr
 |---|---|
 | Fontes no protocolo do Stremio, ficha, episódios, links | Mantida, com loja, próximo episódio e "Continuar" |
 | Audius, Internet Archive, Jamendo, Openverse, Deezer (prévia), rádios, Subsonic | Mantida |
-| YouTube Music só como resultado, abrindo no site | Mantida assim (regra do projeto: sem extração de áudio) |
+| YouTube Music só como resultado, abrindo no site | Toca dentro do app desde 2.0.1 (`main/youtube.js`), por decisão do dono do projeto |
 | Músicas e vídeos do computador | Mantida, com capas e mais formatos |
 | Canais por lista M3U | Mantida, em Biblioteca > Ao vivo |
 | Favoritos e histórico | Mantida; dados antigos são trazidos na primeira abertura |

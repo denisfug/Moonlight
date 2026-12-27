@@ -107,7 +107,7 @@ export const Sk = ({ n = 7, kind = '' }) => Array.from({ length: n }, (_, i) => 
 
 export const open = i => go('detail', { type: i.type, id: i.id, seed: i });
 export const Poster = ({ i, extra }) => html`<button class="card" onClick=${() => open(i)} onContextMenu=${e => titleMenu(e, i)} aria-label=${i.name}><${Art} src=${i.poster} name=${i.name}/><b>${i.name}</b><span class="sub">${extra || [i.year, i.type === 'series' && 'Série'].filter(Boolean).join(', ') || ' '}</span></button>`;
-export const Song = ({ t, list, playing, onPlay }) => html`<button class=${'card sq' + (playing ? ' now' : '')} onClick=${() => onPlay(list, t)} onContextMenu=${e => songMenu(e, t)} aria-label=${`${t.title}, ${t.artist}`}><${Art} src=${t.art} name=${t.title}>${t.web ? html`<span class="over"><${Icon} n="out"/></span>` : html`<span class="over"><${Icon} n="play" fill/></span>`}<//><b>${t.title}</b><span class="sub">${t.artist}</span></button>`;
+export const Song = ({ t, list, playing, onPlay }) => html`<button class=${'card sq' + (playing ? ' now' : '')} onClick=${() => onPlay(list, t)} onContextMenu=${e => songMenu(e, t)} aria-label=${`${t.title}, ${t.artist}`}><${Art} src=${t.art} name=${t.title}><span class="over"><${Icon} n="play" fill/></span><//><b>${t.title}</b><span class="sub">${t.artist}</span></button>`;
 
 export function menu(e, items) { e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(), x = e.clientX || r.left, y = e.clientY || r.bottom; ui.set({ menu: { x: Math.min(x, innerWidth - 260), y: Math.min(y, innerHeight - items.length * 46 - 30), items: items.filter(Boolean) } }); }
 export function titleMenu(e, i) { const l = lib.get(); menu(e, [{ icon: 'heart', label: l.fav[keyOf(i)] ? 'Tirar dos favoritos' : 'Favoritar', run: () => toggleFav(i) }, l.watch[keyOf(i)] && { icon: 'x', label: 'Tirar de "Continuar"', run: () => dropWatch(i) }]); }
@@ -117,9 +117,10 @@ export const slim = ({ id, title, artist, album, art, url, duration, source, liv
 export function songMenu(e, t) {
   const { list } = playlists.get(), fav = lib.get().fav['music:' + t.id];
   menu(e, [
-    !t.web && { icon: 'queue', label: 'Tocar em seguida', run: () => import('./player.js').then(m => m.playNext(t)) },
+    { icon: 'queue', label: 'Tocar em seguida', run: () => import('./player.js').then(m => m.playNext(t)) },
     { icon: 'heart', label: fav ? 'Tirar dos favoritos' : 'Favoritar', run: () => toggleFav({ ...t, type: 'music' }) },
     ...list.slice(0, 8).map(p => ({ icon: 'playlist', label: `Pôr em ${p.name}`, run: () => { if (p.tracks.some(x => x.id === t.id)) return toast('Essa música já está lá'); setPlaylists(playlists.get().list.map(x => x.id === p.id ? { ...x, tracks: [...x.tracks, slim(t)] } : x)); toast(`Entrou em ${p.name}`); } })),
+    t.web && { icon: 'out', label: 'Abrir no YouTube Music', run: () => call('app:open', t.web).catch(fail) },
     { icon: 'plus', label: 'Nova playlist', run: () => ask({ title: 'Nova playlist', label: 'Nome', ok: 'Criar playlist', run: name => { setPlaylists([...playlists.get().list, { id: String(Date.now()), name, tracks: [slim(t)] }]); toast(`Playlist ${name} criada`); } }) },
   ]);
 }

@@ -1,4 +1,4 @@
-// Fontes de música online. Só APIs abertas; YouTube Music aparece como resultado e abre no site oficial.
+// Fontes de música online. O som do YouTube Music é resolvido em youtube.js, só na hora de tocar.
 const crypto = require('crypto');
 const enc = encodeURIComponent;
 const APP = 'app_name=Moonlight';
@@ -6,14 +6,14 @@ const secs = t => typeof t === 'number' ? t : String(t || '').includes(':') ? St
 const first = v => Array.isArray(v) ? String(v[0] ?? '') : v == null ? '' : String(v);
 
 const SOURCES = [
+  { id: 'ytmusic', name: 'YouTube Music', about: 'Quase todas as músicas, sem conta.' },
   { id: 'audius', name: 'Audius', about: 'Artistas independentes que publicam direto na rede deles.' },
   { id: 'archive', name: 'Internet Archive', about: 'Álbuns de selos que liberam a música de graça.' },
   { id: 'jamendo', name: 'Jamendo', about: 'Música livre, faixas completas.' },
   { id: 'openverse', name: 'Openverse', about: 'Áudios com licença Creative Commons.' },
   { id: 'radio', name: 'Rádios ao vivo', about: 'Milhares de rádios do Brasil e do mundo.' },
   { id: 'deezer', name: 'Deezer', about: 'Prévias de 30 segundos, com capa.' },
-  { id: 'ytmusic', name: 'YouTube Music', about: 'Mostra na busca e abre no site oficial.' },
-];
+  ];
 
 const parseAudius = r => (r.data || []).filter(t => t.is_streamable !== false && !t.is_delete).map(t => ({
   id: 'audius:' + t.id, title: t.title, artist: (t.user || {}).name || '', art: (t.artwork || {})['480x480'] || '', artBig: (t.artwork || {})['1000x1000'] || '', genre: t.genre || '',
@@ -99,7 +99,7 @@ class Music {
         return all.flat();
       })();
       case 'ytmusic': return this.http.json('https://music.youtube.com/youtubei/v1/search?prettyPrint=false', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://music.youtube.com', Referer: 'https://music.youtube.com/' },
-        body: JSON.stringify({ context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260707.12.00', hl: 'pt', gl: 'BR' } }, query: q, params: 'EgWKAQIIAWoKEAkQBRAKEAMQBA==' }) }).then(r => parseYtMusic(r).slice(0, 15));
+        body: JSON.stringify({ context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260707.12.00', hl: 'pt', gl: 'BR' } }, query: q, params: 'EgWKAQIIAWoKEAkQBRAKEAMQBA==' }) }).then(r => parseYtMusic(r).slice(0, 20));
     }
     return Promise.resolve([]);
   }

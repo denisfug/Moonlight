@@ -31,6 +31,16 @@ test('música: lê cada fonte', () => {
   assert.deepEqual([y[0].title, y[0].artist, y[0].album, y[0].duration, y[0].url], ['Yellow', 'Coldplay', 'Parachutes', 267, undefined]);
   assert.deepEqual(fromName('/x/01 - Coldplay - Yellow (Lyrics).mp3'), { artist: 'Coldplay', title: 'Yellow' });
 });
+test('YouTube Music: escolhe o som, entrega em pedaços e troca o link recusado', async () => {
+  const { YouTube, pickAudio, piece, parseNext } = require('../main/youtube');
+  assert.equal(pickAudio([{ mime_type: 'video/mp4', bitrate: 9e6 }, { mime_type: 'audio/webm', bitrate: 1 }, { mime_type: 'audio/mp4', bitrate: 5, audio_track: { audio_is_default: false } }, { mime_type: 'audio/mp4', bitrate: 3 }]).bitrate, 3);
+  assert.deepEqual(piece('bytes=10-', 5e6), { from: 10, to: 10 + (1 << 20) - 1 }); assert.deepEqual(piece('bytes=10-20', 15), { from: 10, to: 14 });
+  assert.equal(parseNext({ x: [{ playlistPanelVideoRenderer: { videoId: 'a', title: { runs: [{ text: 'T' }] }, longBylineText: { runs: [{ text: 'B' }, { text: ' • ' }, { text: '2001' }] }, lengthText: { runs: [{ text: '4:27' }] } } }] })[0].duration, 267);
+  const y = new YouTube({ evaluate() {}, fetch: async (u, o) => u === 'velho' ? new Response('', { status: 403 }) : new Response('abc', { status: 206, headers: { 'content-length': '3', 'content-range': 'bytes 0-2/3' } }) }); let n = 0;
+  y.link = async (id, fresh) => { n++; return { url: fresh ? 'novo' : 'velho', total: 3, type: 'audio/mp4' }; };
+  const url = await y.url('abcdefghijk'), r = await fetch(url, { headers: { Range: 'bytes=0-' } }); assert.equal(r.status, 206); assert.equal(await r.text(), 'abc'); assert.equal(n, 3);
+  assert.equal((await fetch(url.replace(y.key, '0'.repeat(24)))).status, 404); await assert.rejects(y.url('../x'), /válido/); y.stop();
+});
 test('servidor: entrega pedaços e não sai da pasta', async () => {
   const d = tmp(), f = put(path.join(d, 'a.mp3'), '0123456789'), s = new Files(); await s.start();
   const r = await fetch(s.url(f), { headers: { Range: 'bytes=2-4' } }); assert.equal(r.status, 206); assert.equal(await r.text(), '234'); assert.equal((await fetch(s.url(f), { headers: { Range: 'bytes=-3' } })).headers.get('content-range'), 'bytes 7-9/10');

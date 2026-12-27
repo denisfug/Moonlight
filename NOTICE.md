@@ -26,5 +26,5 @@ nenhum arquivo deles foi copiado.
 
 ## Desktop (`desktop/`)
 
-Electron (MIT), Preact e htm (MIT / Apache-2.0), hls.js (Apache-2.0), Lucide (ISC), fflate (MIT), music-metadata (MIT),
+Electron (MIT), Preact e htm (MIT / Apache-2.0), hls.js (Apache-2.0), Lucide (ISC), fflate (MIT), music-metadata (MIT), YouTube.js (MIT),
 fontes Outfit e Bricolage Grotesque (OFL-1.1). O instalador do Windows inclui o mpv (GPL-2.0-or-later), como programa separado.

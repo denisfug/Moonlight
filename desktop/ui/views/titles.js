@@ -53,7 +53,7 @@ function resume(w) {
 /** Assistir, ouvir e jogar juntos, do mais recente para o mais antigo. */
 export function Continue({ only }) {
   const l = use(lib), g = use(games);
-  const watching = recent(l.watch).filter(w => w.dur && w.pos > 30 && !done(w)).slice(0, 12), songs = only ? [] : recent(l.listen).filter(t => t.url && !t.url.startsWith('http://127')).slice(0, 4), played = only ? [] : g.games.filter(x => x.last && x.state === 'ok').sort((a, b) => b.last - a.last).slice(0, 5).map(x => ({ type: 'game', id: x.id, at: x.last, g: x }));
+  const watching = recent(l.watch).filter(w => w.dur && w.pos > 30 && !done(w)).slice(0, 12), songs = only ? [] : recent(l.listen).filter(t => /^(ytmusic|audius|archive|jamendo|openverse|radio):/.test(t.id)).slice(0, 4), played = only ? [] : g.games.filter(x => x.last && x.state === 'ok').sort((a, b) => b.last - a.last).slice(0, 5).map(x => ({ type: 'game', id: x.id, at: x.last, g: x }));
   const all = [...watching.filter(w => !only || w.type === only), ...songs, ...played].sort((a, b) => b.at - a.at);
   return all.length ? html`<${Row} title=${only ? 'Continuar assistindo' : 'Continuar de onde parou'}>${all.map(w => html`<${Keep} key=${w.type + w.id} w=${w}/>`)}<//>` : null;
 }
