@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, net, shell, dialog, session, powerSaveBlocker, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, shell, dialog, session, powerSaveBlocker, Menu, screen } = require('electron');
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
 const { Store } = require('./store'), { makeHttp } = require('./http'), { Addons, STORE, CINEMETA } = require('./addons'), { Music } = require('./music');
 const { Local, hash } = require('./local'), { Files, inside } = require('./server'), { Games } = require('./games'), { WebPlay, KEYS } = require('./webplay');
@@ -114,7 +114,10 @@ app.whenReady().then(async () => {
     store.set('pendingSources', first);
     if (old.sources.length || old.favorites || old.watching) store.set('movedReport', { ...old, sources: old.sources.length });
   }
-  const b = store.get('window', { width: 1360, height: 820 });
+  // nunca maior que a tela; em tela pequena já abre maximizado
+  const area = screen.getPrimaryDisplay().workAreaSize, b = { ...store.get('window', { width: 1360, height: 820, max: area.width < 1500 || area.height < 860 }) };
+  b.width = Math.min(b.width, area.width); b.height = Math.min(b.height, area.height);
+  if (b.x != null && !screen.getAllDisplays().some(d => b.x < d.bounds.x + d.bounds.width - 80 && b.x + b.width > d.bounds.x + 80 && b.y >= d.bounds.y - 20 && b.y < d.bounds.y + d.bounds.height - 80)) { delete b.x; delete b.y; }
   win = new BrowserWindow({ ...b, minWidth: 900, minHeight: 560, show: false, backgroundColor: '#070B1E', title: 'Moonlight', titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#C9D2F5', height: 44 },
     icon: path.join(__dirname, '..', 'ui', 'logo.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false } });
   if (b.max) win.maximize();
