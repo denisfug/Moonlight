@@ -84,9 +84,9 @@ export function Phase({ p }) {
 }
 const hue = s => { let n = 7; for (const c of String(s)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return [226, 248, 268, 326, 204, 350, 188][n % 7]; };
 export function Art({ src, alt, name, cls = '', children, eager }) {
-  const list = [src, alt].filter(Boolean), [i, set] = useState(0);
-  useEffect(() => set(0), [src]);
-  return html`<div class=${'art ' + cls} style=${`--h:${hue(name)}`}>${list[i] ? html`<img src=${list[i]} loading=${eager ? 'eager' : 'lazy'} decoding="async" alt="" onError=${() => set(i + 1)}/>` : html`<div class="none"><b>${name}</b></div>`}${children}</div>`;
+  const list = [src, alt].filter(Boolean), [i, set] = useState(0), [ok, setOk] = useState(false);
+  useEffect(() => { set(0); setOk(false); }, [src]);
+  return html`<div class=${'art ' + cls} style=${`--h:${hue(name)}`}>${!ok && html`<div class="none"><b>${name}</b></div>`}${list[i] && html`<img key=${list[i]} src=${list[i]} loading=${eager ? 'eager' : 'lazy'} decoding="async" alt="" style=${ok ? '' : 'opacity:0'} onLoad=${() => setOk(true)} onError=${() => set(i + 1)}/>`}${children}</div>`;
 }
 export const Btn = ({ icon, fill, go: g, small, quiet, children, ...p }) => html`<button class=${'btn' + (g ? ' go' : '') + (small ? ' small' : '') + (quiet ? ' quiet' : '')} ...${p}>${icon && html`<${Icon} n=${icon} fill=${fill}/>`}${children}</button>`;
 export const Round = ({ icon, label, small, active, fill, ...p }) => html`<button class=${'round' + (small ? ' small' : '') + (active ? ' on' : '')} aria-label=${label} title=${label} ...${p}><${Icon} n=${icon} fill=${fill}/></button>`;

@@ -68,7 +68,7 @@ const HOME_G = [['Action', 12], ['Comedy', 42], ['Horror', 350], ['Animation', 1
 export function Home() {
   const mv = useRows('movie'), sr = useRows('series'), l = use(lib), g = use(games), hot = useAsk(() => call('music:trending'), []), now = use(player, p => (p.queue[p.at] || {}).id);
   const m = mv.data || [], s = sr.data || [], find = (list, re) => list.find(r => /cinemeta/i.test(r.sourceName) && re.test(r.name)) || null;
-  const favs = recent(l.fav), top = find(m, /popular/i) || m[0], newM = find(m, /new/i), topS = find(s, /popular/i) || s[0];
+  const favs = recent(l.fav), top = find(m, /popular/i) || m[0], newM = find(m, /new|year/i), topS = find(s, /popular/i) || s[0];
   return html`<div class="page"><${Hero} types=${['movie', 'series']}/><${Continue}/>
     ${newM && html`<${CatalogRow} r=${newM} title="Novidades em filmes" eager/>`}${topS && html`<${CatalogRow} r=${topS} title="Séries em alta" eager/>`}
     ${hot.data && hot.data.length > 0 && html`<${Row} title="Para ouvir agora" more=${() => go('music', {}, { root: true })}>${hot.data.slice(0, 14).map(t => html`<${Song} key=${t.id} t=${t} list=${hot.data} playing=${now === t.id} onPlay=${play}/>`)}<//>`}
@@ -84,14 +84,14 @@ export function Shelf({ type, genre: g0 }) {
   const base = rows.find(r => r.genres.includes(g));
   const pick = x => { set(x); keep({ genre: x }); };
   return html`<div class="page">${g ? html`<div style="height:88px"/>` : html`<${Hero} types=${[type]}/>`}
-    ${genres.length > 0 && html`<div class="chips" style="padding:22px var(--pad) 0"><button class=${'chip' + (g ? '' : ' on')} onClick=${() => pick('')}>Tudo</button>${genres.slice(0, 22).map(x => html`<button class=${'chip' + (g === x ? ' on' : '')} onClick=${() => pick(g === x ? '' : x)}>${genre(x)}</button>`)}</div>`}
+    ${genres.length > 0 && html`<div class="chips" style="padding:22px var(--pad) 0"><button class=${'chip' + (g ? '' : ' on')} onClick=${() => pick('')}>Tudo</button>${genres.slice(0, 15).map(x => html`<button class=${'chip' + (g === x ? ' on' : '')} onClick=${() => pick(g === x ? '' : x)}>${genre(x)}</button>`)}</div>`}
     ${g && base ? html`<div style="padding:28px var(--pad) 0"><${Grid} key=${g} r=${base} extra=${{ genre: g }}/></div>` : html`<${Continue} only=${type}/>${rows.map((r, i) => html`<${CatalogRow} key=${r.source + r.id} r=${r} title=${catName(r)} eager=${i < 2}/>`)}`}
     ${q.data && !rows.length && html`<div style="padding:0 var(--pad)"><${Empty} title=${type === 'movie' ? 'Nenhuma fonte de filmes ligada' : 'Nenhuma fonte de séries ligada'} acts=${html`<${Btn} go onClick=${() => go('settings', { tab: 'video' })}>Escolher fontes<//>`}>Ligue uma fonte para os catálogos aparecerem aqui.<//></div>`}</div>`;
 }
 /** Grade que continua buscando enquanto a pessoa desce. */
 function Grid({ r, extra }) {
   const [s, set] = useState({ list: [], end: false, busy: false, err: '' }), foot = useRef(), st = useRef(s); st.current = s;
-  const more = async () => { const c = st.current; if (c.busy || c.end) return; set(x => ({ ...x, busy: true, err: '' })); try { const l = await call('video:catalog', { ...r, ...extra, skip: c.list.length || undefined }), have = new Set(c.list.map(m => m.id)), fresh = l.filter(m => !have.has(m.id)); set(x => ({ list: [...x.list, ...fresh], end: !fresh.length || !r.skip, busy: false, err: '' })); } catch (e) { set(x => ({ ...x, busy: false, err: e.message })); } };
+  const more = async () => { const c = st.current; if (c.busy || c.end) return; set(x => ({ ...x, busy: true, err: '' })); try { const l = await call('video:catalog', { ...r, ...extra, skip: c.list.length || undefined }), have = new Set(c.list.map(m => m.id)), fresh = l.filter(m => !have.has(m.id)); set(x => ({ list: [...x.list, ...fresh], end: !fresh.length || !r.pages, busy: false, err: '' })); } catch (e) { set(x => ({ ...x, busy: false, err: e.message })); } };
   useEffect(() => { const o = new IntersectionObserver(e => e[0].isIntersecting && more(), { rootMargin: '900px' }); o.observe(foot.current); return () => o.disconnect(); }, []);
   return html`<div class="grid">${s.list.map(m => html`<${Poster} key=${m.id} i=${m}/>`)}${s.busy && html`<${Sk} n=${8}/>`}</div>${s.err && html`<div style="margin-top:20px"><${Problem} what="Não consegui carregar mais" why=${s.err} retry=${more}/></div>`}<div ref=${foot} style="height:2px"/>`;
 }

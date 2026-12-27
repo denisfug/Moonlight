@@ -71,8 +71,10 @@ class Addons {
       const need = extra.filter(e => e.isRequired);
       const genre = extra.find(e => e.name === 'genre');
       if (need.some(e => e.name !== 'genre') || /last-videos|calendar/.test(c.id)) continue;
-      if (need.length) continue;
-      out.push({ source: s.url, sourceName: s.manifest.name, type, id: c.id, name: c.name || c.id, genres: (genre && genre.options) || [], skip: extra.some(e => e.name === 'skip') });
+      // catálogo que só abre com um filtro (os lançamentos vêm por ano): usa o primeiro, que é o mais novo
+      const fixed = need.length ? (genre && genre.options || [])[0] : undefined;
+      if (need.length && !fixed) continue;
+      out.push({ source: s.url, sourceName: s.manifest.name, type, id: c.id, name: c.name || c.id, genres: fixed ? [] : (genre && genre.options) || [], ...(fixed && { genre: fixed }), pages: extra.some(e => e.name === 'skip') });
     }
     return out;
   }

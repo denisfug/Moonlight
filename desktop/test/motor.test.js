@@ -10,11 +10,12 @@ test('dados: grava, lê de novo e guarda cópia do arquivo estragado', () => {
   fs.writeFileSync(path.join(d, 'a.json'), '{x'); assert.deepEqual(new Store(d).get('a', 1), 1); assert.ok(fs.existsSync(path.join(d, 'a.json.estragado')));
 });
 test('fontes: aceita link, recusa repetida e lixo; fileiras sem as que pedem busca', async () => {
-  const man = { id: 'x', name: 'X', types: ['movie'], resources: ['catalog', { name: 'stream', types: ['movie'], idPrefixes: ['tt'] }], catalogs: [{ type: 'movie', id: 'top', name: 'Popular', extra: [{ name: 'genre', options: ['Drama'] }, { name: 'skip' }] }, { type: 'movie', id: 'b', name: 'B', extra: [{ name: 'search', isRequired: true }] }] };
+  const man = { id: 'x', name: 'X', types: ['movie'], resources: ['catalog', { name: 'stream', types: ['movie'], idPrefixes: ['tt'] }], catalogs: [{ type: 'movie', id: 'top', name: 'Popular', extra: [{ name: 'genre', options: ['Drama'] }, { name: 'skip' }] }, { type: 'movie', id: 'year', name: 'New', extra: [{ name: 'genre', isRequired: true, options: ['2026', '2025'] }] }, { type: 'movie', id: 'b', name: 'B', extra: [{ name: 'search', isRequired: true }] }] };
   const seen = []; const a = new Addons(new Store(tmp()), { json: async u => { seen.push(u); if (/ruim/.test(u)) return { oi: 1 }; if (/manifest/.test(u)) return man; if (/stream/.test(u)) return { streams: [{ url: 'https://v/x.mp4', name: 'V' }, { infoHash: 'a' }] }; return { metas: [{ id: 'tt1', name: 'A' }, { id: 'tt1', name: 'A' }] }; } });
   assert.equal(await a.add('stremio://fonte.com/'), 'X'); assert.equal(seen[0], 'https://fonte.com/manifest.json');
   await assert.rejects(a.add('https://fonte.com/manifest.json'), /já está/); await assert.rejects(a.add('https://ruim.com'), /compatível/); await assert.rejects(a.add('https://a:b@c.com'), /senha/);
-  assert.deepEqual(a.rows('movie').map(r => r.id), ['top']);
+  assert.deepEqual(a.rows('movie').map(r => r.id), ['top', 'year']);
+  await a.catalog(a.rows('movie')[0]); assert.match(seen.at(-1), /catalog\/movie\/top\.json$/); await a.catalog(a.rows('movie')[1]); assert.match(seen.at(-1), /year\/genre=2026\.json$/);
   assert.equal((await a.catalog({ ...a.rows('movie')[0], genre: 'Drama', skip: 20 })).length, 1); assert.match(seen.at(-1), /catalog\/movie\/top\/genre=Drama&skip=20\.json$/);
   const parts = []; await a.streams('movie', 'tt1', p => parts.push(p)); assert.equal(parts[0].total, 1); assert.deepEqual(parts[1].list.map(x => x.kind), ['play', 'p2p']);
   assert.equal(has(man, 'stream', 'movie', 'ia:1'), false); assert.equal(classify({ url: 'file:///c:/x' }).kind, 'none');
