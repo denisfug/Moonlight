@@ -1,5 +1,5 @@
 // Música: fila, controles e teclas de mídia. Não divide nada com vídeo nem com jogos.
-import { html, useState, useEffect, use, store, Icon, Art, Round, call, toast, time, saveListen, lib, toggleFav, ui, menu, songMenu } from './core.js';
+import { html, useState, useEffect, use, store, Icon, Art, Round, call, ask, toast, time, saveListen, lib, toggleFav, ui, menu, songMenu } from './core.js';
 
 export const player = store({ queue: [], at: -1, playing: false, loading: false, shuffle: false, repeat: 'off', volume: .8, muted: false });
 export const clock = store({ pos: 0, dur: 0 });
@@ -17,7 +17,7 @@ async function load(t) {
   clock.set({ pos: 0, dur: t.duration || 0 }); counted = null; player.set({ loading: true, playing: true });
   clearInterval(fadeT); audio.volume = level();
   let url = t.url;
-  if (isYt(t)) { try { url = await call('music:youtube', t.id.slice(8)); } catch (e) { if (current() === t) { toast(e.message); broken(true); } return; } if (current() !== t) return; }
+  if (isYt(t)) { try { url = await call('music:youtube', t.id.slice(8)); } catch (e) { if (current() !== t) return; if (/confirmação/.test(e.message)) { player.set({ playing: false, loading: false }); ask({ title: 'O YouTube não liberou o som agora', text: 'Ele pediu uma confirmação para esta rede. Costuma passar sozinho depois de um tempo. Enquanto isso, a música abre no site oficial.', ok: 'Abrir no site', run: () => call('app:open', t.web) }); } else { toast(e.message); broken(true); } return; } if (current() !== t) return; }
   if (/\.m3u8(\?|$)/.test(url)) { const { default: Hls } = await import('./lib/hls.js'); if (current() !== t) return; hls = new Hls(); hls.loadSource(url); hls.attachMedia(audio); hls.on(Hls.Events.ERROR, (_, d) => d.fatal && broken()); }
   else audio.src = url;
   if (!player.get().playing) return;   // pausou enquanto o link chegava
