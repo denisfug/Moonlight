@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import com.moonlight.android.data.TrackMeta
+import com.moonlight.android.data.online.OnlineMusic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,13 @@ data class LocalTrack(
 fun LocalTrack.toMediaItem(): MediaItem =
     playableItem(uri.toString(), title, artist, albumArtUri?.toString())
 
+/** Título e artista têm de bater: capa errada é pior do que nenhuma. */
+fun sameSong(title: String, artist: String, wantTitle: String, wantArtist: String): Boolean {
+    fun plain(t: String) = java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\([^)]*\\)|[^a-z0-9 ]"), "").replace(Regex(" +"), " ").trim()
+    val (a, b) = plain(title) to plain(wantTitle); val (x, y) = plain(artist) to plain(wantArtist)
+    return a.isNotEmpty() && x.isNotEmpty() && (a == b || a.startsWith("$b ") || b.startsWith("$a ")) && (x in y || y in x)
+}
+
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _tracks = MutableStateFlow<List<LocalTrack>>(emptyList())
@@ -42,6 +50,28 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             _loading.value = true
             _tracks.value = queryTracks()
             _loading.value = false
+            findCovers()
+        }
+    }
+
+    /** Música do aparelho sem capa: procura uma vez a oficial pelo nome e guarda o endereço. */
+    private suspend fun findCovers() {
+        val app = getApplication<Application>()
+        val saved = app.getSharedPreferences("capas", 0)
+        fun has(u: Uri?) = u != null && runCatching { app.contentResolver.openInputStream(u)?.use { it.read() >= 0 } ?: false }.getOrDefault(false)
+        fun put(t: LocalTrack, url: String) { _tracks.value = _tracks.value.map { if (it.id == t.id) it.copy(albumArtUri = Uri.parse(url)) else it } }
+        val missing = _tracks.value.filter { !TrackMeta.isUnknown(it.artist) && !has(it.albumArtUri) }
+        var fails = 0
+        for (t in missing) {
+            val key = "${t.title}|${t.artist}"
+            val known = saved.getString(key, null)
+            if (known != null) { if (known.isNotEmpty()) put(t, known); continue }
+            if (fails > 2) continue      // sem internet: tenta na próxima vez
+            val found = runCatching { OnlineMusic.search(key.replace('|', ' ')) }.onFailure { fails++ }.getOrNull() ?: continue
+            val url = found.take(5).firstOrNull { sameSong(it.title, it.artist, t.title, t.artist) }?.coverUrl.orEmpty()
+            saved.edit().putString(key, url).apply()
+            if (url.isNotEmpty()) put(t, url)
+            kotlinx.coroutines.delay(400)
         }
     }
 

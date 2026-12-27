@@ -313,6 +313,7 @@ fun PlanetArt(seed: String, modifier: Modifier = Modifier) = Cover(null, seed, m
 @Composable
 fun SpaceHeader(title: String, subtitle: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     val r = LocalRetro.current
+    val season = remember { seasonNow() }
     Box(modifier.fillMaxWidth().height(150.dp)) {
         Canvas(Modifier.matchParentSize()) {
             val w = size.width
@@ -327,8 +328,10 @@ fun SpaceHeader(title: String, subtitle: String, modifier: Modifier = Modifier, 
                 drawPath(p, color, style = Stroke(15.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
             planet(Offset(w - 78.dp.toPx(), h - 46.dp.toPx()), 25.dp.toPx(), Color(0xFFFDF0D5), OnColor, Pink, OnColor, st * 1.2f)
-            star(Offset(w * 0.40f, h * 0.22f), 9.dp.toPx(), Yellow, r.ink, st)
-            star(Offset(w * 0.64f, h * 0.90f), 7.dp.toPx(), Pink, r.ink, st)
+            if (season == null) {
+                star(Offset(w * 0.40f, h * 0.22f), 9.dp.toPx(), Yellow, r.ink, st)
+                star(Offset(w * 0.64f, h * 0.90f), 7.dp.toPx(), Pink, r.ink, st)
+            } else drawSeason(season, r.ink, Offset(w - 78.dp.toPx(), h - 46.dp.toPx()), 25.dp.toPx())
         }
         Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
         Column(Modifier.align(Alignment.BottomStart).padding(bottom = 10.dp)) {

@@ -95,7 +95,15 @@ class MoonlightPlaybackService : MediaSessionService() {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        mediaSession = MediaSession.Builder(this, player)
+        // Os botões do app, da notificação e do fone passam por aqui: pausa e volta suaves.
+        val gentle = object : androidx.media3.common.ForwardingPlayer(player) {
+            override fun pause() = fade.softPause { super.pause() }
+            override fun play() { fade.softPlay(); super.play() }
+            override fun setPlayWhenReady(playWhenReady: Boolean) { if (playWhenReady) play() else pause() }
+            override fun getPlayWhenReady() = super.getPlayWhenReady() && !fade.hushing
+            override fun isPlaying() = super.isPlaying() && !fade.hushing
+        }
+        mediaSession = MediaSession.Builder(this, gentle)
             .setSessionActivity(open)
             .setCallback(object : MediaSession.Callback {
                 // O MediaController pode chegar aqui sem a URI; o mediaId sempre a carrega.

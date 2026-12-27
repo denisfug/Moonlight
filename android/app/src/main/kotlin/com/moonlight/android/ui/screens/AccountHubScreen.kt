@@ -39,7 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.moonlight.android.data.AudioFx
-import com.moonlight.android.data.EqPreset
 import com.moonlight.android.data.ThemeMode
 import com.moonlight.android.data.online.SpotifyRepository
 import com.moonlight.android.ui.components.*
@@ -98,8 +97,8 @@ fun AccountHubScreen(navController: NavController) {
             Line("YouTube Music", (google as? GoogleLinkState.Connected)?.email ?: "Funciona sem login", Icons.Filled.PlayCircle, Pink, go("youtube"))
             Line("Spotify", if (spotify.connected) spotify.userName else "Trazer playlists", Icons.Filled.LibraryMusic, Periwinkle, go("spotify"))
             Line(
-                "Equalizador e transição",
-                (if (fx.enabled) "EQ ${fx.preset?.label ?: "personalizado"}" else "EQ desligado") + if (mix) " · transição ligada" else " · sem transição",
+                "Som",
+                if (fx.enabled) fx.auto?.let { "Ajustado para $it" } ?: "Equalizador ligado" else "Grave, agudo e ajuste para o seu fone",
                 Icons.Filled.GraphicEq, Yellow, go("sound")
             )
             Line("Retrospectiva", "O que você mais ouviu", Icons.Filled.AutoAwesome, Yellow, go("recap"))
@@ -253,7 +252,7 @@ fun Choice(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: (
 }
 
 @Composable
-private fun Page(title: String, navController: NavController, content: @Composable ColumnScope.() -> Unit) {
+internal fun Page(title: String, navController: NavController, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -265,7 +264,7 @@ private fun Page(title: String, navController: NavController, content: @Composab
 }
 
 @Composable
-private fun Panel(title: String, text: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun Panel(title: String, text: String? = null, content: @Composable ColumnScope.() -> Unit) {
     RetroCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
@@ -407,49 +406,5 @@ fun SpotifyScreen(navController: NavController) {
         }
         Text("O Spotify não libera o áudio para outros apps. As músicas importadas tocam pela versão equivalente do YouTube Music.",
             style = MaterialTheme.typography.bodySmall, color = LocalRetro.current.inkSoft)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun SoundScreen(navController: NavController) {
-    playbackViewModel()   // garante o serviço de áudio ligado, que é o dono do equalizador
-    val prefs = prefsViewModel()
-    val mix by prefs.autoMix.collectAsStateWithLifecycle()
-    val fx by AudioFx.state.collectAsStateWithLifecycle()
-    val r = LocalRetro.current
-    val colors = SliderDefaults.colors(thumbColor = r.ink, activeTrackColor = r.ink, inactiveTrackColor = r.ink.copy(alpha = 0.2f))
-
-    Page("Som", navController) {
-        Panel("Transição automática", "Nos 2 últimos segundos a música abaixa até sumir. Aí a próxima começa e sobe. Silêncios no fim e no começo são pulados.") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (mix) "Ligada" else "Desligada", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Switch(mix, { prefs.setAutoMix(it) })
-            }
-        }
-        Panel("Equalizador") {
-            if (!fx.available) Text("O equalizador deste aparelho ainda não respondeu. Toque uma música e volte aqui.", style = MaterialTheme.typography.bodyMedium)
-            else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (fx.enabled) "Ligado" else "Desligado", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Switch(fx.enabled, { AudioFx.setEnabled(it) })
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EqPreset.entries.forEach { p -> Choice(p.label, fx.enabled && fx.preset == p) { AudioFx.applyPreset(p) } }
-                }
-                fx.bands.forEach { b ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (b.centerFreqHz >= 1000) "%.1f kHz".format(b.centerFreqHz / 1000f) else "${b.centerFreqHz} Hz", Modifier.width(66.dp), style = MaterialTheme.typography.labelMedium)
-                        Slider(b.levelMb.toFloat(), { AudioFx.setBand(b.index, it.roundToInt()) }, Modifier.weight(1f), fx.enabled, fx.minMb.toFloat()..fx.maxMb.toFloat(), colors = colors)
-                        Text("%+d dB".format((b.levelMb / 100f).roundToInt()), Modifier.width(48.dp), style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Reforço", Modifier.width(66.dp), style = MaterialTheme.typography.labelMedium)
-                    Slider(fx.bass.toFloat(), { AudioFx.setBass(it.roundToInt()) }, Modifier.weight(1f), fx.enabled, 0f..1000f, colors = colors)
-                    Text("${fx.bass / 10}%", Modifier.width(48.dp), style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
     }
 }

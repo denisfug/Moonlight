@@ -1,6 +1,18 @@
 package com.moonlight.android.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -71,20 +83,51 @@ fun BottomChrome(
             MiniPlayer(state, position, onOpenPlayer, onToggle, onNext)
             HorizontalDivider(thickness = if (liquid != null) 1.dp else 2.dp, color = if (liquid != null) r.ink.copy(alpha = 0.16f) else r.ink)
         }
-        Row(Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            tabs.forEach { t ->
-                val on = t.route == route
+        TabRow(route, liquid != null || haze != null, onTab)
+    }
+}
+
+/** As abas, com uma pílula só, que desliza. Segurando e arrastando, ela acompanha o dedo e abre a aba onde parar. */
+@Composable
+private fun TabRow(route: String?, glass: Boolean, onTab: (String) -> Unit) {
+    val r = LocalRetro.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val here = tabs.indexOfFirst { it.route == route }
+    val at = remember { Animatable(here.coerceAtLeast(0).toFloat()) }
+    var dragging by remember { mutableStateOf(false) }
+    val grow by animateFloatAsState(if (dragging) 1f else 0f, spring(0.6f, 500f), label = "pilula")
+    val open by rememberUpdatedState(onTab)
+    LaunchedEffect(here) { if (here >= 0 && !dragging) at.animateTo(here.toFloat(), spring(0.72f, 420f)) }
+    val near by remember { derivedStateOf { at.value.roundToInt() } }
+    LaunchedEffect(near) { if (dragging) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 6.dp).pointerInput(Unit) {
+            fun spot(x: Float) = (x / size.width * tabs.size - 0.5f).coerceIn(0f, tabs.size - 1f)
+            detectHorizontalDragGestures(
+                onDragStart = { p -> dragging = true; scope.launch { at.animateTo(spot(p.x), spring(0.8f, 900f)) } },
+                onDragEnd = { dragging = false; val to = at.value.roundToInt(); scope.launch { at.animateTo(to.toFloat(), spring(0.65f, 420f)) }; open(tabs[to].route) },
+                onDragCancel = { dragging = false }
+            ) { c, _ -> c.consume(); scope.launch { at.snapTo(spot(c.position.x)) } }
+        }
+    ) {
+        val cell = maxWidth / tabs.size
+        if (here >= 0 || dragging) Box(
+            Modifier.offset { with(density) { IntOffset((cell * at.value + (cell - 46.dp) / 2).roundToPx(), 9.dp.roundToPx()) } }
+                .graphicsLayer { scaleX = 1f + 0.34f * grow; scaleY = 1f + 0.3f * grow }
+                .size(46.dp, 28.dp).clip(PillShape)
+                .background(Yellow.copy(alpha = if (glass) 1f - 0.35f * grow else 1f)).border(2.dp, OnColor, PillShape)
+        )
+        Row(Modifier.fillMaxSize()) {
+            tabs.forEachIndexed { i, t ->
+                val on = (here >= 0 || dragging) && near == i
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp))
-                        .clickable(role = Role.Tab) { onTab(t.route) },
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).clickable(role = Role.Tab) { onTab(t.route) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                 ) {
-                    Box(
-                        Modifier.size(width = 46.dp, height = 28.dp).clip(PillShape)
-                            .background(if (on) Yellow else Color.Transparent)
-                            .then(if (on) Modifier.border(2.dp, OnColor, PillShape) else Modifier),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(t.icon, null, Modifier.size(19.dp), tint = if (on) OnColor else r.ink) }
+                    Box(Modifier.size(46.dp, 28.dp), Alignment.Center) { Icon(t.icon, null, Modifier.size(19.dp), tint = if (on) OnColor else r.ink) }
                     Text(t.label, style = MaterialTheme.typography.labelSmall, color = r.ink, maxLines = 1)
                 }
             }

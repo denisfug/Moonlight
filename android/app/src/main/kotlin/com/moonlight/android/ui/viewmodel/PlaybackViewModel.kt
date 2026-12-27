@@ -173,6 +173,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             )
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying && android.os.SystemClock.elapsedRealtime() < hush) return
             _state.value = _state.value.copy(
                 isPlaying = isPlaying, isLoading = _state.value.isLoading && !isPlaying,
                 error = if (isPlaying) null else _state.value.error
@@ -233,10 +234,20 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     fun retry() = withController { it.prepare(); it.play() }
 
+    private var hush = 0L
+
     fun togglePause() {
         val c = controller ?: return
         if (c.playerError != null) { retry(); return }
-        if (c.isPlaying) c.pause() else c.play()
+        // O botão muda na hora; o som some aos poucos no serviço.
+        if (_state.value.isPlaying) {
+            hush = android.os.SystemClock.elapsedRealtime() + 900
+            _state.value = _state.value.copy(isPlaying = false); c.pause()
+        } else {
+            hush = 0
+            if (c.isPlaying) _state.value = _state.value.copy(isPlaying = true)
+            c.play()
+        }
     }
 
     fun seekTo(positionMs: Long) {

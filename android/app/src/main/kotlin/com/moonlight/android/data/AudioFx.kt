@@ -25,16 +25,19 @@ enum class EqPreset(val label: String, val curve: List<Pair<Int, Float>>) {
     ELECTRONIC("Eletrônica", listOf(60 to 6f, 230 to 1f, 910 to -1f, 3600 to 3f, 14000 to 5f)),
     ACOUSTIC("Acústico", listOf(60 to 2f, 230 to 2f, 910 to 1f, 3600 to 3f, 14000 to 2f));
 
-    fun gainDbAt(freqHz: Int): Float {
-        val f = freqHz.coerceAtLeast(1)
-        if (f <= curve.first().first) return curve.first().second
-        if (f >= curve.last().first) return curve.last().second
-        val i = curve.indexOfLast { it.first <= f }
-        val (f0, g0) = curve[i]
-        val (f1, g1) = curve[i + 1]
-        val t = (ln(f.toFloat()) - ln(f0.toFloat())) / (ln(f1.toFloat()) - ln(f0.toFloat()))
-        return g0 + (g1 - g0) * t
-    }
+    fun gainDbAt(freqHz: Int): Float = curveAt(curve, freqHz)
+}
+
+/** Ganho numa frequência, ligando os pontos da curva na escala do ouvido (logarítmica). */
+fun curveAt(curve: List<Pair<Int, Float>>, freqHz: Int): Float {
+    val f = freqHz.coerceAtLeast(1)
+    if (f <= curve.first().first) return curve.first().second
+    if (f >= curve.last().first) return curve.last().second
+    val i = curve.indexOfLast { it.first <= f }
+    val (f0, g0) = curve[i]
+    val (f1, g1) = curve[i + 1]
+    val t = (ln(f.toFloat()) - ln(f0.toFloat())) / (ln(f1.toFloat()) - ln(f0.toFloat()))
+    return g0 + (g1 - g0) * t
 }
 
 data class AudioFxState(
@@ -44,8 +47,16 @@ data class AudioFxState(
     val minMb: Int = -1500,
     val maxMb: Int = 1500,
     val bass: Int = 0,               // 0..1000
-    val preset: EqPreset? = null
+    val preset: EqPreset? = null,
+    val low: Int = 0,                // graves, -10..10
+    val high: Int = 0,               // agudos, -10..10
+    /** Fone (ou alto-falante) que o ajuste automático usou. */
+    val auto: String? = null
 )
+
+/** Quanto cada frequência sente os botões de grave e de agudo (0 a 1). */
+fun lowShare(hz: Int): Float = 1f / (1f + Math.pow(hz / 250.0, 2.0).toFloat())
+fun highShare(hz: Int): Float = 1f - 1f / (1f + Math.pow(hz / 3500.0, 2.0).toFloat())
 
 /**
  * Equalizador + reforço de grave. Pertence ao serviço de reprodução, não à
@@ -57,6 +68,11 @@ object AudioFx {
     private val kLevels = stringPreferencesKey("eq_levels")
     private val kBass = intPreferencesKey("eq_bass")
     private val kPreset = stringPreferencesKey("eq_preset")
+    private val kLow = intPreferencesKey("eq_low")
+    private val kHigh = intPreferencesKey("eq_high")
+    private val kAuto = stringPreferencesKey("eq_auto")
+    /** A curva sem os botões de grave e agudo, por banda, em centésimos de dB. */
+    private val base = HashMap<Int, Int>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var ctx: Context? = null
@@ -85,8 +101,10 @@ object AudioFx {
             _state.value = AudioFxState(
                 available = true, enabled = on, bands = e.bands(),
                 minMb = e.levelRangeMb.first, maxMb = e.levelRangeMb.second, bass = bass,
-                preset = EqPreset.entries.firstOrNull { it.name == p[kPreset] }
+                preset = EqPreset.entries.firstOrNull { it.name == p[kPreset] },
+                low = p[kLow] ?: 0, high = p[kHigh] ?: 0, auto = p[kAuto]?.ifBlank { null }
             )
+            base.clear(); e.bands().forEach { base[it.index] = it.levelMb - tone(it.centerFreqHz) }
         }
     }
 
@@ -104,11 +122,39 @@ object AudioFx {
         save()
     }
 
-    fun setBand(index: Int, levelMb: Int) {
+    /** 10 no botão = 9 dB naquela ponta. */
+    private fun tone(hz: Int): Int = _state.value.let { ((it.low * lowShare(hz) + it.high * highShare(hz)) * 90).toInt() }
+
+    private fun rebuild() {
         val e = eq ?: return
-        runCatching { e.setBandLevel(index, levelMb) }
-        _state.value = _state.value.copy(bands = e.bands(), preset = null)
+        val st = _state.value
+        st.bands.forEach { b -> runCatching { e.setBandLevel(b.index, ((base[b.index] ?: 0) + tone(b.centerFreqHz)).coerceIn(st.minMb, st.maxMb)) } }
+        apply(true, st.bass)
+        _state.value = _state.value.copy(enabled = true, bands = e.bands())
         save()
+    }
+
+    fun setBand(index: Int, levelMb: Int) {
+        val b = _state.value.bands.firstOrNull { it.index == index } ?: return
+        base[index] = levelMb - tone(b.centerFreqHz)
+        _state.value = _state.value.copy(preset = null)
+        rebuild()
+    }
+
+    fun setTone(low: Int = _state.value.low, high: Int = _state.value.high) {
+        _state.value = _state.value.copy(low = low.coerceIn(-10, 10), high = high.coerceIn(-10, 10))
+        rebuild()
+    }
+
+    /** Aplica a correção de um fone. A média vira zero para não mudar o volume da música. */
+    fun applyAuto(name: String, curve: List<Pair<Int, Float>>) {
+        val st = _state.value
+        if (st.bands.isEmpty()) return
+        val gains = st.bands.associate { it.index to curveAt(curve, it.centerFreqHz) }
+        val mean = gains.values.average().toFloat()
+        gains.forEach { (i, g) -> base[i] = ((g - mean) * 100).toInt() }
+        _state.value = st.copy(preset = null, auto = name, low = 0, high = 0)
+        rebuild()
     }
 
     fun setBass(strength: Int) {
@@ -119,14 +165,10 @@ object AudioFx {
     }
 
     fun applyPreset(p: EqPreset) {
-        val e = eq ?: return
         val st = _state.value
-        st.bands.forEach { b ->
-            runCatching { e.setBandLevel(b.index, (p.gainDbAt(b.centerFreqHz) * 100).toInt().coerceIn(st.minMb, st.maxMb)) }
-        }
-        apply(true, st.bass)
-        _state.value = st.copy(enabled = true, bands = e.bands(), preset = p)
-        save()
+        st.bands.forEach { b -> base[b.index] = (p.gainDbAt(b.centerFreqHz) * 100).toInt() }
+        _state.value = st.copy(preset = p, auto = null)
+        rebuild()
     }
 
     private fun save() {
@@ -137,6 +179,7 @@ object AudioFx {
                 it[kEnabled] = s.enabled
                 it[kBass] = s.bass
                 it[kPreset] = s.preset?.name ?: ""
+                it[kLow] = s.low; it[kHigh] = s.high; it[kAuto] = s.auto.orEmpty()
                 it[kLevels] = s.bands.joinToString(",") { b -> "${b.index}:${b.levelMb}" }
             }
         }

@@ -267,6 +267,20 @@ if "[arrastar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_o
     launch(); swipe(1700, 700); tap("Primeira Volta"); time.sleep(4); back(); time.sleep(1)
     drag("Rastro", 250, 900, "04_fila"); shot("05_na_fila"); time.sleep(1)
     note("fila:", re.findall(r"size=\d+|description=[^,]*", sh("dumpsys", "media_session"))[:6]); tap("Primeira Volta"); time.sleep(3); swipe(1800, 500); shot("06_player"); note("player:", texts(24))
+    def state(): return re.findall(r"state=PlaybackState \{state=[^,]*, position=\d+", sh("dumpsys", "media_session"))[:1]
+    launch(); swipe(700, 1700); tap("Primeira Volta"); time.sleep(3); back(); time.sleep(1)
+    adb("logcat", "-c"); vol = subprocess.Popen(["adb", "logcat", "-s", "Fade"], stdout=subprocess.PIPE, text=True)
+    n = [x for x in nodes() if x.get("content-desc") == "Pausar"]
+    if n:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n[0].get("bounds"))); X, Y = (x1 + x2) // 2, (y1 + y2) // 2
+        note("tocando", state()); sh("input", "tap", X, Y); note("logo apos pausar", state()); time.sleep(1.5); note("pausada", state(), [x.get("content-desc") for x in nodes() if x.get("content-desc") in ("Pausar", "Tocar")])
+        sh("input", "tap", X, Y); time.sleep(1.5); note("voltou", state(), [x.get("content-desc") for x in nodes() if x.get("content-desc") in ("Pausar", "Tocar")])
+        sh("input", "tap", X, Y); sh("input", "tap", X, Y); time.sleep(1.5); note("toque duplo", state(), [x.get("content-desc") for x in nodes() if x.get("content-desc") in ("Pausar", "Tocar")])
+    vol.kill()
+    sh("input", "motionevent", "DOWN", 130, 2230)
+    for k in range(1, 9): sh("input", "motionevent", "MOVE", 130 + 65 * k, 2230)
+    time.sleep(.6); shot("07_barra"); sh("input", "motionevent", "UP", 650, 2230); time.sleep(2); shot("08_soltou"); note("aba:", texts(4))
+    launch(); tap("Conta", last=True); time.sleep(1); swipe(1500, 900); tap("Som") or tap("Equalizador"); time.sleep(2); shot("09_som"); note("som:", texts(30)); tap("Ajustar para mim"); time.sleep(4); shot("10_auto"); note("auto:", texts(8)); tap("Escolher meu fone na lista"); time.sleep(6); tap("Marca e modelo do fone"); sh("input", "text", "akg%sk371"); time.sleep(2); shot("11_lista"); sh("input", "keyevent", 4); tap("AKG K371"); time.sleep(4); shot("12_fone"); note("fone:", texts(8)); swipe(1800, 500); shot("13_onda"); tap("Barras"); time.sleep(1); shot("14_barras")
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); raise SystemExit
 
 if "[baixar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:

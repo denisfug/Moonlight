@@ -36,11 +36,46 @@ class FadeEngine(private val player: ExoPlayer, private val reader: LoudnessRead
     private var falling = false
     private var lastTick = 0L
 
+    /** Volume pedido pela passagem entre faixas. O da pausa multiplica por cima. */
+    private var base = 1f
+        set(v) { field = v; push() }
+    private var soft = 1f
+    private var softTo = 1f
+    private var onSilent: (() -> Unit)? = null
+    /** Pausa pedida e ainda abaixando: para quem olha de fora já está pausada. */
+    val hushing: Boolean get() = onSilent != null
+
+    private fun push() { player.volume = base * soft * soft * (3 - 2 * soft) }
+
+    /** Abaixa aos poucos e só então pausa de verdade. */
+    fun softPause(pause: () -> Unit) {
+        if (!player.isPlaying) { onSilent = null; pause(); return }
+        onSilent = pause; softTo = 0f
+        lastTick = SystemClock.elapsedRealtime()
+        handler.removeCallbacks(tick); handler.post(tick)
+    }
+
+    /** Volta do silêncio subindo. No meio da pausa, só desiste dela. */
+    fun softPlay() {
+        onSilent = null; softTo = 1f
+        if (!player.isPlaying) { soft = 0f; push() }
+        lastTick = SystemClock.elapsedRealtime()
+        handler.removeCallbacks(tick); handler.post(tick)
+    }
+
+    private fun soften(dt: Long) {
+        if (soft == softTo) return
+        if (softTo > soft) { if (player.isPlaying) soft = (soft + dt / SOFT_UP_MS).coerceAtMost(1f) }
+        else soft = (soft - dt / SOFT_DOWN_MS).coerceAtLeast(0f)
+        push()
+        if (soft == 0f) onSilent?.let { onSilent = null; it() }
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             step()
             val left = plan?.let { it.outStartMs - player.currentPosition } ?: Long.MAX_VALUE
-            handler.postDelayed(this, if (riseMs > 0 || left < 400) 20L else 200L)
+            handler.postDelayed(this, if (riseMs > 0 || soft != softTo || left < 400) 20L else 200L)
         }
     }
 
@@ -60,9 +95,10 @@ class FadeEngine(private val player: ExoPlayer, private val reader: LoudnessRead
         val now = SystemClock.elapsedRealtime()
         val dt = now - lastTick
         lastTick = now
+        soften(dt)
         if (riseMs > 0) {
             if (player.isPlaying) risen += dt     // carregando ou pausada: espera
-            player.volume = fadeUp(risen.toFloat() / riseMs)
+            base = fadeUp(risen.toFloat() / riseMs)
             if (risen < riseMs) return
             riseMs = 0
             Log.i(TAG, "volume cheio")
@@ -86,7 +122,7 @@ class FadeEngine(private val player: ExoPlayer, private val reader: LoudnessRead
         if (!falling) { falling = true; Log.i(TAG, "baixando em ${pos}ms de ${duration}ms, medida=${p.measured}") }
         // O volume segue a posição da música: pausar ou travar no meio não desencontra nada.
         val t = (pos - p.outStartMs).toFloat() / p.lengthMs
-        player.volume = fadeDown(t)
+        base = fadeDown(t)
         if (t >= 1f) {
             falling = false
             ownSkip = true
@@ -96,11 +132,11 @@ class FadeEngine(private val player: ExoPlayer, private val reader: LoudnessRead
         }
     }
 
-    private fun rise(ms: Long) { riseMs = ms; risen = 0; player.volume = 0f }
+    private fun rise(ms: Long) { riseMs = ms; risen = 0; base = 0f }
 
     /** Voltou a barra para antes do fim, desligou a opção ou tirou a próxima da fila. */
     private fun stopFalling() {
-        if (falling) { falling = false; player.volume = 1f }
+        if (falling) { falling = false; base = 1f }
     }
 
     private fun measure(key: String, uri: String, nextUri: String, duration: Long) {
@@ -122,11 +158,13 @@ class FadeEngine(private val player: ExoPlayer, private val reader: LoudnessRead
         // Troca na mão começa na hora, só sem o estalo; se a faixa acabou sozinha, sobe normal.
         if (enabled && mediaItem != null && reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
             rise(if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) RISE_MS else TOUCH_MS)
-        else { riseMs = 0; player.volume = 1f }
+        else { riseMs = 0; base = 1f }
     }
 
     private companion object {
         const val TAG = "Fade"
+        const val SOFT_DOWN_MS = 480f
+        const val SOFT_UP_MS = 380f
         const val RISE_MS = 1300L
         const val TOUCH_MS = 200L
         const val MEASURE_AHEAD_MS = 50_000L
