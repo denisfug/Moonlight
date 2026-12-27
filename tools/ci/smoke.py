@@ -244,6 +244,31 @@ if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
     launch(); tap("Filmes", last=True); time.sleep(5); shot("64_continuar"); note("continuar:", texts(12))
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); web.kill(); raise SystemExit
 
+if "[arrastar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    adb("root"); time.sleep(4); adb("wait-for-device"); install("/tmp/old.apk"); launch(); time.sleep(4); sh("am", "force-stop", PKG)
+    db = f"/data/data/{PKG}/databases/moonlight.db"
+    def sql(q): return sh("sqlite3", db, f"'{q}'").strip()
+    sql('insert into playlist(name,createdAt) values("Minha playlist",1)')
+    for i in range(5): sql(f'insert into playlist_item(playlistId,title,artist,uri,position,addedAt) values(1,"Faixa {i}","Banda","youtube:abc{i}",{i},{i})')
+    sh(f"chown $(stat -c %u:%g {db}) {db}*; restorecon {db}*"); note("por cima:", adb("install", "-r", NEW).split()[-1:]); adb("logcat", "-c"); launch(); tap("Depois", tries=2)
+    tap("Playlists"); time.sleep(2); tap("Minha playlist"); time.sleep(3); shot("01_playlist"); note("antes:", texts(16))
+    def drag(name, x1, x2, hold=False):
+        b = [n for n in nodes() if n.get("text") == name]
+        if not b: note("SEM", name); return
+        y = int(re.findall(r"\d+", b[0].get("bounds"))[1]) + 30
+        if hold:
+            sh("input", "motionevent", "DOWN", x1, y)
+            for k in range(1, 6): sh("input", "motionevent", "MOVE", x1 + (x2 - x1) * k // 5, y)
+            time.sleep(1); shot(hold); sh("input", "motionevent", "UP", x2, y)
+        else: sh("input", "swipe", x1, y, x2, y, 350)
+        time.sleep(1.5)
+    drag("Faixa 1", 850, 150, "02_tirar"); shot("03_tirou"); note("tirou:", texts(16)); tap("Desfazer"); time.sleep(1); note("desfez:", texts(16))
+    drag("Faixa 2", 850, 150); time.sleep(6); note("banco:", sql("select title,synced from playlist_item"), sql("pragma user_version"))
+    launch(); swipe(1700, 700); tap("Primeira Volta"); time.sleep(4); back(); time.sleep(1)
+    drag("Rastro", 250, 900, "04_fila"); shot("05_na_fila"); time.sleep(1)
+    note("fila:", re.findall(r"size=\d+|description=[^,]*", sh("dumpsys", "media_session"))[:6]); tap("Primeira Volta"); time.sleep(3); swipe(1800, 500); shot("06_player"); note("player:", texts(24))
+    raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); raise SystemExit
+
 if "[baixar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     adb("root"); time.sleep(4); adb("wait-for-device"); install(NEW); sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS"); adb("logcat", "-c"); launch(); tap("Depois", tries=2)
     def disk(): return sh(f"du -sm /data/data/{PKG}/no_backup/filmes").split()[:1]

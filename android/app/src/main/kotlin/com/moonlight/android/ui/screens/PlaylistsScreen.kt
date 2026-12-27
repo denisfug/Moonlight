@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.moonlight.android.ui.components.*
+import kotlinx.coroutines.launch
 import com.moonlight.android.ui.viewmodel.playableItem
 import com.moonlight.android.ui.viewmodel.PlaylistViewModel
 
@@ -164,10 +165,23 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
     }
     if (editing && pl != null) PlaylistDialog("Editar playlist", pl.name, pl.about, { editing = false }) { n, a -> vm.edit(playlistId, n, a); editing = false }
 
+    val message by vm.lastMessage.collectAsStateWithLifecycle()
+    val bar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(playlistId) { vm.sync(playlistId) }
+    LaunchedEffect(message) { message?.let { vm.consumeMessage(); scope.launch { bar.showSnackbar(it) } } }
+    fun drop(entry: com.moonlight.android.data.PlaylistItemEntity) {
+        vm.removeItem(entry)
+        scope.launch {
+            bar.currentSnackbarData?.dismiss()
+            if (bar.showSnackbar("Saiu da playlist", "Desfazer", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) vm.putBack(entry)
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalChromeHeight.current)) {
         item {
             CollectionHeader(
-                pl?.name ?: "Playlist", if (items.size == 1) "1 música" else "${items.size} músicas", coverList(pl?.covers), items.isNotEmpty(),
+                pl?.name ?: "Playlist", (if (items.size == 1) "1 música" else "${items.size} músicas") + if (pl?.source.isNullOrBlank()) "" else ", acompanha o YouTube", coverList(pl?.covers), items.isNotEmpty(),
                 onPlay = { play(0) }, onShuffle = { play(items.indices.random(), true) }, about = pl?.about.orEmpty(),
                 top = {
                     RoundIconButton(Icons.Filled.ArrowBack, "Voltar", { navController.popBackStack() })
@@ -182,17 +196,19 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
             EmptyCard("Playlist vazia", "Procure uma música e toque no botão de adicionar.", "Buscar músicas", Icons.Filled.Search) { navController.navigate("search") }
         }
         itemsIndexed(items, key = { _, item -> item.id }, contentType = { _, _ -> "track" }) { index, entry ->
-            TrackRow(
-                entry.title, entry.artist, entry.albumArtUri, active = playback.uri == entry.uri,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), onClick = { play(index) }
-            ) {
+            SwipeTrack(
+                { pbVm.enqueue(playableItem(entry.uri, entry.title, entry.artist, entry.albumArtUri)) },
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp), { drop(entry) }
+            ) { TrackRow(entry.title, entry.artist, entry.albumArtUri, active = playback.uri == entry.uri, onClick = { play(index) }) {
                 if (arranging) {
                     IconButton({ vm.moveItem(items, index, -1) }, Modifier.size(40.dp), index > 0) { Icon(Icons.Filled.KeyboardArrowUp, "Mover para cima") }
                     IconButton({ vm.moveItem(items, index, 1) }, Modifier.size(40.dp), index < items.size - 1) { Icon(Icons.Filled.KeyboardArrowDown, "Mover para baixo") }
-                    IconButton({ vm.removeItem(entry.id) }, Modifier.size(40.dp)) { Icon(Icons.Filled.Close, "Remover") }
+                    IconButton({ drop(entry) }, Modifier.size(40.dp)) { Icon(Icons.Filled.Close, "Remover") }
                 }
-            }
+            } }
         }
+    }
+    SnackbarHost(bar, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChromeHeight.current))
     }
 }
 

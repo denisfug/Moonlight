@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 /** Playlists, favoritos, progresso e fontes num arquivo só. Contas e senhas ficam de fora. */
 object Backup {
     @Serializable data class Song(val title: String, val artist: String, val uri: String, val cover: String? = null)
-    @Serializable data class Album(val name: String, val about: String = "", val songs: List<Song>)
+    @Serializable data class Album(val name: String, val about: String = "", val songs: List<Song>, val source: String = "")
     @Serializable data class Heard(val title: String, val artist: String, val uri: String, val cover: String? = null, val at: Long, val ms: Long)
     @Serializable data class File(val moonlight: Int = 1, val playlists: List<Album>, val library: String, val addons: List<String>, val music: List<String>, val heard: List<Heard> = emptyList())
 
@@ -18,7 +18,7 @@ object Backup {
     suspend fun export(context: Context): String {
         val db = MoonlightDatabase.get(context)
         val lists = db.playlistDao().playlists().first().map { p ->
-            Album(p.name, p.about, db.playlistDao().itemsOf(p.id).first().map { Song(it.title, it.artist, it.uri, it.albumArtUri) })
+            Album(p.name, p.about, db.playlistDao().itemsOf(p.id).first().map { Song(it.title, it.artist, it.uri, it.albumArtUri) }, p.source)
         }
         return json.encodeToString(File.serializer(), File(1, lists, LibraryRepository(db.libraryDao()).exportJson(),
             db.addonSourceDao().observeAll().first().map { it.manifestUrl },
@@ -37,6 +37,7 @@ object Backup {
             val id = lists.findOrCreate(p.name)
             if (isNew && p.about.isNotBlank()) lists.edit(id, p.name, p.about)
             songs += p.songs.count { lists.addTrack(id, it.title, it.artist, it.uri, it.cover) }
+            if (p.source.isNotBlank()) PlaylistSync.follow(context, id, p.source, p.songs.map { it.uri })
         }
         LibraryRepository(db.libraryDao()).mergeFrom(f.library)
         val old = db.musicHistoryDao().all().map { it.playedAt }.toSet()

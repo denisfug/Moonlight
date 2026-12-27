@@ -22,7 +22,11 @@ data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val createdAt: Long = System.currentTimeMillis(),
-    @androidx.room.ColumnInfo(defaultValue = "") val about: String = ""
+    @androidx.room.ColumnInfo(defaultValue = "") val about: String = "",
+    /** De onde a playlist é acompanhada: "yt:ID" (link público) ou "ytme:ID" (da conta). Vazio = só do app. */
+    @androidx.room.ColumnInfo(defaultValue = "") val source: String = "",
+    /** Músicas tiradas aqui no app, uma por linha: não voltam na próxima conferida. */
+    @androidx.room.ColumnInfo(defaultValue = "") val hidden: String = ""
 )
 
 @Entity(tableName = "playlist_item")
@@ -34,7 +38,9 @@ data class PlaylistItemEntity(
     val uri: String,
     val albumArtUri: String? = null,
     val position: Int = 0,
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
+    /** Veio da playlist acompanhada. O que a pessoa pôs aqui à mão nunca sai sozinho. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val synced: Boolean = false
 )
 
 data class PlaylistWithCount(
@@ -42,6 +48,7 @@ data class PlaylistWithCount(
     val name: String,
     val createdAt: Long,
     val about: String,
+    val source: String,
     val trackCount: Int,
     /** Capas das primeiras músicas, separadas por quebra de linha. */
     val covers: String?
@@ -51,7 +58,7 @@ data class PlaylistWithCount(
 interface PlaylistDao {
     @Query(
         """
-        SELECT p.id as id, p.name as name, p.createdAt as createdAt, p.about as about,
+        SELECT p.id as id, p.name as name, p.createdAt as createdAt, p.about as about, p.source as source,
                (SELECT COUNT(*) FROM playlist_item i WHERE i.playlistId = p.id) as trackCount,
                (SELECT GROUP_CONCAT(art, char(10)) FROM (SELECT DISTINCT albumArtUri as art FROM playlist_item i
                  WHERE i.playlistId = p.id AND albumArtUri IS NOT NULL ORDER BY position LIMIT 4)) as covers
@@ -69,6 +76,24 @@ interface PlaylistDao {
 
     @Query("SELECT id FROM playlist WHERE name = :name LIMIT 1")
     suspend fun idByName(name: String): Long?
+
+    @Query("SELECT * FROM playlist WHERE id = :id LIMIT 1")
+    suspend fun byId(id: Long): PlaylistEntity?
+
+    @Query("SELECT id FROM playlist WHERE source != ''")
+    suspend fun followed(): List<Long>
+
+    @Query("SELECT * FROM playlist_item WHERE playlistId = :playlistId")
+    suspend fun itemsNow(playlistId: Long): List<PlaylistItemEntity>
+
+    @Query("UPDATE playlist SET source = :source WHERE id = :id")
+    suspend fun setSource(id: Long, source: String)
+
+    @Query("UPDATE playlist SET hidden = :hidden WHERE id = :id")
+    suspend fun setHidden(id: Long, hidden: String)
+
+    @Query("UPDATE playlist_item SET synced = 1 WHERE playlistId = :playlistId AND uri = :uri")
+    suspend fun markSynced(playlistId: Long, uri: String)
 
     @Insert
     suspend fun insertPlaylist(playlist: PlaylistEntity): Long
@@ -135,7 +160,17 @@ class PlaylistRepository(private val dao: PlaylistDao) {
         return true
     }
 
-    suspend fun removeItem(itemId: Long) = dao.removeItem(itemId)
+    suspend fun removeItem(item: PlaylistItemEntity) {
+        dao.removeItem(item.id)
+        val p = dao.byId(item.playlistId) ?: return
+        if (item.synced && p.source.isNotBlank()) dao.setHidden(p.id, (p.hidden.lines() + item.uri).filter { it.isNotBlank() }.distinct().joinToString("\n"))
+    }
+
+    /** Desfaz uma remoção, no mesmo lugar da lista. */
+    suspend fun putBack(item: PlaylistItemEntity) {
+        dao.insertItem(item.copy(id = 0))
+        dao.byId(item.playlistId)?.let { p -> dao.setHidden(p.id, p.hidden.lines().filter { it.isNotBlank() && it != item.uri }.joinToString("\n")) }
+    }
 
     /** Troca a posição de duas faixas (usado por "mover para cima/baixo" na UI). */
     suspend fun swapPositions(a: PlaylistItemEntity, b: PlaylistItemEntity) {

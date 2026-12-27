@@ -15,6 +15,7 @@ import com.moonlight.android.data.online.CatalogCard
 import com.moonlight.android.data.online.MusicCatalog
 import com.moonlight.android.data.online.MusicShelf
 import com.moonlight.android.data.online.MusicSources
+import com.moonlight.android.data.PlaylistSync
 import com.moonlight.android.data.online.OnlineMusic
 import com.moonlight.android.data.online.OnlinePlaylist
 import com.moonlight.android.data.online.OnlineTrack
@@ -127,7 +128,9 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
         if (pl.tracks.isEmpty()) return "\"${pl.name}\" está vazia"
         val id = playlistsRepo.findOrCreate(pl.name)
         val added = pl.tracks.count { playlistsRepo.addTrack(id, it.title, it.artist, it.uri, it.coverUrl) }
-        return if (added == 0) "\"${pl.name}\" já estava importada" else "\"${pl.name}\": $added músicas em Playlists"
+        if (pl.source.isNotBlank()) PlaylistSync.follow(getApplication(), id, pl.source, pl.tracks.map { it.uri })
+        val follows = if (pl.source.isNotBlank()) ". O que mudar no YouTube muda aqui" else ""
+        return (if (added == 0) "\"${pl.name}\" já estava importada" else "\"${pl.name}\": $added músicas em Playlists") + follows
     }
 
     private fun work(start: String?, block: suspend () -> String?) {

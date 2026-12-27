@@ -56,6 +56,7 @@ class MoonlightPlaybackService : MediaSessionService() {
 
         scope.launch { OnlineMusic.warmUp() }
         fade = FadeEngine(player, LoudnessReader(applicationContext, dataSource()), scope).also { it.start() }
+        player.setShuffleOrder(QueueOrder())
         log = ListenLog(applicationContext, player, scope).also { it.start() }
         scope.launch { AppPrefs(this@MoonlightPlaybackService).autoMix.collect { fade.enabled = it } }
 

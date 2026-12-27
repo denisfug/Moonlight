@@ -179,8 +179,9 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
             result.onSuccess { list ->
                 val repo = PlaylistRepository(MoonlightDatabase.get(app).playlistDao())
                 val id = repo.findOrCreate(pl.title)
-                val added = list.count { repo.addTrack(id, it.title, "", it.metadataRef, it.thumbnailUrl) }
-                _importMessage.value = "\"${pl.title}\": $added faixas adicionadas em Playlists"
+                val added = list.count { repo.addTrack(id, it.title, it.artist, it.metadataRef, it.thumbnailUrl) }
+                com.moonlight.android.data.PlaylistSync.follow(app, id, "ytme:${pl.id}", list.map { it.metadataRef })
+                _importMessage.value = "\"${pl.title}\": $added músicas em Playlists. O que mudar no YouTube muda aqui"
             }.onFailure { _importMessage.value = "Não deu para importar: ${it.message}" }
         }
     }

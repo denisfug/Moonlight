@@ -71,6 +71,8 @@ public final class YtBridge {
         public final String name;
         public final List<Track> tracks;
 
+        public boolean complete = true;
+
         PlaylistData(final String name, final List<Track> tracks) {
             this.name = name;
             this.tracks = tracks;
@@ -126,7 +128,9 @@ public final class YtBridge {
             }
             next = page.getNextPage();
         }
-        return new PlaylistData(info.getName(), out);
+        final PlaylistData data = new PlaylistData(info.getName(), out);
+        data.complete = !Page.isValid(next);
+        return data;
     }
 
     /** Melhor áudio direto (sem vídeo) para um ID do YouTube. */

@@ -165,7 +165,7 @@ fun ArtistScreen(nav: NavController, id: String?, name: String?) {
         if (a.songs.isNotEmpty()) {
             item { SectionTitle("Mais tocadas", side, if (a.songsId != null) "Ver todas" else null) { nav.navigate("collection/${a.songsId}") } }
             itemsIndexed(a.songs, contentType = { _, _ -> "track" }) { i, t ->
-                TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, side.padding(vertical = 4.dp), onClick = { play(a.songs, i) })
+                SwipeTrack({ vm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) { TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, onClick = { play(a.songs, i) }) }
             }
         }
         if (mine.isNotEmpty()) {
@@ -224,8 +224,9 @@ fun CollectionScreen(nav: NavController, id: String, params: String?) {
         }
         item { MessageCard(side) }
         itemsIndexed(c.tracks, contentType = { _, _ -> "track" }) { i, t ->
-            TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, side.padding(vertical = 4.dp),
-                if (t.durationMs > 0) formatMs(t.durationMs) else null, { play(i) })
+            SwipeTrack({ vm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) {
+                TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, meta = if (t.durationMs > 0) formatMs(t.durationMs) else null, onClick = { play(i) })
+            }
         }
         shelves(c.shelves, nav) { v -> vm.playQueue(listOf(OnlineTrack(v.title, c.artist, "${OnlineMusic.YT}:${v.id}", v.cover).toMediaItem())); nav.navigate("player") }
     }

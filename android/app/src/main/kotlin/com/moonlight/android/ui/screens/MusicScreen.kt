@@ -135,13 +135,13 @@ fun MusicScreen(navController: NavController) {
             }
         }
         itemsIndexed(shown, key = { _, t -> t.id }, contentType = { _, _ -> "track" }) { i, t ->
-            TrackRow(
+            SwipeTrack({ pbVm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) { TrackRow(
                 t.title, if (TrackMeta.isUnknown(t.artist)) "Artista desconhecido" else t.artist, t.albumArtUri?.toString(),
                 active = playback.uri == t.uri.toString(), meta = formatMs(t.durationMs),
-                modifier = side.padding(vertical = 4.dp), onClick = { playFrom(i) }
+                onClick = { playFrom(i) }
             ) {
                 IconButton(onClick = { adding = t }) { Icon(Icons.Filled.PlaylistAdd, "Adicionar à playlist") }
-            }
+            } }
         }
     }
 }

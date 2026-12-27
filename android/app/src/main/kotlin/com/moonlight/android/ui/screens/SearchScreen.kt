@@ -69,28 +69,32 @@ fun SearchScreen(navController: NavController) {
             }
         }
         itemsIndexed(s.results, contentType = { _, _ -> "track" }) { i, t ->
+            SwipeTrack({ pbVm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) {
             TrackRow(
                 t.title, t.artist, t.coverUrl, active = playback.uri == t.uri,
                 meta = if (t.durationMs > 0) formatMs(t.durationMs) else null,
-                modifier = side.padding(vertical = 4.dp),
+                modifier = Modifier,
                 onClick = {
                     pbVm.playQueue(s.results.map { it.toMediaItem() }, i)
                     navController.navigate("player")
                 }
             ) { IconButton(onClick = { adding = t }) { Icon(Icons.Filled.PlaylistAdd, "Adicionar à playlist") } }
+            }
         }
         s.others.forEach { shelf ->
             item { SectionTitle(shelf.source, side) }
             itemsIndexed(shelf.tracks, contentType = { _, _ -> "track" }) { i, t ->
+                SwipeTrack({ pbVm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) {
                 TrackRow(
                     t.title, t.artist, t.coverUrl, active = playback.uri == t.uri,
                     meta = if (t.durationMs > 0) formatMs(t.durationMs) else null,
-                    modifier = side.padding(vertical = 4.dp),
+                    modifier = Modifier,
                     onClick = {
                         pbVm.playQueue(shelf.tracks.map { it.toMediaItem() }, i)
                         navController.navigate("player")
                     }
                 ) { IconButton(onClick = { adding = t }) { Icon(Icons.Filled.PlaylistAdd, "Adicionar à playlist") } }
+                }
             }
         }
     }

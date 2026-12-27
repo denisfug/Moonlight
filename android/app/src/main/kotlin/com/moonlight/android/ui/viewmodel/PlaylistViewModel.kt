@@ -47,8 +47,22 @@ class PlaylistViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun removeItem(itemId: Long) {
-        viewModelScope.launch { repo.removeItem(itemId) }
+    fun removeItem(item: PlaylistItemEntity) {
+        viewModelScope.launch { repo.removeItem(item) }
+    }
+
+    fun putBack(item: PlaylistItemEntity) {
+        viewModelScope.launch { repo.putBack(item) }
+    }
+
+    /** Confere a playlist no YouTube ao abrir. Sem internet, fica como está. */
+    fun sync(playlistId: Long) {
+        viewModelScope.launch {
+            val c = runCatching { com.moonlight.android.data.PlaylistSync.one(getApplication(), playlistId) }.getOrNull() ?: return@launch
+            if (c.added + c.removed > 0) _lastMessage.value = listOfNotNull(
+                if (c.removed > 0) "${c.removed} saíram" else null, if (c.added > 0) "${c.added} entraram" else null
+            ).joinToString(" e ") + ", igual no YouTube"
+        }
     }
 
     /** Move a faixa no índice [index] uma posição para cima (-1) ou para baixo (+1). */

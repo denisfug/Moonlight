@@ -1,5 +1,3 @@
-- Baixar filmes e episódios: dá para assistir enquanto baixa e também sem internet
-- Limite de 3 GB, e o app apaga sozinho 1 dia depois que você termina, ou com 7 dias parado
-- Baixa só no Wi-Fi, a não ser que você mude em Baixados
-- TV ao vivo: canais públicos passam no app, e os comerciais abrem no site ou app da emissora
-- Corrigida a imagem esticada ou cortada nos vídeos no Android 14 em diante
+- Arraste a música para a direita para pôr na fila, ou para a esquerda para tirar da playlist (dá para desfazer)
+- Playlists do YouTube acompanhadas: o que sai ou entra lá muda aqui também
+- A fila funciona certo mesmo no aleatório

@@ -19,7 +19,8 @@ data class OnlineTrack(
     val durationMs: Long = 0
 )
 
-data class OnlinePlaylist(val name: String, val tracks: List<OnlineTrack>)
+/** [source] preenchido = dá para acompanhar as mudanças. [complete] falso = lista grande demais, veio só o começo. */
+data class OnlinePlaylist(val name: String, val tracks: List<OnlineTrack>, val source: String = "", val complete: Boolean = true)
 
 /**
  * Música online. Duas formas de URI, resolvidas só na hora de tocar:
@@ -39,7 +40,8 @@ object OnlineMusic {
 
     suspend fun playlist(url: String): OnlinePlaylist = withContext(Dispatchers.IO) {
         val p = YtBridge.playlist(normalizePlaylistUrl(url))
-        OnlinePlaylist(p.name, p.tracks.map { it.toOnline() })
+        val id = Regex("[?&]list=([\\w-]+)").find(url)?.groupValues?.get(1)
+        OnlinePlaylist(p.name, p.tracks.map { it.toOnline() }, id?.let { "yt:$it" }.orEmpty(), p.complete)
     }
 
     private fun YtBridge.Track.toOnline() = OnlineTrack(

@@ -134,6 +134,16 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         _upNext.value = out
     }
 
+    /** Quantas a pessoa pôs na fila e ainda não tocaram: a próxima entra depois delas. */
+    private var queued = 0
+    private var lastIndex = 0
+
+    /** Toca depois da atual, na ordem em que foi pedido. */
+    fun enqueue(item: MediaItem) = withController { c ->
+        if (c.mediaItemCount == 0) playQueue(listOf(item))
+        else { c.addMediaItem((c.currentMediaItemIndex + 1 + queued).coerceAtMost(c.mediaItemCount), item); queued++ }
+    }
+
     /** Pula para uma faixa mostrada em "A seguir". */
     fun playFromQueue(item: MediaItem) = withController { c ->
         val i = (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it) == item }
@@ -144,6 +154,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     private val playerListener = object : Player.Listener {
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = refreshQueue()
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val index = controller?.currentMediaItemIndex ?: 0
+            queued = if (index == lastIndex + 1) (queued - 1).coerceAtLeast(0) else 0
+            lastIndex = index
             val item = mediaItem ?: return
             _state.value = _state.value.copy(uri = item.mediaId, durationMs = 0, error = null)
             _position.value = 0
@@ -210,6 +223,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             uri = first.mediaId, isLoading = true, error = null, durationMs = 0
         )
         _position.value = 0
+        queued = 0; lastIndex = index
         withController { c ->
             c.setMediaItems(items, index, 0L)
             c.prepare()

@@ -31,7 +31,8 @@ data class YouTubePlaylist(
 data class YouTubePlaylistItem(
     val videoId: String,
     val title: String,
-    val thumbnailUrl: String
+    val thumbnailUrl: String,
+    val artist: String = ""
 ) {
     val metadataRef: String get() = "youtube:$videoId"
 }
@@ -133,7 +134,7 @@ class YouTubePlaylistsApi(
                     val thumbs = snippet["thumbnails"]?.jsonObject
                     val thumb = (thumbs?.get("high") ?: thumbs?.get("medium") ?: thumbs?.get("default"))
                         ?.jsonObject?.get("url")?.jsonPrimitive?.content ?: ""
-                    YouTubePlaylistItem(videoId, title, thumb)
+                    YouTubePlaylistItem(videoId, title, thumb, snippet["videoOwnerChannelTitle"]?.jsonPrimitive?.content.orEmpty().removeSuffix(" - Topic"))
                 }
                 all += result
                 pageToken = root["nextPageToken"]?.jsonPrimitive?.content
