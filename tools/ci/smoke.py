@@ -262,13 +262,34 @@ if "[barra]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
         sh("input", "motionevent", "UP", 130, 2230); time.sleep(2)
         for i in range(20): sh("input", "swipe", 130 + 200 * (i % 5), 2230, 950 - 200 * (i % 5), 2230, 120)
         time.sleep(3); note(f"{tag}: memoria {m0} -> {mem()} KB, processador {cpu() - c0:.0f} ms, vivo={sh('pidof', PKG).strip() == pid}"); frames(tag); dead(); adb("logcat", "-c")
+    # Celular de verdade: 700 músicas com capas já guardadas e várias fontes de filmes.
+    adb("root"); time.sleep(4); adb("wait-for-device")
+    os.makedirs("/tmp/muitas/Music/Muitas", exist_ok=True)
+    for i in range(700):
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/base.mp3", "-c", "copy", "-metadata", f"title=Faixa numero {i}", "-metadata", f"artist=Banda {i % 40}", "-metadata", f"album=Disco {i % 60}", f"/tmp/muitas/Music/Muitas/f{i}.mp3"])
+    adb("push", "/tmp/muitas/Music/Muitas", "/sdcard/Music/"); sh("content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(10)
+    capas = "<map>" + "".join(f'<string name="Faixa numero {i}|Banda {i % 40}">https://picsum.photos/seed/{i}/500/500</string>' for i in range(700)) + "</map>"
+    open("/tmp/capas.xml", "w").write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n" + capas)
+    def cheio():
+        launch(); tap("Depois", tries=2)
+        for l in ("v3-cinemeta.strem.io/manifest.json", "7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/manifest.json", "stremio.fenixflix.com/manifest.json"):
+            sh("am", "start", "-a", "android.intent.action.VIEW", "-d", "stremio://" + l, PKG); time.sleep(3); tap("Adicionar"); time.sleep(8)
+        note("fontes:", texts(20)); sh("am", "force-stop", PKG); d = f"/data/data/{PKG}/shared_prefs"
+        adb("push", "/tmp/capas.xml", d + "/capas.xml"); sh(f"chown $(stat -c %u:%g {d}) {d}/capas.xml; chmod 660 {d}/capas.xml; restorecon {d}/capas.xml")
+        launch(); tap("Filmes", last=True); time.sleep(8); swipe(1500, 700); shot("filmes_cheio"); tap("Séries", last=True); time.sleep(6)
+    def na_hora(tag):
+        """Abre e já mexe na barra, como quem tem pressa."""
+        sh("am", "force-stop", PKG); adb("logcat", "-c"); sh("am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); time.sleep(3.5); c0 = cpu()
+        for i in range(25): sh("input", "swipe", 130 + 200 * (i % 5), 2230, 950 - 200 * (i % 4), 2230, 250)
+        time.sleep(6); t = adb("logcat", "-d", "-s", "Choreographer"); note(f"{tag} logo ao abrir: processador {cpu() - c0:.0f} ms, maior engasgo {max([0] + [int(x) for x in re.findall(r'Skipped (\d+) frames', t)])} quadros", mem(), dead())
     for apk, name in (("/tmp/ultima.apk", "antes"), (NEW, "nova")):
         if not os.path.exists(apk): continue
-        install(apk); setup(); adb("logcat", "-c"); launch(); tap("Depois", tries=1); tap("Primeira Volta"); time.sleep(3); back()
+        install(apk); cheio(); na_hora(name); na_hora(name); adb("logcat", "-c"); launch(); tap("Embaralhar"); time.sleep(3); back()
         for glass in ("Desfocada", "Líquida", "Normal"):
             launch(); tap("Conta", last=True); find("Tema, barra e abertura"); tap("Tema, barra e abertura"); time.sleep(1); find(glass)
             if not tap(glass): note(texts(40))
             note(name, glass, dead()); back(); tap("Filmes", last=True); time.sleep(4); bully(f"{name} {glass}")
+        na_hora(name)
         # trocar de material sem parar
         launch(); tap("Conta", last=True); find("Tema, barra e abertura"); tap("Tema, barra e abertura"); time.sleep(1); find("Líquida")
         for i in range(8):

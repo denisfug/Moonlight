@@ -59,20 +59,24 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val app = getApplication<Application>()
         val saved = app.getSharedPreferences("capas", 0)
         fun has(u: Uri?) = u != null && runCatching { app.contentResolver.openInputStream(u)?.use { it.read() >= 0 } ?: false }.getOrDefault(false)
-        fun put(t: LocalTrack, url: String) { _tracks.value = _tracks.value.map { if (it.id == t.id) it.copy(albumArtUri = Uri.parse(url)) else it } }
-        val missing = _tracks.value.filter { !TrackMeta.isUnknown(it.artist) && !has(it.albumArtUri) }
+        fun put(urls: Map<Long, String>) { if (urls.isNotEmpty()) _tracks.value = _tracks.value.map { t -> urls[t.id]?.let { t.copy(albumArtUri = Uri.parse(it)) } ?: t } }
+        val without = _tracks.value.filter { !TrackMeta.isUnknown(it.artist) && !has(it.albumArtUri) }
+        // As capas já conhecidas entram todas de uma vez: uma por uma, a lista inteira se refazia a cada música.
+        put(without.mapNotNull { t -> saved.getString("${t.title}|${t.artist}", null)?.takeIf { it.isNotEmpty() }?.let { t.id to it } }.toMap())
+        val missing = without.filter { !saved.contains("${it.title}|${it.artist}") }
+        val fresh = HashMap<Long, String>()
         var fails = 0
         for (t in missing) {
             val key = "${t.title}|${t.artist}"
-            val known = saved.getString(key, null)
-            if (known != null) { if (known.isNotEmpty()) put(t, known); continue }
-            if (fails > 2) continue      // sem internet: tenta na próxima vez
+            if (fails > 2) break      // sem internet: tenta na próxima vez
             val found = runCatching { OnlineMusic.search(key.replace('|', ' ')) }.onFailure { fails++ }.getOrNull() ?: continue
             val url = found.take(5).firstOrNull { sameSong(it.title, it.artist, t.title, t.artist) }?.coverUrl.orEmpty()
             saved.edit().putString(key, url).apply()
-            if (url.isNotEmpty()) put(t, url)
+            if (url.isNotEmpty()) fresh[t.id] = url
+            if (fresh.size >= 10) { put(fresh.toMap()); fresh.clear() }
             kotlinx.coroutines.delay(400)
         }
+        put(fresh)
     }
 
     private fun queryTracks(): List<LocalTrack> {

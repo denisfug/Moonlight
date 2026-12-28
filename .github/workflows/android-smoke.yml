@@ -44,10 +44,11 @@ jobs:
           # 60 s: cai de 45 a 52 s e termina com 8 s de silencio. A proxima comeca com 2 s de silencio.
           ffmpeg -loglevel error -y -f lavfi -i "sine=440:duration=60" -af "volume=4,afade=t=out:st=45:d=7" "/tmp/mp3/Coldplay - Primeira Volta (Lyrics).mp3"
           ffmpeg -loglevel error -y -f lavfi -i "sine=660:duration=60" -af "volume=4,adelay=2000:all=1" "/tmp/mp3/Coldplay - Segunda Volta.mp3"
+          ffmpeg -loglevel error -y -f lavfi -i "sine=440:duration=31" -b:a 32k /tmp/base.mp3
           mkdir -p /tmp/web && ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=640x360:rate=25:duration=90" -f lavfi -i "sine=300:duration=90" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -movflags +faststart /tmp/web/filme.mp4
           ffmpeg -loglevel error -y -f lavfi -i "sine=550:duration=40" "/tmp/mp3/Cometa - Rastro.mp3"
       - name: APK anterior (comparar fluidez)
-        run: git fetch -q origin ci-old-apk && git show FETCH_HEAD:old.apk > /tmp/old.apk; git log -1 --format=%B | grep -q '\[barra\]' && git fetch -q origin ci-shots && git show FETCH_HEAD:app-release.apk > /tmp/ultima.apk
+        run: git fetch -q origin ci-old-apk && git show FETCH_HEAD:old.apk > /tmp/old.apk; git log -1 --format=%B | grep -q '\[barra\]' && git show FETCH_HEAD:ultima.apk > /tmp/ultima.apk
         continue-on-error: true
       - name: Emulador
         uses: reactivecircus/android-emulator-runner@v2
