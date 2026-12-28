@@ -151,6 +151,8 @@ TEST(app_navigation_headless)
     h.press(BtnR2);                         // next section
     CHECK(h.app.section() == Section::Library);
     h.press(BtnR2);
+    CHECK(h.app.section() == Section::Games);
+    h.press(BtnR2);
     CHECK(h.app.section() == Section::Settings);
     h.app.playVideo("/data/moonlight/videos/x.mp4", "x");   // PC build: no video engine -> explained
     CHECK(h.app.modalOpen());

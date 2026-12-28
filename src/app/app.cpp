@@ -26,6 +26,7 @@ const NavItem kNav[] = {
     {Section::Movies, Icon::Film, "Filmes"},
     {Section::Series, Icon::Series, "Séries"},
     {Section::Library, Icon::Library, "Biblioteca"},
+    {Section::Games, Icon::Games, "Jogos"},
     {Section::Settings, Icon::Settings, "Ajustes"},
 };
 }  // namespace
@@ -82,6 +83,7 @@ bool App::init(std::string *error)
         if (display_->ok()) bold_->setDisplay(display_.get(), 26);
     }
     if (platform.fs().readFile(platform.assetDir() + "/logo.png", logo, 1 << 20)) decodeImage(logo, 76, 76, logo_);
+    if (platform.fs().readFile(platform.assetDir() + "/logo-claro.png", logo, 1 << 20)) decodeImage(logo, 76, 76, logoLight_);
     fonts = {regular_.get(), bold_.get()};
     platform.afterAssetsLoaded();
     platform.fs().makeDirs(platform.dataDir());
@@ -183,7 +185,9 @@ void App::loadSettings()
     settings.openverse = j["openverse"].asBool(true);
     settings.ytmusic = j["ytmusic"].asBool(desktop());
     settings.jiosaavn = !onDevice();   // names and covers only: nothing in it plays here
-    settings.volume = int(j["volume"].asInt(80));
+    settings.volume = platform.name() == "ps4" ? 100 : int(j["volume"].asInt(80));   // on the TV, the remote does it
+    settings.light = j["light"].asBool(false);
+    theme::use(settings.light);
     // Load YTMusic auth session (never logged)
     ytauth::loadSession(store, ytSession);
     // Moonlight Account local: gera accountId/deviceId estáveis na primeira
@@ -204,6 +208,7 @@ void App::saveSettings()
     j.set("openverse", Json::boolean(settings.openverse));
     j.set("ytmusic", Json::boolean(settings.ytmusic));
     j.set("volume", Json::number(settings.volume));
+    j.set("light", Json::boolean(settings.light));
     store.save("settings.json", j);
 }
 
@@ -816,18 +821,19 @@ Section App::step(Section from, int dir) const
 void App::drawSidebar(Canvas &c)
 {
     const int w = theme::SidebarW, cx = w / 2;
-    c.fillRect(0, 0, w, theme::H, theme::Deep);
-    c.drawImage(logo_, cx - logo_.w / 2, 34);
-    int y = 168;
+    c.fillRect(0, 0, w, theme::H, theme::now.Deep);
+    const Image &logo = theme::isLight ? logoLight_ : logo_;
+    c.drawImage(logo, cx - logo.w / 2, 34);
+    int y = 146;
     for (const auto &it : kNav) {
         if (it.s == Section::Settings) y = theme::H - 148;
         const bool cur = it.s == section_, foc = sidebarFocus_ && int(it.s) == sidebarSel_;
         Rect r{12, y, w - 24, 100};
         if (foc) drawFocusRing(c, {r.x + 6, r.y + 6, r.w - 12, r.h - 12}, 20);
-        if (cur || foc) c.fillRoundRect(r.x, r.y, r.w, r.h, 24, theme::Plate);
-        drawIcon(c, it.icon, float(cx), float(y + 38), 34, cur ? theme::Amber : theme::TextSub());
+        if (cur || foc) c.fillRoundRect(r.x, r.y, r.w, r.h, 24, theme::now.Plate);
+        drawIcon(c, it.icon, float(cx), float(y + 38), 34, cur ? theme::now.Amber : theme::TextSub());
         const std::string name = it.label;
-        fonts.bold->draw(c, cx - fonts.bold->measure(18, name) / 2, y + 66, 18, name, cur ? theme::Moon : theme::TextSub());
+        fonts.bold->draw(c, cx - fonts.bold->measure(18, name) / 2, y + 66, 18, name, cur ? theme::now.Moon : theme::TextSub());
         Section s = it.s;
         hit(c, r, [this, s] { goSection(s, true); }, 0);
         y += 112;
@@ -846,8 +852,8 @@ int App::drawNowPlaying(Canvas &c, int x, int y, int h)
     if (img) c.drawImage(*img, art.x, art.y, 10);
     else drawGeneratedArt(c, fonts, art, 10, "al:" + (audio.live() ? name : music.tracks()[t].album), "", false);
     int tx = art.right() + 16;
-    drawIcon(c, audio.state() == PlayState::Paused ? Icon::Pause : Icon::Play, float(tx + 10), float(y + 27), 18, theme::Amber);
-    fonts.bold->draw(c, tx + 28, y + 14, 21, fonts.bold->ellipsize(21, name, 300), theme::Moon);
+    drawIcon(c, audio.state() == PlayState::Paused ? Icon::Pause : Icon::Play, float(tx + 10), float(y + 27), 18, theme::now.Amber);
+    fonts.bold->draw(c, tx + 28, y + 14, 21, fonts.bold->ellipsize(21, name, 300), theme::now.Moon);
     fonts.regular->draw(c, tx, y + 41, 18, fonts.regular->ellipsize(18, who, 330), theme::TextSub());
     return 420;
 }
@@ -870,7 +876,7 @@ void App::drawModal(Canvas &c)
         bx -= bw;
         bool f = i == modal_.sel;
         hit(c, {bx, y + h - 96, bw, 56}, [this, i] { modal_.sel = i; });
-        if (f) c.fillRoundRect(bx, y + h - 96, bw, 56, 28, theme::Red);
+        if (f) c.fillRoundRect(bx, y + h - 96, bw, 56, 28, theme::now.Amber);
         else c.fillRoundRect(bx, y + h - 96, bw, 56, 28, theme::BgHover());
         fonts.bold->draw(c, bx + 32, y + h - 96 + (56 - fonts.bold->lineHeight(24)) / 2, 24, modal_.buttons[size_t(i)], f ? theme::AccentText() : theme::Text());
         bx -= 16;
@@ -898,7 +904,7 @@ void App::draw(Canvas &c)
     current().draw(c, area);
     c.popClip();
     // hint bar
-    c.fillRect(theme::SidebarW, theme::H - 72, theme::W - theme::SidebarW, 72, theme::Deep);
+    c.fillRect(theme::SidebarW, theme::H - 72, theme::W - theme::SidebarW, 72, theme::now.Deep);
     drawNowPlaying(c, theme::SidebarW + theme::Margin, theme::H - 72, 72);
     Hints h = sidebarFocus_ ? Hints{{BtnUp | BtnDown | BtnLeft | BtnRight, "Navegar"}, {BtnCross, "Entrar"}}
                             : current().hints();

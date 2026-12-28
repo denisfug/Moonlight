@@ -51,12 +51,12 @@ static void renderArt(Canvas &c, Fonts &f, Rect r, int radius, const std::string
     c.fillGradient(r.x, r.y, r.w, r.h, 0, t[0], t[1], 1);
     float m = float(std::min(r.w, r.h));
     bool wide = r.w > r.h * 5 / 4;
-    c.fillCircle(r.x + r.w - m * (wide ? 0.34f : 0.27f), r.y + m * (wide ? 0.36f : 0.27f), m * (wide ? 0.22f : 0.17f), theme::Moon);
+    c.fillCircle(r.x + r.w - m * (wide ? 0.34f : 0.27f), r.y + m * (wide ? 0.36f : 0.27f), m * (wide ? 0.22f : 0.17f), theme::Paper);
     if (showTitle && f.bold && r.h >= 150) {
         int px = std::max(22, std::min(30, r.w / 8));
         auto lines = f.bold->wrap(px, title, r.w - 32, 3);
         int lh = f.bold->lineHeight(px), y = r.bottom() - 18 - lh * int(lines.size());
-        for (const auto &l : lines) { f.bold->draw(c, r.x + 16, y, px, l, theme::Moon); y += lh; }
+        for (const auto &l : lines) { f.bold->draw(c, r.x + 16, y, px, l, theme::Paper); y += lh; }
     }
 }
 
@@ -177,6 +177,13 @@ void drawIcon(Canvas &c, Icon icon, float x, float y, float s, Color col)
         c.strokeCircle(x + h * 0.05f, y, h * 0.5f, t, withAlpha(col, 160));
         break;
     }
+    case Icon::Games:
+        c.strokeRoundRect(int(x - h * 0.95f), int(y - h * 0.5f), int(h * 1.9f), int(h * 1.1f), int(h * 0.5f), int(t), col);
+        c.line(x - h * 0.68f, y + h * 0.05f, x - h * 0.18f, y + h * 0.05f, t, col);
+        c.line(x - h * 0.43f, y - h * 0.2f, x - h * 0.43f, y + h * 0.3f, t, col);
+        c.fillCircle(x + h * 0.32f, y + h * 0.18f, t * 0.9f, col);
+        c.fillCircle(x + h * 0.6f, y - h * 0.08f, t * 0.9f, col);
+        break;
     case Icon::Info:
         c.strokeCircle(x, y, h * 0.9f, t, col);
         c.fillCircle(x, y - h * 0.42f, t * 0.8f, col);
@@ -246,23 +253,23 @@ int drawButtonGlyph(Canvas &c, Fonts &f, uint32_t b, int x, int y, int s)
     switch (gDesktopHints ? 0u : b) {
     case BtnCross:
         disc();
-        c.line(cx - h * 0.38f, cy - h * 0.38f, cx + h * 0.38f, cy + h * 0.38f, 2.2f, rgba(143, 168, 242));
-        c.line(cx - h * 0.38f, cy + h * 0.38f, cx + h * 0.38f, cy - h * 0.38f, 2.2f, rgba(143, 168, 242));
+        c.line(cx - h * 0.38f, cy - h * 0.38f, cx + h * 0.38f, cy + h * 0.38f, 2.2f, (theme::isLight ? rgba(60, 88, 180) : rgba(143, 168, 242)));
+        c.line(cx - h * 0.38f, cy + h * 0.38f, cx + h * 0.38f, cy - h * 0.38f, 2.2f, (theme::isLight ? rgba(60, 88, 180) : rgba(143, 168, 242)));
         return s;
     case BtnCircle:
         disc();
-        c.strokeCircle(cx, cy, h * 0.45f, 2.2f, rgba(255, 128, 140));
+        c.strokeCircle(cx, cy, h * 0.45f, 2.2f, (theme::isLight ? rgba(196, 44, 70) : rgba(255, 128, 140)));
         return s;
     case BtnSquare:
         disc();
-        c.strokeRoundRect(int(cx - h * 0.38f), int(cy - h * 0.38f), int(h * 0.76f), int(h * 0.76f), 1, 2, rgba(242, 167, 190));
+        c.strokeRoundRect(int(cx - h * 0.38f), int(cy - h * 0.38f), int(h * 0.76f), int(h * 0.76f), 1, 2, (theme::isLight ? rgba(176, 62, 140) : rgba(242, 167, 190)));
         return s;
     case BtnTriangle: {
         disc();
         float t0x = cx, t0y = cy - h * 0.45f, t1x = cx + h * 0.45f, t1y = cy + h * 0.32f, t2x = cx - h * 0.45f;
-        c.line(t0x, t0y, t1x, t1y, 2.2f, rgba(143, 221, 184));
-        c.line(t1x, t1y, t2x, t1y, 2.2f, rgba(143, 221, 184));
-        c.line(t2x, t1y, t0x, t0y, 2.2f, rgba(143, 221, 184));
+        c.line(t0x, t0y, t1x, t1y, 2.2f, (theme::isLight ? rgba(18, 112, 80) : rgba(143, 221, 184)));
+        c.line(t1x, t1y, t2x, t1y, 2.2f, (theme::isLight ? rgba(18, 112, 80) : rgba(143, 221, 184)));
+        c.line(t2x, t1y, t0x, t0y, 2.2f, (theme::isLight ? rgba(18, 112, 80) : rgba(143, 221, 184)));
         return s;
     }
     default: {
@@ -306,7 +313,7 @@ void drawProgress(Canvas &c, int x, int y, int w, int h, double frac, Color fg, 
 
 void drawFocusRing(Canvas &c, Rect r, int radius)
 {
-    c.strokeRoundRect(r.x - 8, r.y - 8, r.w + 16, r.h + 16, radius + 8, 5, theme::Amber);
+    c.strokeRoundRect(r.x - 8, r.y - 8, r.w + 16, r.h + 16, radius + 8, 5, theme::now.Amber);
 }
 
 std::string formatTime(int64_t ms)
@@ -388,7 +395,7 @@ void Keyboard::draw(Canvas &c, Fonts &f)
 {
     if (!active_) return;
     keys_.clear();
-    c.fillRect(0, 0, c.width(), c.height(), rgba(4, 6, 18, 170));
+    c.fillRect(0, 0, c.width(), c.height(), rgba(4, 6, 18, 150));
     auto rs = rows();
     const int key = 92, gap = 12;
     int kw = 10 * key + 9 * gap;
@@ -399,7 +406,7 @@ void Keyboard::draw(Canvas &c, Fonts &f)
     // text field
     int fx = px + 60, fy = py + 96, fw = kw, fh = 76;
     c.fillRoundRect(fx, fy, fw, fh, 16, theme::Bg());
-    c.strokeRoundRect(fx, fy, fw, fh, 16, 3, theme::Red);
+    c.strokeRoundRect(fx, fy, fw, fh, 16, 3, theme::now.Amber);
     std::string shown = text_;
     while (f.regular->measure(32, shown + "|") > fw - 40 && !shown.empty()) {
         do shown.erase(0, 1); while (!shown.empty() && (static_cast<unsigned char>(shown[0]) & 0xC0) == 0x80);
@@ -414,7 +421,7 @@ void Keyboard::draw(Canvas &c, Fonts &f)
         for (int i = 0; i < n; i++) {
             bool foc = int(r) == row_ && i == col_;
             keys_.push_back({{x, y, w, key}, int(r), i});
-            if (foc) c.fillRoundRect(x, y, w, key, 14, theme::Red);
+            if (foc) c.fillRoundRect(x, y, w, key, 14, theme::now.Amber);
             else c.fillRoundRect(x, y, w, key, 14, theme::BgHover());
             int ts = rs[r][size_t(i)].size() > 1 ? 26 : 36;
             Font *fn = foc ? f.bold : f.regular;

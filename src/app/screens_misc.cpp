@@ -37,7 +37,7 @@ struct ListScroll {
 void drawListRow(App &app, Canvas &c, Rect r, bool focused)
 {
     c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, focused ? theme::BgHover() : theme::BgCard());
-    if (focused) c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 4, theme::Amber);
+    if (focused) c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 4, theme::now.Amber);
 }
 
 void drawTabs(App &app, Canvas &c, int x, int y, const std::vector<std::string> &tabs, int sel)
@@ -177,7 +177,7 @@ public:
             std::string sub = i.type == "movie" ? "Filme" : i.type == "series" ? "Série" : i.type;
             if (i.season) sub += "  -  T" + std::to_string(i.season) + " E" + std::to_string(i.episode);
             app.fonts.regular->draw(c, r.x + 80, r.y + 50, 19, sub, theme::TextMute());
-            if (i.durationMs > 0) drawProgress(c, r.right() - 300, r.y + 40, 260, 8, i.progress(), theme::Red, theme::BgHover());
+            if (i.durationMs > 0) drawProgress(c, r.right() - 300, r.y + 40, 260, 8, i.progress(), theme::now.Amber, theme::BgHover());
         }
         c.popClip();
     }
@@ -272,9 +272,9 @@ public:
             app.fonts.regular->draw(c, r.x + 120, r.y + 78, 17, app.fonts.regular->ellipsize(17, redactUrl(s.manifestUrl), r.w - 160), theme::TextMute());
             const char *st = s.enabled ? "ATIVA" : "DESATIVADA";
             int w = app.fonts.bold->measure(16, st) + 26;
-            c.fillRoundRect(r.right() - w - 20, r.y + 18, w, 28, 14, s.enabled ? withAlpha(theme::Good, 40) : theme::BgHover());
-            app.fonts.bold->draw(c, r.right() - w - 7, r.y + 18 + (28 - app.fonts.bold->lineHeight(16)) / 2, 16, st, s.enabled ? theme::Good : theme::TextMute());
-            if (!s.lastError.empty()) drawIcon(c, Icon::Warning, float(r.right() - 36), float(r.y + 80), 22, theme::Warn);
+            c.fillRoundRect(r.right() - w - 20, r.y + 18, w, 28, 14, s.enabled ? withAlpha(theme::now.Good, 40) : theme::BgHover());
+            app.fonts.bold->draw(c, r.right() - w - 7, r.y + 18 + (28 - app.fonts.bold->lineHeight(16)) / 2, 16, st, s.enabled ? theme::now.Good : theme::TextMute());
+            if (!s.lastError.empty()) drawIcon(c, Icon::Warning, float(r.right() - 36), float(r.y + 80), 22, theme::now.Warn);
         }
         c.popClip();
         // details of the focused source
@@ -455,10 +455,10 @@ public:
         // phone never connects (counter stays 0), it is the network between them (other Wi-Fi, mobile
         // data, router isolating devices).
         std::string st = app.remote->selfTestResult();
-        line(24, "Teste dentro do PS4: " + (st.empty() ? std::string("testando...") : st), st == "ok" ? theme::Good : st.empty() ? theme::TextSub() : theme::Warn, 40);
+        line(24, "Teste dentro do PS4: " + (st.empty() ? std::string("testando...") : st), st == "ok" ? theme::now.Good : st.empty() ? theme::TextSub() : theme::now.Warn, 40);
         line(24, "Conexoes recebidas: " + std::to_string(app.remote->accepted()), theme::TextSub(), 40);
         if (app.remote->address().find('<') != std::string::npos)
-            line(24, "O PS4 não informou o IP: veja em Ajustes do PS4 > Rede > Ver status da conexão.", theme::Warn, 40);
+            line(24, "O PS4 não informou o IP: veja em Ajustes do PS4 > Rede > Ver status da conexão.", theme::now.Warn, 40);
     }
 
     Hints hints() const override { return {{BtnCircle, "Voltar"}, {BtnSquare, "Desligar"}}; }
@@ -515,7 +515,7 @@ public:
             app.fonts.regular->draw(c, tx, ty, 20, l, theme::TextMute());
             ty += 28;
         }
-        if (size_ == 0) app.fonts.regular->draw(c, qx, qy, 24, "Link grande demais para QR code.", theme::Warn);
+        if (size_ == 0) app.fonts.regular->draw(c, qx, qy, 24, "Link grande demais para QR code.", theme::now.Warn);
     }
 
     Hints hints() const override { return {{BtnCircle, "Voltar"}}; }
@@ -532,8 +532,8 @@ public:
     explicit SettingsScreen(App &a) : Screen(a)
     {
         // Order on screen. The made-up content, the PS4's YouTube names without sound and the old panels are out.
-        if (a.desktop()) order_ = {25, 11, 27, 12, 6, 13, 7, 8, 9, 10, 5, 20, 21, 17, 24, 26};
-        else order_ = {25, 13, 20, 21, 6, 5, 8, 9, 10, 7, 14, 15, 16, 17, 26};
+        if (a.desktop()) order_ = {25, 3, 11, 27, 12, 6, 13, 7, 8, 9, 10, 5, 20, 21, 17, 24, 26};
+        else order_ = {25, 3, 13, 20, 21, 6, 5, 8, 9, 10, 7, 14, 15, 16, 17, 26};
     }
     std::string title() const override { return "Ajustes"; }
 
@@ -544,6 +544,11 @@ public:
         if (p & BtnDown) { if (sel_ + 1 < n) sel_++; return true; }
         if (p & BtnCross) {
             switch (order_[size_t(sel_)]) {
+            case 3:
+                app.settings.light = !app.settings.light;
+                theme::use(app.settings.light);
+                app.saveSettings();
+                break;
             case 5: {
                 app.rescanMusic();
                 size_t real = 0;
@@ -629,7 +634,8 @@ public:
         int x = area.x + theme::Margin, y = 186, w = 1000;
         struct Item { const char *title, *desc; int toggle; };
         Item items[] = {
-            {"", "", -1}, {"", "", -1}, {"", "", -1}, {"", "", -1}, {"", "", -1},   // 0-4: gone (opening, animations, light theme, made-up content)
+            {"", "", -1}, {"", "", -1}, {"", "", -1},   // 0-2 and 4: gone (opening, animations, made-up content)
+            {"Aparência clara", "Fundo creme, como no celular. Desligado: escuro, como no PC.", app.settings.light ? 1 : 0}, {"", "", -1},
             {"Procurar músicas de novo", "Olha de novo o HD e o pendrive (pasta Music).", -1},
             {"Servidor de música (Navidrome / Subsonic)", serverDesc_.c_str(), -1},
             {"Música do Jamendo", jamendoDesc_.c_str(), app.settings.jamendo ? 1 : 0},
@@ -671,7 +677,7 @@ public:
             if (items[i].toggle >= 0) {
                 bool on = items[i].toggle == 1;
                 int tx = r.right() - 110, ty = r.y + 22;
-                if (on) c.fillRoundRect(tx, ty, 76, 38, 19, theme::Red);
+                if (on) c.fillRoundRect(tx, ty, 76, 38, 19, theme::now.Amber);
                 else { c.fillRoundRect(tx, ty, 76, 38, 19, theme::BgHover()); }
                 c.fillCircle(float(on ? tx + 57 : tx + 19), float(ty + 19), 14, on ? theme::AccentText() : theme::TextSub());
             }

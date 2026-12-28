@@ -21,7 +21,7 @@ void listRow(App &app, Canvas &c, Rect r, bool focused)
 {
     if (focused) {
         c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgHover());
-        c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 2, theme::Red);
+        c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 2, theme::now.Amber);
     } else {
         c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgSurface());
     }
@@ -149,7 +149,7 @@ public:
             std::string when = ago(p.when);
             app.fonts.regular->draw(c, r.right() - 24 - app.fonts.regular->measure(19, when), r.y + 14, 19, when, theme::TextMute());
             int ly = r.y + 46;
-            for (const auto &l : app.fonts.regular->wrap(21, p.reason, tw, 2)) { app.fonts.regular->draw(c, tx, ly, 21, l, theme::Warn); ly += 28; }
+            for (const auto &l : app.fonts.regular->wrap(21, p.reason, tw, 2)) { app.fonts.regular->draw(c, tx, ly, 21, l, theme::now.Warn); ly += 28; }
             std::string from = p.source + (p.source.empty() || p.where.empty() ? "" : "   -   ") + p.where;
             app.fonts.regular->draw(c, tx, r.bottom() - 28, 18, app.fonts.regular->ellipsize(18, from, tw), theme::TextMute());
         }
@@ -272,7 +272,7 @@ public:
         int tx = area.right() - theme::Margin - thumbW, ty = 180;
         c.drawImage(thumb_, tx, ty, 12);
         app.fonts.regular->draw(c, tx, ty + thumb_.h + 12, 20, gotFrameEver_ ? "Imagem vinda do player do PS4" : "Aqui aparece a imagem quando o player funciona",
-                                gotFrameEver_ ? theme::Good : theme::TextMute());
+                                gotFrameEver_ ? theme::now.Good : theme::TextMute());
         const int lineH = 30;
         std::vector<std::pair<std::string, Color>> lines;
         for (const auto &l : report_)
@@ -312,8 +312,8 @@ private:
     int first_ = 0;
 
     void say(const std::string &t, Color col) { report_.push_back({t, col}); app.dirty(); }
-    void good(const std::string &t) { say(t, theme::Good); }
-    void bad(const std::string &t) { say(t, theme::Warn); }
+    void good(const std::string &t) { say(t, theme::now.Good); }
+    void bad(const std::string &t) { say(t, theme::now.Warn); }
 
     void begin(Step s, const std::string &line, const std::string &location, bool internalLog)
     {
@@ -395,7 +395,7 @@ private:
         step_ = Step::Done;
         bool ok = localOk_ && networkOk_;
         say("", theme::Text());
-        say("RESULTADO: " + summary_ + ".", ok ? theme::Good : theme::Warn);
+        say("RESULTADO: " + summary_ + ".", ok ? theme::now.Good : theme::now.Warn);
         say("Versão " + std::string(ML_VERSION) + ". Role com as setas para ver tudo; a lista também fica em Problemas ao reproduzir.", theme::TextMute());
         if (!ok) {
             Problem p;

@@ -74,6 +74,7 @@ struct Settings {
     bool jiosaavn = true;     // music search also asks JioSaavn (metadata + covers only; no stream)
     bool ytmusic = false;     // music search also asks YouTube Music InnerTube (metadata only; no stream — off by default; no API key needed)
     int volume = 80;
+    bool light = false;       // cream look; the default is the dark one, as on the Desktop
 };
 
 class App {
@@ -143,7 +144,7 @@ public:
     bool visible(Section s) const
     {
         return s == Section::Home || s == Section::Music || s == Section::Movies || s == Section::Series || s == Section::Library ||
-               s == Section::Settings;
+               s == Section::Games || s == Section::Settings;
     }
     Section step(Section from, int dir) const;   // next/previous visible section
     void push(std::unique_ptr<Screen> s);
@@ -232,7 +233,7 @@ private:
     std::vector<std::unique_ptr<Screen>> roots_;   // one per section
     std::vector<std::unique_ptr<Screen>> stack_;   // pushed screens on top of the current root
     std::unique_ptr<ui::Font> regular_, bold_, display_;
-    ui::Image logo_;
+    ui::Image logo_, logoLight_;
     ui::InputMap input_;
     bool dirty_ = true, rendered_ = false, renderedOnce_ = false;
     uint64_t now_ = 0, last_ = 0;

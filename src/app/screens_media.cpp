@@ -129,12 +129,12 @@ public:
                 t += "procurando... " + std::to_string(waited) + " s (espera até " + std::to_string(kTimeoutMs / 1000) + " s)";
             } else if (src.state == MultiFetch::State::Failed) {
                 t += src.error + " (" + std::to_string(src.seconds) + " s)";
-                col = theme::Warn;
+                col = theme::now.Warn;
             } else if (src.count == 0) {
                 t += "respondeu sem nenhum link para este título (" + std::to_string(src.seconds) + " s)";
             } else {
                 t += std::to_string(src.count) + (src.count == 1 ? " link (" : " links (") + std::to_string(src.seconds) + " s)";
-                col = theme::Good;
+                col = theme::now.Good;
             }
             app.fonts.regular->draw(c, x, y, 22, app.fonts.regular->ellipsize(22, t, w), col);
             y += 32;
@@ -168,13 +168,13 @@ public:
             bool f = i == sel_ && !app.sidebarFocused();
             app.hit(c, r, [this, i] { sel_ = i; userMoved_ = true; });
             c.fillRoundRect(r.x, r.y, r.w, r.h, 16, f ? theme::BgHover() : theme::BgSurface());
-            if (f) c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 4, theme::Amber);
+            if (f) c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 4, theme::now.Amber);
             const int rightW = 360;
             app.fonts.bold->draw(c, r.x + 24, r.y + 10, 24, app.fonts.bold->ellipsize(24, oneLine(en.s.name), r.w - rightW - 48), theme::Text());
             app.fonts.regular->draw(c, r.x + 24, r.y + 44, 19,
                                     app.fonts.regular->ellipsize(19, oneLine(en.s.description.empty() ? "-" : en.s.description), r.w - rightW - 48),
                                     theme::TextMute());
-            Color bc = en.rank == 0 ? theme::Good : en.rank >= 3 ? theme::Warn : theme::TextSub();
+            Color bc = en.rank == 0 ? theme::now.Good : en.rank >= 3 ? theme::now.Warn : theme::TextSub();
             int bw = app.fonts.bold->measure(19, en.badge);
             app.fonts.bold->draw(c, r.right() - 24 - bw, r.y + 12, 19, en.badge, bc);
             std::string from = app.fonts.regular->ellipsize(18, en.source, rightW - 30);
@@ -516,7 +516,7 @@ public:
                 float k = std::min(1.0f, x / 620.0f);
                 k = k * k * (3 - 2 * k) * down;
                 uint32_t &p = faded_.px[size_t(y) * w + x];
-                if (k < 1) p = mix(theme::Night, p, k);
+                if (k < 1) p = mix(theme::now.Night, p, k);
             }
         }
         return &faded_;
@@ -549,12 +549,12 @@ public:
             const addon::Video &e = *eps[size_t(i)];
             const bool f = zone_ == 2 && i == ep_;
             app.hit(c, r, [this, i] { zone_ = 2; ep_ = i; });
-            if (f) { c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, theme::Plate); c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 4, theme::Amber); }
+            if (f) { c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, theme::now.Plate); c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 4, theme::now.Amber); }
             Rect th{r.x + 14, r.y + 10, 200, 112};
             if (const Image *img = app.images.get(e.thumbnail, th.w, th.h)) c.drawImage(*img, th.x, th.y, 14);
             else drawGeneratedArt(c, app.fonts, th, 14, e.id, "", false);
             const LibraryItem *p = app.library.progressFor(id_, e.id);
-            if (p && p->durationMs > 0) drawProgress(c, th.x + 10, th.bottom() - 16, th.w - 20, 7, p->progress(), theme::Amber, rgba(255, 255, 255, 90));
+            if (p && p->durationMs > 0) drawProgress(c, th.x + 10, th.bottom() - 16, th.w - 20, 7, p->progress(), theme::now.Amber, rgba(255, 255, 255, 90));
             const int tx = th.right() + 26, tw = r.right() - tx - 24;
             app.fonts.bold->draw(c, tx, r.y + 14, 25, app.fonts.bold->ellipsize(25, std::to_string(e.episode) + ". " + e.title, tw), theme::Title());
             int ty = r.y + 50;
@@ -578,7 +578,7 @@ public:
         int y = 64;
         for (const auto &l : name) { app.fonts.bold->draw(c, x, y, 72, l, theme::Title()); y += 78; }
         y += 8;
-        app.fonts.bold->draw(c, x, y, 25, line, theme::Amber);
+        app.fonts.bold->draw(c, x, y, 25, line, theme::now.Amber);
         y += 40;
         if (!gen.empty()) { app.fonts.regular->draw(c, x, y, 23, gen, theme::TextSub()); y += 40; }
         for (const auto &l : about) { app.fonts.regular->draw(c, x, y, 25, l, theme::Text()); y += 36; }

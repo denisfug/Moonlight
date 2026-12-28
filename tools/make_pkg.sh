@@ -191,7 +191,7 @@ cp "$ROOT/sce_sys/icon0.png" "$ROOT/sce_sys/pic1.png" "$IMG/sce_sys/"
 cp "$T/src/modules/right.sprx" "$IMG/sce_sys/about/"
 cp "$T/src/modules/libc.prx" "$T/src/modules/libSceFios2.prx" "$IMG/sce_module/"
 cp "$ROOT"/assets/fonts/{Outfit-Regular.ttf,Outfit-Bold.ttf,Bricolage-Bold.ttf,OFL.txt} "$IMG/assets/fonts/"
-cp "$ROOT/assets/logo.png" "$IMG/assets/"
+cp "$ROOT"/assets/logo.png "$ROOT"/assets/logo-claro.png "$IMG/assets/"
 
 # Gera o .gp4 manualmente para garantir que todos os arquivos apareçam em <files>.
 # create-gp4 tem um bug: lista apenas o primeiro arquivo encontrado; o PkgTool falha se

@@ -94,7 +94,7 @@ public:
             Rect r{x, y, w, 80};
             app.hit(c, r, [this, i] { app.unfocusSidebar(); sel_ = int(i); });
             c.fillRoundRect(r.x, r.y, r.w, r.h, 16, foc ? theme::BgHover() : theme::BgSurface());
-            if (foc) c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 4, theme::Amber);
+            if (foc) c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 4, theme::now.Amber);
             drawGeneratedArt(c, app.fonts, {r.x + 10, r.y + 10, 106, 60}, 10, "video:" + f.name, "", false);
             drawIcon(c, Icon::Play, float(r.x + 63), float(r.y + 40), 24, rgba(255, 255, 255, 230));
             app.fonts.bold->draw(c, r.x + 140, r.y + 12, 25, app.fonts.bold->ellipsize(25, f.name, r.w - 360), theme::Text());
@@ -220,6 +220,7 @@ public:
 
     void draw(Canvas &c, Rect) override
     {
+        struct OnPicture { bool was = theme::isLight; OnPicture() { theme::use(false); } ~OnPicture() { theme::use(was); } } onPicture;
         c.drawImage(frame_, 0, 0);
         newFrame_ = false;
         app.hit(c, {0, 0, theme::W, theme::H}, nullptr, opened_ && error_.empty() ? BtnCross : BtnCircle);   // click: pause (or leave after an error)
@@ -238,7 +239,7 @@ public:
         if (!error_.empty()) {
             auto lines = app.fonts.regular->wrap(28, "Não foi possível tocar: " + error_, theme::W - 400, 5);
             int y = theme::H / 2 - 40;
-            for (const auto &l : lines) { app.fonts.regular->draw(c, 200, y, 28, l, theme::Warn); y += 40; }
+            for (const auto &l : lines) { app.fonts.regular->draw(c, 200, y, 28, l, theme::now.Warn); y += 40; }
             app.fonts.regular->draw(c, 200, y + 20, 22, "Ficou anotado em Ajustes > Problemas ao reproduzir (com os detalhes para foto).", theme::TextSub());
             app.fonts.regular->draw(c, 200, y + 56, 22, app.desktop() ? "Esc para voltar" : "O para voltar", theme::TextSub());
             return;
@@ -246,7 +247,7 @@ public:
         int64_t pos = engine_->positionMs(), dur = engine_->durationMs();
         int x = 80, y = theme::H - 110, w = theme::W - 160;
         drawIcon(c, engine_->paused() ? Icon::Play : Icon::Pause, float(x + 20), float(y - 30), 34, theme::Text());
-        drawProgress(c, x + 70, y - 34, w - 340, 8, dur > 0 ? double(pos) / double(dur) : 0, theme::Red, withAlpha(theme::Text(), 50));
+        drawProgress(c, x + 70, y - 34, w - 340, 8, dur > 0 ? double(pos) / double(dur) : 0, theme::now.Amber, withAlpha(theme::Text(), 50));
         for (int k = 0; k < 100 && dur > 0; k++) {   // click on the bar: jump there
             int x0 = x + 70 + (w - 340) * k / 100, x1 = x + 70 + (w - 340) * (k + 1) / 100;
             app.hit(c, {x0, y - 56, x1 - x0, 52}, [this, k, dur] { engine_->seek(dur * k / 100); overlayUntil_ = app.now() + 4000; }, 0);

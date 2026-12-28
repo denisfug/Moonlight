@@ -64,12 +64,6 @@ public:
         if (p & BtnSquare) { app.togglePause(); return true; }
         if (p & BtnR1) { app.skip(+1); return true; }
         if (p & BtnL1) { app.skip(-1); return true; }
-        if (p & (BtnL2 | BtnR2)) {
-            app.settings.volume = std::clamp(app.settings.volume + ((p & BtnR2) ? 10 : -10), 0, 100);
-            app.audio.setVolume(app.settings.volume);
-            app.saveSettings();
-            return true;
-        }
         if (p & BtnOptions) {
             app.queue.setShuffle(!app.queue.shuffle(), uint32_t(app.now()));
             app.toast(app.queue.shuffle() ? "Aleatório ligado" : "Aleatório desligado");
@@ -96,7 +90,7 @@ public:
                 else if (detail_.sel < int(tr.size())) app.playTracks(tr, size_t(detail_.sel));
                 return true;
             }
-            return true;
+            return !(p & (BtnL2 | BtnR2));   // those change section, as everywhere
         }
         if (p & BtnCircle) {
             if (!search_.empty()) { runSearch(""); return true; }   // leaves the results, back to the home
@@ -200,9 +194,9 @@ public:
     Hints hints() const override
     {
         if (view_ == View::Detail)
-            return {{BtnCross, "Tocar"}, {BtnCircle, "Voltar"}, {BtnSquare, "Pausar"}, {BtnL1 | BtnR1, "Faixa"}, {BtnL2 | BtnR2, "Volume"},
+            return {{BtnCross, "Tocar"}, {BtnCircle, "Voltar"}, {BtnSquare, "Pausar"}, {BtnL1 | BtnR1, "Faixa"},
                     {BtnOptions, "Aleatório"}, {BtnTriangle, "Buscar"}};
-        return {{BtnCross, "Tocar / abrir"}, {BtnSquare, "Pausar"}, {BtnL1 | BtnR1, "Faixa"}, {BtnL2 | BtnR2, "Volume"},
+        return {{BtnCross, "Tocar / abrir"}, {BtnSquare, "Pausar"}, {BtnL1 | BtnR1, "Faixa"},
                 {BtnOptions, "Aleatório"}, {BtnR3, "Repetir"}, {BtnTriangle, "Buscar"}};
     }
 
@@ -1000,10 +994,10 @@ private:
         }
         if (focused) drawFocusRing(c, cover, 14);
         if (playing) {
-            c.fillCircle(float(cover.right() - 28), float(cover.bottom() - 28), 20, theme::Red);
+            c.fillCircle(float(cover.right() - 28), float(cover.bottom() - 28), 20, theme::now.Amber);
             drawIcon(c, app.audio.state() == PlayState::Playing ? Icon::Music : Icon::Pause, float(cover.right() - 28), float(cover.bottom() - 28), 18, theme::AccentText());
         }
-        app.fonts.bold->draw(c, x, y + kCover + 12, 22, app.fonts.bold->ellipsize(22, title, kCover), focused ? theme::Moon : theme::Text());
+        app.fonts.bold->draw(c, x, y + kCover + 12, 22, app.fonts.bold->ellipsize(22, title, kCover), focused ? theme::now.Moon : theme::Text());
         app.fonts.regular->draw(c, x, y + kCover + 40, 20, app.fonts.regular->ellipsize(20, line2, kCover), theme::TextSub());
         if (!line3.empty()) app.fonts.regular->draw(c, x, y + kCover + 66, 17, app.fonts.regular->ellipsize(17, line3, kCover), theme::TextMute());
     }
@@ -1065,14 +1059,14 @@ private:
             bool isPlaying = tr[size_t(i)] == playing && app.audio.state() != PlayState::Idle && !t.demo;
             Rect r{view.x + 12, ty, view.w - 24, 66};
             app.hit(c, r, [this, i] { app.unfocusSidebar(); detail_.sel = i; });
-            if (f) { c.fillRoundRect(r.x, r.y, r.w, r.h, 14, theme::BgHover()); c.strokeRoundRect(r.x, r.y, r.w, r.h, 14, 4, theme::Amber); }
+            if (f) { c.fillRoundRect(r.x, r.y, r.w, r.h, 14, theme::BgHover()); c.strokeRoundRect(r.x, r.y, r.w, r.h, 14, 4, theme::now.Amber); }
             if (isPlaying) drawIcon(c, app.audio.state() == PlayState::Playing ? Icon::Music : Icon::Pause, float(r.x + 30), float(r.y + 33), 22, theme::TextSub());
             else app.fonts.regular->draw(c, r.x + 18, r.y + 20, 20, std::to_string(i + 1), theme::TextMute());
             int textW = r.w / 2 - 90;
             app.fonts.bold->draw(c, r.x + 66, r.y + 8, 23, app.fonts.bold->ellipsize(23, t.title, textW), isPlaying ? theme::TextSub() : theme::Text());
             app.fonts.regular->draw(c, r.x + 66, r.y + 38, 20, app.fonts.regular->ellipsize(20, t.artist, textW), theme::TextSub());
             app.fonts.regular->draw(c, r.x + r.w / 2, r.y + 22, 20, app.fonts.regular->ellipsize(20, t.album.empty() ? t.genre : t.album, r.w / 2 - 140), theme::TextMute());
-            if (t.demo) app.fonts.bold->draw(c, r.right() - 104, r.y + 22, 16, "DEMO", theme::Warn);
+            if (t.demo) app.fonts.bold->draw(c, r.right() - 104, r.y + 22, 16, "DEMO", theme::now.Warn);
             else if (t.durationMs > 0) app.fonts.regular->draw(c, r.right() - 104, r.y + 22, 20, formatTime(t.durationMs), theme::TextMute());
         }
         c.popClip();
@@ -1099,7 +1093,7 @@ private:
             app.hit(c, {x, r.y + r.h - 60, 760, 48}, nullptr, 0);
             for (int k = 0; k < 40; k++)   // click on the bar: jump there
                 app.hit(c, {x + k * 19, r.y + r.h - 60, 20, 48}, [this, k, dur] { if (dur > 0) app.audio.seek(dur * k / 40); }, 0);
-            drawProgress(c, x, r.y + r.h - 40, 760, 8, dur > 0 ? double(pos) / double(dur) : 0, theme::Red, withAlpha(theme::Text(), 40));
+            drawProgress(c, x, r.y + r.h - 40, 760, 8, dur > 0 ? double(pos) / double(dur) : 0, theme::now.Amber, withAlpha(theme::Text(), 40));
             app.fonts.regular->draw(c, x + 780, r.y + r.h - 52, 20, formatTime(pos) + " / " + formatTime(dur), theme::TextSub());
         }
         // transport + status icons (right side)
@@ -1114,14 +1108,14 @@ private:
         for (int k = 0; k <= 10; k++)
             app.hit(c, {ix + 333 + k * 7, hy, 7, 68}, [this, k] { app.settings.volume = k * 10; app.audio.setVolume(k * 10); app.saveSettings(); }, 0);
         drawIcon(c, Icon::Prev, float(ix), cy, 28, theme::TextSub());
-        c.fillCircle(float(ix + 70), cy, 34, theme::Moon);
+        c.fillCircle(float(ix + 70), cy, 34, theme::now.Moon);
         drawIcon(c, active && app.audio.state() == PlayState::Playing ? Icon::Pause : Icon::Play, float(ix + 72), cy, 28, theme::AccentText());
         drawIcon(c, Icon::Next, float(ix + 140), cy, 28, theme::TextSub());
         drawIcon(c, Icon::Shuffle, float(ix + 210), cy, 26, app.queue.shuffle() ? theme::Text() : withAlpha(theme::TextMute(), 110));
         drawIcon(c, Icon::Repeat, float(ix + 262), cy, 26, app.queue.repeat() == music::Repeat::Off ? withAlpha(theme::TextMute(), 110) : theme::Text());
         if (app.queue.repeat() == music::Repeat::One) app.fonts.bold->draw(c, ix + 276, int(cy) - 26, 14, "1", theme::TextSub());
         drawIcon(c, Icon::Volume, float(ix + 314), cy, 24, theme::TextSub());
-        drawProgress(c, ix + 336, int(cy) - 4, 70, 8, app.settings.volume / 100.0, theme::Red, withAlpha(theme::Text(), 40));
+        drawProgress(c, ix + 336, int(cy) - 4, 70, 8, app.settings.volume / 100.0, theme::now.Amber, withAlpha(theme::Text(), 40));
     }
 };
 

@@ -1,5 +1,5 @@
 // The look of Moonlight Desktop (desktop/ui/style.css), for the TV: deep night blue, moon-coloured
-// titles and primary buttons, amber focus. One theme only. Constants, no static constructor (CLAUDE.md).
+// titles and primary buttons, amber focus. A light look can be chosen in Ajustes.
 #pragma once
 #include "ui/canvas.hpp"
 
@@ -51,34 +51,34 @@ namespace space {
     constexpr Color Nebula      = rgba(130, 146, 180);
 }
 
-constexpr Color Night = rgba(7, 11, 30);       // page
-constexpr Color Deep  = rgba(12, 18, 48);      // sidebar, bars
-constexpr Color Plate = rgba(20, 28, 68);      // cards, chips
-constexpr Color Plate2 = rgba(30, 42, 94);     // focused card, secondary button
-constexpr Color Moon  = rgba(246, 234, 208);   // titles, primary button
-constexpr Color Amber = rgba(245, 184, 61);    // focus, selection, progress
+// The colours that change between the dark (default, as on the Desktop) and the light look (cream paper,
+// as on the phone). Plain numbers with a constant start value: no static constructor.
+struct Palette {
+    Color Night, Deep, Plate, Plate2;      // page; sidebar and bars; cards; focused card
+    Color Moon, Amber;                     // titles and primary button; focus, selection, progress
+    Color Good, Warn, Bad, Border, Text, TextSub, TextMute;
+};
+constexpr Palette kDark{rgba(7, 11, 30), rgba(12, 18, 48), rgba(20, 28, 68), rgba(30, 42, 94), rgba(246, 234, 208), rgba(245, 184, 61),
+                        rgba(143, 221, 184), rgba(245, 184, 61), rgba(255, 154, 139), rgba(38, 51, 109), rgba(230, 234, 251), rgba(163, 175, 220), rgba(126, 139, 188)};
+constexpr Palette kLight{rgba(253, 240, 213), rgba(255, 251, 241), rgba(248, 226, 184), rgba(240, 208, 148), rgba(20, 40, 75), rgba(204, 106, 0),
+                         rgba(18, 112, 80), rgba(166, 84, 0), rgba(180, 40, 48), rgba(214, 186, 134), rgba(28, 46, 82), rgba(82, 97, 127), rgba(104, 114, 138)};
+extern Palette now;                        // theme.cpp
+extern bool isLight;
+void use(bool light);
 
-constexpr Color Red    = Amber;
-constexpr Color RedDim = rgba(196, 144, 40);
-constexpr Color Purple     = rgba(143, 168, 242);
-constexpr Color PurpleDim  = rgba(110, 132, 200);
-constexpr Color Good       = rgba(143, 221, 184);
-constexpr Color Warn       = rgba(245, 184, 61);
-constexpr Color Bad        = rgba(255, 154, 139);
-
-inline Color Bg()              { return Night; }
-inline Color BgCard()          { return Plate; }
-inline Color BgSurface()       { return Plate; }
-inline Color BgHover()         { return Plate2; }
-inline Color Border()          { return rgba(38, 51, 109); }
-inline Color Title()           { return Moon; }
-inline Color Text()            { return rgba(230, 234, 251); }
-inline Color TextSub()         { return rgba(163, 175, 220); }
-inline Color TextMute()        { return rgba(126, 139, 188); }
-inline Color AccentText()      { return Deep; }
-
-// ── Component helpers ─────────────────────────────────────────────────────────
-inline Color SidebarBg()       { return Deep; }
+inline Color Bg()              { return now.Night; }
+inline Color BgCard()          { return now.Plate; }
+inline Color BgSurface()       { return now.Plate; }
+inline Color BgHover()         { return now.Plate2; }
+inline Color Border()          { return now.Border; }
+inline Color Title()           { return now.Moon; }
+inline Color Text()            { return now.Text; }
+inline Color TextSub()         { return now.TextSub; }
+inline Color TextMute()        { return now.TextMute; }
+inline Color SidebarBg()       { return now.Deep; }
+constexpr Color Ink = rgba(12, 18, 48);          // text on amber
+constexpr Color Paper = rgba(246, 234, 208);     // the moon in drawings and the text over pictures
+inline Color AccentText()      { return isLight ? rgba(255, 251, 241) : Ink; }
 
 // Badge colours (notification dots, counts)
 constexpr Color BadgeRed  = space::Pink;

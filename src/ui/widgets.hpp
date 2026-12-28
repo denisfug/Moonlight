@@ -11,7 +11,7 @@
 namespace ml::ui {
 
 enum class Icon { Home, Music, Film, Series, Live, Library, Sources, Settings, Search, Play, Pause, Heart,
-                  HeartFilled, Shuffle, Repeat, Next, Prev, Plus, Volume, Info, Warning };
+                  HeartFilled, Shuffle, Repeat, Next, Prev, Plus, Volume, Info, Warning, Games };
 
 struct Fonts {
     Font *regular = nullptr;

@@ -34,7 +34,7 @@ int drawPill(App &app, Canvas &c, int x, int y, const std::string &label, Icon i
 {
     const int h = 64, px = 26;
     int w = app.fonts.bold->measure(px, label) + 104;
-    Color bg = primary ? theme::Moon : theme::Plate2, fg = primary ? theme::Deep : theme::Moon;
+    Color bg = primary ? theme::now.Moon : theme::now.Plate2, fg = primary ? theme::now.Deep : theme::now.Moon;
     if (focused) drawFocusRing(c, {x, y, w, h}, h / 2);
     c.fillRoundRect(x, y, w, h, h / 2, bg);
     drawIcon(c, icon, float(x + 42), float(y + h / 2), 24, fg);
@@ -47,8 +47,8 @@ int drawChip(App &app, Canvas &c, int x, int y, const std::string &label, bool o
     const int h = 48, px = 23;
     int w = app.fonts.bold->measure(px, label) + 48;
     if (focused) drawFocusRing(c, {x, y, w, h}, h / 2);
-    c.fillRoundRect(x, y, w, h, h / 2, on ? theme::Amber : theme::Plate);
-    app.fonts.bold->draw(c, x + 24, y + (h - app.fonts.bold->lineHeight(px)) / 2, px, label, on ? theme::Deep : theme::TextSub());
+    c.fillRoundRect(x, y, w, h, h / 2, on ? theme::now.Amber : theme::now.Plate);
+    app.fonts.bold->draw(c, x + 24, y + (h - app.fonts.bold->lineHeight(px)) / 2, px, label, on ? theme::AccentText() : theme::TextSub());
     return w;
 }
 
@@ -75,13 +75,13 @@ void drawPosterCard(App &app, Canvas &c, Rect r, const std::string &seed, const 
     if (focused) drawFocusRing(c, r, theme::Radius);
     if (const Image *img = app.images.get(posterUrl, r.w, r.h)) c.drawImage(*img, r.x, r.y, theme::Radius);
     else drawGeneratedArt(c, app.fonts, r, theme::Radius, seed, title, true);
-    if (progress >= 0) drawProgress(c, r.x + 14, r.bottom() - 20, r.w - 28, 8, progress, theme::Amber, rgba(255, 255, 255, 90));
+    if (progress >= 0) drawProgress(c, r.x + 14, r.bottom() - 20, r.w - 28, 8, progress, theme::now.Amber, rgba(255, 255, 255, 90));
     if (!badge.empty()) {
         int bw = app.fonts.bold->measure(18, badge) + 28;
-        c.fillRoundRect(r.x + 12, r.y + 12, bw, 32, 16, theme::Night);
-        app.fonts.bold->draw(c, r.x + 26, r.y + 12 + (32 - app.fonts.bold->lineHeight(18)) / 2, 18, badge, theme::Moon);
+        c.fillRoundRect(r.x + 12, r.y + 12, bw, 32, 16, theme::Ink);
+        app.fonts.bold->draw(c, r.x + 26, r.y + 12 + (32 - app.fonts.bold->lineHeight(18)) / 2, 18, badge, theme::Paper);
     }
-    app.fonts.bold->draw(c, r.x + 2, r.bottom() + 12, 22, app.fonts.bold->ellipsize(22, title, r.w - 4), focused ? theme::Moon : theme::Text());
+    app.fonts.bold->draw(c, r.x + 2, r.bottom() + 12, 22, app.fonts.bold->ellipsize(22, title, r.w - 4), focused ? theme::now.Moon : theme::Text());
     if (!subtitle.empty()) app.fonts.regular->draw(c, r.x + 2, r.bottom() + 40, 20, app.fonts.regular->ellipsize(20, subtitle, r.w - 4), theme::TextSub());
 }
 
@@ -360,6 +360,17 @@ private:
         return out;
     }
 
+    // Music comes after the first lists of films and series.
+    void placeLibraryRows()
+    {
+        std::vector<Row> lib = libraryRows();
+        size_t top = 0;
+        for (auto &r : lib) {
+            size_t at = r.kind == Row::Songs ? std::min(rows_.size(), top + 2) : top++;
+            rows_.insert(rows_.begin() + long(at), std::move(r));
+        }
+    }
+
     // Coming back from a title: "Continuar" and "Favoritos" may have changed, the rest stays as it was.
     void refreshLibraryRows()
     {
@@ -367,8 +378,7 @@ private:
         const std::string at = row_ < int(rows_.size()) ? rows_[size_t(row_)].title : "";
         const int sel = row_ < int(rows_.size()) ? rows_[size_t(row_)].sel : 0;
         rows_.erase(std::remove_if(rows_.begin(), rows_.end(), [](const Row &r) { return r.kind != Row::Titles; }), rows_.end());
-        std::vector<Row> lib = libraryRows();
-        rows_.insert(rows_.begin(), std::make_move_iterator(lib.begin()), std::make_move_iterator(lib.end()));
+        placeLibraryRows();
         row_ = 0;
         for (size_t i = 0; i < rows_.size(); i++)
             if (rows_[i].title == at) { row_ = int(i); rows_[i].sel = std::min(sel, std::max(0, int(rows_[i].count()) - 1)); }
@@ -418,9 +428,9 @@ private:
         searchFetch_.reset();
         row_ = pick_ = 0;
         focus_ = Focus::Rows;
-        rows_ = libraryRows();
+        rows_.clear();
         if (home()) {
-            if (app.videoDemo()) { addDemoRows(); return; }
+            if (app.videoDemo()) { addDemoRows(); placeLibraryRows(); return; }
             // two rows per source and type: enough to choose from, little to load
             std::vector<std::string> count;
             for (const auto &ref : app.sources.browsableCatalogs()) {
@@ -430,9 +440,11 @@ private:
                 count.push_back(key);
                 addCatalogRow(ref, rowName(*ref.decl) + (ref.decl->type == "movie" ? " em filmes" : " em séries"));
             }
+            placeLibraryRows();
             requestNear();
             return;
         }
+        placeLibraryRows();
         if (tabs_.empty()) return;
         const Tab &tab = tabs_[size_t(tab_)];
         if (tab.source < 0) { addDemoRows(); return; }
@@ -558,18 +570,18 @@ private:
         if (picks().empty()) {
             app.fonts.bold->draw(c, x, y + 190, 56, title(), theme::Title());
             app.fonts.regular->draw(c, x, y + 270, 26, "Carregando...", theme::TextSub());
-            c.fillCircle(float(ax + kHeroH / 2), float(y + kHeroH / 2), kHeroH / 2.0f, theme::Deep);
-            c.fillRect(ax + kHeroH / 2, y, artW - kHeroH / 2, kHeroH, theme::Deep);
+            c.fillCircle(float(ax + kHeroH / 2), float(y + kHeroH / 2), kHeroH / 2.0f, theme::now.Deep);
+            c.fillRect(ax + kHeroH / 2, y, artW - kHeroH / 2, kHeroH, theme::now.Deep);
             return;
         }
         if (pick_ >= int(picks().size())) pick_ = 0;
         const addon::MetaPreview &m = picks()[size_t(pick_)];
         const Image *img = app.images.get(backdropOf(m.id), artW, kHeroH);
-        c.fillCircle(float(ax + kHeroH / 2 - 10), float(y + kHeroH / 2), kHeroH / 2.0f, theme::Moon);
+        c.fillCircle(float(ax + kHeroH / 2 - 10), float(y + kHeroH / 2), kHeroH / 2.0f, theme::isLight ? theme::now.Amber : theme::Paper);
         if (img) c.drawImageMoon(*img, ax, y);
         else {
-            c.fillCircle(float(ax + kHeroH / 2), float(y + kHeroH / 2), kHeroH / 2.0f, theme::Plate);
-            c.fillRect(ax + kHeroH / 2, y, artW - kHeroH / 2, kHeroH, theme::Plate);
+            c.fillCircle(float(ax + kHeroH / 2), float(y + kHeroH / 2), kHeroH / 2.0f, theme::now.Plate);
+            c.fillRect(ax + kHeroH / 2, y, artW - kHeroH / 2, kHeroH, theme::now.Plate);
             Rect p{ax + artW / 2 - 60, y + 60, 254, 380};
             if (const Image *po = app.images.get(m.poster, p.w, p.h)) c.drawImage(*po, p.x, p.y, theme::Radius);
         }
@@ -585,7 +597,7 @@ private:
         int ty = y + std::max(36, (kHeroH - h) / 2);
         for (const auto &l : name) { app.fonts.bold->draw(c, x, ty, 64, l, theme::Title()); ty += 68; }
         ty += 6;
-        app.fonts.bold->draw(c, x, ty, 24, line, theme::Amber);
+        app.fonts.bold->draw(c, x, ty, 24, line, theme::now.Amber);
         ty += 38;
         if (!gen.empty()) { app.fonts.regular->draw(c, x, ty, 23, gen, theme::TextSub()); ty += 38; }
         for (const auto &l : about) { app.fonts.regular->draw(c, x, ty, 24, l, theme::Text()); ty += 34; }
@@ -594,7 +606,7 @@ private:
         app.hit(c, {x, ty, 240, 64}, [this] { app.unfocusSidebar(); focus_ = Focus::Hero; });
         int w = drawPill(app, c, x, ty, "Ver agora", Icon::Play, true, foc);
         for (size_t i = 0; i < picks().size() && picks().size() > 1; i++)
-            c.fillCircle(float(x + w + 48 + int(i) * 26), float(ty + 32), int(i) == pick_ ? 8.0f : 5.0f, int(i) == pick_ ? theme::Moon : theme::Border());
+            c.fillCircle(float(x + w + 48 + int(i) * 26), float(ty + 32), int(i) == pick_ ? 8.0f : 5.0f, int(i) == pick_ ? theme::now.Moon : theme::Border());
     }
 
     void drawTabs(Canvas &c, Rect area, int y)
@@ -625,7 +637,7 @@ private:
         app.fonts.bold->draw(c, x0, y, 34, r.title, theme::Title());
         const int cy = y + 54;
         if (r.state == Row::Loading || r.state == Row::Idle) {
-            for (int k = 0; x0 + k * (cs.w + 24) < area.right(); k++) c.fillRoundRect(x0 + k * (cs.w + 24), cy, cs.w, cs.h, theme::Radius, theme::Deep);
+            for (int k = 0; x0 + k * (cs.w + 24) < area.right(); k++) c.fillRoundRect(x0 + k * (cs.w + 24), cy, cs.w, cs.h, theme::Radius, theme::now.Deep);
             return;
         }
         if (!r.count()) {

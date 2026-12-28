@@ -96,7 +96,7 @@ public:
             Rect r{area.x + px - 16, y, area.w - px * 2 + 32, rowH};
             if (focused) {
                 c.fillRoundRect(r.x, r.y, r.w, r.h, 14, theme::BgHover());
-                c.strokeRoundRect(r.x, r.y, r.w, r.h, 14, 2, theme::Red);
+                c.strokeRoundRect(r.x, r.y, r.w, r.h, 14, 2, theme::now.Amber);
             } else {
                 c.fillRoundRect(r.x, r.y, r.w, r.h, 14, theme::BgSurface());
             }
