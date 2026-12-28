@@ -79,6 +79,7 @@ fun BottomChrome(
             )
             .border(if (liquid != null) 1.dp else 2.dp, line, shape)
     ) {
+        // Cada parte tem a sua camada: mexer nela não refaz o vidro que está atrás.
         if (state.hasTrack) {
             MiniPlayer(state, position, onOpenPlayer, onToggle, onNext)
             HorizontalDivider(thickness = if (liquid != null) 1.dp else 2.dp, color = if (liquid != null) r.ink.copy(alpha = 0.16f) else r.ink)
@@ -97,25 +98,27 @@ private fun TabRow(route: String?, glass: Boolean, onTab: (String) -> Unit) {
     val here = tabs.indexOfFirst { it.route == route }
     val at = remember { Animatable(here.coerceAtLeast(0).toFloat()) }
     var dragging by remember { mutableStateOf(false) }
+    var finger by remember { mutableFloatStateOf(0f) }
+    fun spotNow() = if (dragging) finger else at.value
     val grow by animateFloatAsState(if (dragging) 1f else 0f, spring(0.6f, 500f), label = "pilula")
     val open by rememberUpdatedState(onTab)
-    LaunchedEffect(here) { if (here >= 0 && !dragging) at.animateTo(here.toFloat(), spring(0.72f, 420f)) }
-    val near by remember { derivedStateOf { at.value.roundToInt() } }
+    LaunchedEffect(here, dragging) { if (here >= 0 && !dragging) at.animateTo(here.toFloat(), spring(0.72f, 420f)) }
+    val near by remember { derivedStateOf { spotNow().roundToInt().coerceIn(tabs.indices) } }
     LaunchedEffect(near) { if (dragging) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
 
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 6.dp).pointerInput(Unit) {
-            fun spot(x: Float) = (x / size.width * tabs.size - 0.5f).coerceIn(0f, tabs.size - 1f)
+        Modifier.fillMaxWidth().height(66.dp).graphicsLayer().padding(horizontal = 6.dp).pointerInput(Unit) {
+            fun spot(x: Float) = (x / size.width.coerceAtLeast(1) * tabs.size - 0.5f).coerceIn(0f, tabs.size - 1f)
             detectHorizontalDragGestures(
-                onDragStart = { p -> dragging = true; scope.launch { at.animateTo(spot(p.x), spring(0.8f, 900f)) } },
-                onDragEnd = { dragging = false; val to = at.value.roundToInt(); scope.launch { at.animateTo(to.toFloat(), spring(0.65f, 420f)) }; open(tabs[to].route) },
+                onDragStart = { p -> finger = spot(p.x); dragging = true },
+                onDragEnd = { val to = finger.roundToInt().coerceIn(tabs.indices); scope.launch { at.snapTo(finger); dragging = false; open(tabs[to].route) } },
                 onDragCancel = { dragging = false }
-            ) { c, _ -> c.consume(); scope.launch { at.snapTo(spot(c.position.x)) } }
+            ) { c, _ -> c.consume(); finger = spot(c.position.x) }
         }
     ) {
         val cell = maxWidth / tabs.size
         if (here >= 0 || dragging) Box(
-            Modifier.offset { with(density) { IntOffset((cell * at.value + (cell - 46.dp) / 2).roundToPx(), 9.dp.roundToPx()) } }
+            Modifier.offset { with(density) { IntOffset((cell * spotNow() + (cell - 46.dp) / 2).roundToPx(), 9.dp.roundToPx()) } }
                 .graphicsLayer { scaleX = 1f + 0.34f * grow; scaleY = 1f + 0.3f * grow }
                 .size(46.dp, 28.dp).clip(PillShape)
                 .background(Yellow.copy(alpha = if (glass) 1f - 0.35f * grow else 1f)).border(2.dp, OnColor, PillShape)
@@ -138,7 +141,7 @@ private fun TabRow(route: String?, glass: Boolean, onTab: (String) -> Unit) {
 @Composable
 private fun MiniPlayer(s: PlaybackState, position: StateFlow<Long>, onOpen: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit) {
     val r = LocalRetro.current
-    Box(Modifier.fillMaxWidth().height(60.dp).clickable(onClick = onOpen)) {
+    Box(Modifier.fillMaxWidth().height(60.dp).graphicsLayer().clickable(onClick = onOpen)) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(s.albumArtUri, s.title, Modifier.size(42.dp).clip(CircleShape).border(2.dp, r.ink, CircleShape))
             Spacer(Modifier.width(10.dp))

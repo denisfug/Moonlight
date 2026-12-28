@@ -244,6 +244,39 @@ if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
     launch(); tap("Filmes", last=True); time.sleep(5); shot("64_continuar"); note("continuar:", texts(12))
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); web.kill(); raise SystemExit
 
+if "[barra]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    # Maltrata a barra de baixo nos três materiais, na versão entregue antes e na nova.
+    def mem(): return (re.search(r"TOTAL PSS:\s+(\d+)", sh("dumpsys", "meminfo", PKG)) or [0, "0"])[1]
+    def dead():
+        raw = adb("logcat", "-d"); bad = [l for l in raw.splitlines() if "FATAL EXCEPTION" in l or f"ANR in {PKG}" in l or "Fatal signal" in l]
+        if bad:
+            i = raw.find("FATAL EXCEPTION"); note("CAIU", bad[:3], raw[i:i + 2500] if i > 0 else "")
+        return bool(bad)
+    def bully(tag):
+        pid = sh("pidof", PKG).strip(); m0 = mem(); c0 = cpu(); sh("dumpsys", "gfxinfo", PKG, "reset")
+        for i in range(12):
+            sh("input", "swipe", *((130, 2230, 950, 2230, 900) if i % 2 == 0 else (950, 2230, 130, 2230, 900)))
+        sh("input", "motionevent", "DOWN", 130, 2230)
+        for k in range(80): sh("input", "motionevent", "MOVE", 130 + (k * 97) % 830, 2230)
+        if tag.startswith("nova"): shot(tag.replace(" ", "_"))
+        sh("input", "motionevent", "UP", 130, 2230); time.sleep(2)
+        for i in range(20): sh("input", "swipe", 130 + 200 * (i % 5), 2230, 950 - 200 * (i % 5), 2230, 120)
+        time.sleep(3); note(f"{tag}: memoria {m0} -> {mem()} KB, processador {cpu() - c0:.0f} ms, vivo={sh('pidof', PKG).strip() == pid}"); frames(tag); dead(); adb("logcat", "-c")
+    for apk, name in (("/tmp/ultima.apk", "antes"), (NEW, "nova")):
+        if not os.path.exists(apk): continue
+        install(apk); setup(); adb("logcat", "-c"); launch(); tap("Depois", tries=1); tap("Primeira Volta"); time.sleep(3); back()
+        for glass in ("Desfocada", "Líquida", "Normal"):
+            launch(); tap("Conta", last=True); find("Tema, barra e abertura"); tap("Tema, barra e abertura"); time.sleep(1); find(glass)
+            if not tap(glass): note(texts(40))
+            note(name, glass, dead()); back(); tap("Filmes", last=True); time.sleep(4); bully(f"{name} {glass}")
+        # trocar de material sem parar
+        launch(); tap("Conta", last=True); find("Tema, barra e abertura"); tap("Tema, barra e abertura"); time.sleep(1); find("Líquida")
+        for i in range(8):
+            for g in ("Líquida", "Desfocada", "Normal"): tap(g, tries=1, wait=.2)
+        if name == "nova": shot("aparencia")
+        note(name, "trocas:", "caiu" if dead() else "ok", mem())
+    launch(); tap("Conta", last=True); find("Biblioteca do Mochy"); shot("conta"); note("fim", dead()); raise SystemExit
+
 if "[arrastar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     adb("root"); time.sleep(4); adb("wait-for-device"); install("/tmp/old.apk"); launch(); time.sleep(4); sh("am", "force-stop", PKG)
     db = f"/data/data/{PKG}/databases/moonlight.db"

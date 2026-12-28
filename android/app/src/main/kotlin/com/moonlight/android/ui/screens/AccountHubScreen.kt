@@ -79,6 +79,7 @@ fun AccountHubScreen(navController: NavController) {
     val spotify by onlineViewModel().spotifyAccount.collectAsStateWithLifecycle()
     val playlistsVm: PlaylistViewModel = viewModel()
     val imported by playlistsVm.lastMessage.collectAsStateWithLifecycle()
+    val mochy = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) playlistsVm.importFromMochy(it) }
     fun go(route: String): () -> Unit = { navController.navigate(route) }
 
     Column(
@@ -104,7 +105,7 @@ fun AccountHubScreen(navController: NavController) {
             Line("Retrospectiva", "O que você mais ouviu", Icons.Filled.AutoAwesome, Yellow, go("recap"))
             Line("Last.fm e ListenBrainz", "Registrar o que você ouve", Icons.Filled.Headset, Pink, go("scrobble"))
             Line("Mais fontes de música", "Audius, rádios ao vivo, Navidrome", Icons.Filled.Storefront, Periwinkle, go("sources"))
-            Line("Biblioteca do Mochy", imported ?: "Trazer playlists e curtidas", Icons.Filled.Download, Yellow) { playlistsVm.importFromMochy() }
+            Line("Biblioteca do Mochy", imported ?: "Trazer playlists de um arquivo", Icons.Filled.Download, Yellow) { runCatching { mochy.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } }
         }
         SectionTitle("Filmes e séries")
         Group {
@@ -114,10 +115,25 @@ fun AccountHubScreen(navController: NavController) {
             Line("Favoritos e histórico", "O que você salvou e já viu", Icons.Filled.VideoLibrary, Pink, go("library"))
         }
         SectionTitle("Aplicativo")
+        FallLine()
         BackupLines()
         Spacer(Modifier.height(4.dp))
         UpdateRow()
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** Só aparece depois de o app fechar sozinho. O motivo fica no aparelho; a pessoa copia se quiser mandar. */
+@Composable
+private fun FallLine() {
+    val context = LocalContext.current
+    var report by remember { mutableStateOf(com.moonlight.android.data.Falls.last(context)) }
+    val text = report ?: return
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    Group {
+        Line("O app fechou sozinho", "Toque para copiar o motivo e mandar para conserto", Icons.Filled.BugReport, Pink) {
+            clip.setText(androidx.compose.ui.text.AnnotatedString(text)); com.moonlight.android.data.Falls.clear(context); report = null
+        }
     }
 }
 

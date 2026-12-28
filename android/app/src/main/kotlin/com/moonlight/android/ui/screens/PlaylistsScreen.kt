@@ -70,11 +70,6 @@ fun PlaylistsScreen(navController: NavController) {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Filled.ArrowBack, "Voltar")
                     }
-                },
-                actions = {
-                    IconButton(onClick = { vm.importFromMochy() }) {
-                        Icon(Icons.Filled.Download, "Importar do Mochy Music")
-                    }
                 }
             )
         },

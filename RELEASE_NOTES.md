@@ -1,8 +1,4 @@
-- Arraste a música para a direita para pôr na fila, ou para a esquerda para tirar da playlist (dá para desfazer)
-- Playlists do YouTube acompanhadas: o que sai ou entra lá muda aqui também
-- A fila funciona certo mesmo no aleatório
-- Pausar abaixa o som aos poucos, e voltar sobe aos poucos
-- Som mais fácil: ajuste automático para o seu fone, botões de grave e agudo, e equalizador em onda ou em barras
-- Arraste o dedo na barra de baixo e a seleção vai junto até a aba que você quiser
-- Capa automática para as músicas do aparelho que não têm
-- O enfeite do topo muda conforme a época do ano
+- Barra de baixo refeita: arrastar o dedo nela não trava mais o app
+- O vidro da barra gasta bem menos memória e placa de vídeo
+- Se o app fechar sozinho um dia, a aba Conta mostra e deixa copiar o motivo
+- Biblioteca do Mochy agora entra por um arquivo seu, que fica só no seu celular

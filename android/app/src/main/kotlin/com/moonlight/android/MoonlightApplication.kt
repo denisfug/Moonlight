@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 class MoonlightApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
+        com.moonlight.android.data.Falls.watch(this)
         runCatching { com.moonlight.android.data.Films.scheduleClean(this) }
         CoroutineScope(Dispatchers.IO).launch { runCatching { AddonSourceManager.get(this@MoonlightApplication).seed(this@MoonlightApplication) } }
     }

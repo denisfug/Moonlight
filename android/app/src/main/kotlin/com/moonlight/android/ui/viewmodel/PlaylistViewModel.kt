@@ -78,13 +78,14 @@ class PlaylistViewModel(application: Application) : AndroidViewModel(application
         _lastMessage.value = null
     }
 
-    /** Importa a biblioteca pessoal do Mochy Music empacotada em assets/import/
-     * (ver MochyImport.kt). Seguro chamar mais de uma vez. */
-    fun importFromMochy() {
+    /** Traz as playlists de um arquivo do Mochy Music. Escolher o mesmo arquivo de novo não duplica nada. */
+    fun importFromMochy(file: android.net.Uri) {
         viewModelScope.launch {
-            val playlists = MochyImport.loadBundled(getApplication())
+            val playlists = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { getApplication<android.app.Application>().contentResolver.openInputStream(file)!!.use { MochyImport.parse(it.readBytes().decodeToString()) } }.getOrDefault(emptyList())
+            }
             if (playlists.isEmpty()) {
-                _lastMessage.value = "Nenhum dado do Mochy Music encontrado para importar"
+                _lastMessage.value = "Esse arquivo não tem playlists do Mochy"
                 return@launch
             }
             val result = MochyImport.importInto(repo, playlists)
