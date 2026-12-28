@@ -244,6 +244,19 @@ if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
     launch(); tap("Filmes", last=True); time.sleep(5); shot("64_continuar"); note("continuar:", texts(12))
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); web.kill(); raise SystemExit
 
+if "[queda]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    # O que ficou registrado de uma queda na versão antiga aparece na nova; e a barra se acalma sozinha.
+    adb("root"); time.sleep(4); adb("wait-for-device")
+    def bar(): return [n.get("text") for n in nodes() if "barra " in (n.get("text") or "")]
+    def conta(name):
+        launch(); launch(); tap("Conta", last=True); time.sleep(1); note(name, bar()); find("Aplicativo"); swipe(1500, 900); shot(name); note([t for t in texts(60) if "fechou" in t or "segurança" in t or "copiar" in t])
+        note("  registro:", sh(f"cat /data/data/{PKG}/files/queda.txt")[:1500])
+    install("/tmp/ultima.apk"); launch(); tap("Depois", tries=2); sh("input", "swipe", 130, 2230, 950, 2230, 300); sh("kill", "-SEGV", sh("pidof", PKG).strip()); time.sleep(4)
+    note("por cima:", adb("install", "-r", NEW).split()[-1:]); conta("queda_antiga"); tap("O app fechou sozinho"); note("depois de copiar:", [t for t in texts(60) if "fechou" in t])
+    launch(); tap("Conta", last=True); tap("Tema, barra e abertura"); tap("Desfocada"); back()
+    launch(); sh("input", "swipe", 130, 2230, 950, 2230, 300); time.sleep(1); sh("am", "crash", PKG); time.sleep(4); conta("queda_nova")
+    launch(); tap("Conta", last=True); tap("Tema, barra e abertura"); tap("Líquida"); launch(); sh("input", "swipe", 130, 2230, 750, 2230, 400); time.sleep(2); shot("liquida"); raise SystemExit
+
 if "[barra]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     # Maltrata a barra de baixo nos três materiais, na versão entregue antes e na nova.
     def mem(): return (re.search(r"TOTAL PSS:\s+(\d+)", sh("dumpsys", "meminfo", PKG)) or [0, "0"])[1]

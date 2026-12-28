@@ -5,6 +5,8 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
 /** Guarda no aparelho o motivo da última vez que o app fechou sozinho ou parou de responder. Nada é enviado. */
 object Falls {
@@ -20,18 +22,37 @@ object Falls {
         if (Build.VERSION.SDK_INT >= 30) Thread { runCatching { readExit(c) } }.start()
     }
 
+    /** Anota que a pessoa mexeu na barra: se o app cair logo depois, a barra volta lisa na abertura seguinte. */
+    fun barTouched(c: Context) { c.getSharedPreferences("falls", 0).edit().putLong("bar", System.currentTimeMillis()).apply() }
+
     /** Travas e quedas fora do Kotlin não passam pelo aviso acima: quem conta é o Android, na abertura seguinte. */
     @androidx.annotation.RequiresApi(30)
     private fun readExit(c: Context) {
         val seen = c.getSharedPreferences("falls", 0)
-        val x = c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull() ?: return
-        if (x.timestamp <= seen.getLong("at", 0)) return
+        val after = seen.getLong("at", 0)
+        val names = mapOf(ApplicationExitInfo.REASON_ANR to "parou de responder", ApplicationExitInfo.REASON_CRASH_NATIVE to "queda nativa", ApplicationExitInfo.REASON_CRASH to "queda")
+        val x = c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 16)
+            .firstOrNull { it.timestamp > after && it.reason in names } ?: return
         seen.edit().putLong("at", x.timestamp).apply()
-        val why = when (x.reason) { ApplicationExitInfo.REASON_ANR -> "parou de responder"; ApplicationExitInfo.REASON_CRASH_NATIVE -> "queda nativa"; else -> return }
-        val main = if (x.reason != ApplicationExitInfo.REASON_ANR) "" else runCatching { x.traceInputStream?.bufferedReader()?.use { it.readText() } }.getOrNull().orEmpty().substringAfter("\"main\"", "").take(9_000)
-        file(c).writeText(about(c) + "$why: ${x.description}\nmemória ${x.pss / 1024} MB\n$main")
+        // Sem anotação nenhuma, a queda veio de uma versão que ainda não anotava.
+        val bar = seen.getLong("bar", 0)
+        if (bar == 0L || x.timestamp - bar in 0..40_000) runBlocking {
+            val prefs = AppPrefs(c)
+            if (prefs.glass.first() != BarGlass.SOLID) { prefs.setGlass(BarGlass.SOLID); seen.edit().putBoolean("calm", true).apply() }
+        }
+        if (x.reason == ApplicationExitInfo.REASON_CRASH && file(c).exists()) return
+        val raw = runCatching { x.traceInputStream?.use { it.readBytes() } }.getOrNull()
+        val detail = when {
+            raw == null -> ""
+            x.reason == ApplicationExitInfo.REASON_ANR -> raw.decodeToString().let { t -> t.substringAfter("\"main\"", t) }
+            else -> Regex("[ -~]{6,}").findAll(String(raw, Charsets.ISO_8859_1)).joinToString("\n") { it.value }
+        }
+        file(c).writeText(about(c) + "${names[x.reason]}: ${x.description}\nmemória ${x.pss / 1024} MB\n${detail.take(9_000)}")
     }
 
+    /** A barra foi trocada pela lisa por causa de uma queda. */
+    fun calmed(c: Context) = c.getSharedPreferences("falls", 0).getBoolean("calm", false)
+
     fun last(c: Context): String? = runCatching { file(c).takeIf { it.exists() }?.readText() }.getOrNull()
-    fun clear(c: Context) { file(c).delete() }
+    fun clear(c: Context) { file(c).delete(); c.getSharedPreferences("falls", 0).edit().remove("calm").apply() }
 }

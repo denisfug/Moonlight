@@ -102,6 +102,7 @@ private fun TabRow(route: String?, glass: Boolean, onTab: (String) -> Unit) {
     fun spotNow() = if (dragging) finger else at.value
     val grow by animateFloatAsState(if (dragging) 1f else 0f, spring(0.6f, 500f), label = "pilula")
     val open by rememberUpdatedState(onTab)
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(here, dragging) { if (here >= 0 && !dragging) at.animateTo(here.toFloat(), spring(0.72f, 420f)) }
     val near by remember { derivedStateOf { spotNow().roundToInt().coerceIn(tabs.indices) } }
     LaunchedEffect(near) { if (dragging) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
@@ -110,7 +111,7 @@ private fun TabRow(route: String?, glass: Boolean, onTab: (String) -> Unit) {
         Modifier.fillMaxWidth().height(66.dp).graphicsLayer().padding(horizontal = 6.dp).pointerInput(Unit) {
             fun spot(x: Float) = (x / size.width.coerceAtLeast(1) * tabs.size - 0.5f).coerceIn(0f, tabs.size - 1f)
             detectHorizontalDragGestures(
-                onDragStart = { p -> finger = spot(p.x); dragging = true },
+                onDragStart = { p -> finger = spot(p.x); dragging = true; com.moonlight.android.data.Falls.barTouched(context) },
                 onDragEnd = { val to = finger.roundToInt().coerceIn(tabs.indices); scope.launch { at.snapTo(finger); dragging = false; open(tabs[to].route) } },
                 onDragCancel = { dragging = false }
             ) { c, _ -> c.consume(); finger = spot(c.position.x) }

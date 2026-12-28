@@ -1,4 +1,5 @@
 - Barra de baixo refeita: arrastar o dedo nela não trava mais o app
 - O vidro da barra gasta bem menos memória e placa de vídeo
-- Se o app fechar sozinho um dia, a aba Conta mostra e deixa copiar o motivo
+- Se o app fechar sozinho, ele abre de novo com a barra lisa, e a aba Conta deixa copiar o motivo
+- Abrir o app com muitas músicas ficou mais leve
 - Biblioteca do Mochy agora entra por um arquivo seu, que fica só no seu celular

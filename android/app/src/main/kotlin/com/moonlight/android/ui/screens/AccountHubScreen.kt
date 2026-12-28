@@ -131,7 +131,7 @@ private fun FallLine() {
     val text = report ?: return
     val clip = androidx.compose.ui.platform.LocalClipboardManager.current
     Group {
-        Line("O app fechou sozinho", "Toque para copiar o motivo e mandar para conserto", Icons.Filled.BugReport, Pink) {
+        Line("O app fechou sozinho", if (com.moonlight.android.data.Falls.calmed(context)) "Deixei a barra lisa por segurança. Toque para copiar o motivo" else "Toque para copiar o motivo e mandar para conserto", Icons.Filled.BugReport, Pink) {
             clip.setText(androidx.compose.ui.text.AnnotatedString(text)); com.moonlight.android.data.Falls.clear(context); report = null
         }
     }
