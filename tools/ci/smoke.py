@@ -249,10 +249,10 @@ if "[queda]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
     adb("root"); time.sleep(4); adb("wait-for-device")
     def bar(): return [n.get("text") for n in nodes() if "barra " in (n.get("text") or "")]
     def conta(name):
-        launch(); launch(); tap("Conta", last=True); time.sleep(1); note(name, bar()); find("Aplicativo"); swipe(1500, 900); shot(name); note([t for t in texts(60) if "fechou" in t or "segurança" in t or "copiar" in t])
+        launch(); tap('Depois', tries=1); launch(); tap("Conta", last=True); time.sleep(1); note(name, bar()); find("Aplicativo"); swipe(1500, 900); shot(name); note([t for t in texts(60) if "fechou" in t or "segurança" in t or "copiar" in t])
         note("  registro:", sh(f"cat /data/data/{PKG}/files/queda.txt")[:1500])
     install("/tmp/ultima.apk"); launch(); tap("Depois", tries=2); sh("input", "swipe", 130, 2230, 950, 2230, 300); sh("kill", "-SEGV", sh("pidof", PKG).strip()); time.sleep(4)
-    note("por cima:", adb("install", "-r", NEW).split()[-1:]); conta("queda_antiga"); tap("O app fechou sozinho"); note("depois de copiar:", [t for t in texts(60) if "fechou" in t])
+    note("por cima:", adb("install", "-r", NEW).split()[-1:]); note(re.findall(r"reason=.*|status=.*", sh("dumpsys", "activity", "exit-info", PKG))[:4]); conta("queda_antiga"); tap("O app fechou sozinho"); note("depois de copiar:", [t for t in texts(60) if "fechou" in t])
     launch(); tap("Conta", last=True); tap("Tema, barra e abertura"); tap("Desfocada"); back()
     launch(); sh("input", "swipe", 130, 2230, 950, 2230, 300); time.sleep(1); sh("am", "crash", PKG); time.sleep(4); conta("queda_nova")
     launch(); tap("Conta", last=True); tap("Tema, barra e abertura"); tap("Líquida"); launch(); sh("input", "swipe", 130, 2230, 750, 2230, 400); time.sleep(2); shot("liquida"); raise SystemExit
