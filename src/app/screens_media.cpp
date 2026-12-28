@@ -1,11 +1,10 @@
-// Movies / Series: catalog grid with genre tabs and search, and the detail page
-// (info, favorites, seasons/episodes, stream selection).
+// The page of a title (info, favorites, seasons/episodes) and the choice of link to play.
+// The lists that lead here are in screens_browse.cpp.
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 
 #include "app/app.hpp"
-#include "app/catalog_loader.hpp"
 #include "app/multi_fetch.hpp"
 #include "player/sniff.hpp"
 #include "app/demo_data.hpp"
@@ -23,363 +22,6 @@ std::string lower(std::string s)
     return s;
 }
 
-// ---------------------------------------------------------------- catalog rows
-// One row per catalog of the user's sources (addons often name them after the streaming service:
-// "Netflix", "Prime Video"...) plus one row per genre when a catalog offers a genre filter.
-// Rows load in the background (CatalogLoader) as they come near the screen.
-class CatalogScreen : public Screen {
-public:
-    CatalogScreen(App &a, std::string type)
-        : Screen(a), type_(std::move(type)), loader_(new CatalogLoader(a.platform, a.platform.http())) {}
-    std::string title() const override { return type_ == "movie" ? "Filmes" : "Séries"; }
-
-    void onEnter() override
-    {
-        if (!loaded_ || seenVersion_ != app.sourcesVersion) reload();
-    }
-
-    // One tab per source (plus the demonstration while it is shown): only the selected source's
-    // catalogs are listed and loaded, so a screen never asks every source for everything at once.
-    void reload()
-    {
-        loaded_ = true;
-        seenVersion_ = app.sourcesVersion;
-        std::string keep = tab_ < int(tabs_.size()) ? tabs_[size_t(tab_)].name : "";
-        tabs_.clear();
-        if (app.videoDemo()) tabs_.push_back({"Demonstração", -1});
-        for (const auto &ref : app.sources.browsableCatalogs(type_)) {
-            int src = int(ref.source);
-            if (std::none_of(tabs_.begin(), tabs_.end(), [&](const Tab &t) { return t.source == src; }))
-                tabs_.push_back({app.sources.sources()[ref.source].manifest.name, src});
-        }
-        tab_ = 0;
-        for (size_t i = 0; i < tabs_.size(); i++) if (tabs_[i].name == keep) tab_ = int(i);
-        tabFocus_ = false;
-        buildRows();
-    }
-
-    // Converte LibraryItem (Favoritos/Continuar assistindo, reais e já
-    // gravados por screens_media.cpp ao favoritar/tocar) em MetaPreview para
-    // reaproveitar o mesmo Row/grid/selecao do catalogo (Fase 1, item 6 —
-    // paridade com o que o Android ganhou no item 5). Filtra por type_ porque
-    // Library mistura filmes/series/canais na mesma lista.
-    static addon::MetaPreview toPreview(const LibraryItem &it)
-    {
-        addon::MetaPreview m;
-        m.id = it.id; m.type = it.type; m.name = it.name; m.poster = it.poster;
-        return m;
-    }
-
-    void addLibraryRows()
-    {
-        std::vector<addon::MetaPreview> cont, favs;
-        for (const auto &it : app.library.continueWatching())
-            if (it.type == type_) cont.push_back(toPreview(it));
-        for (const auto &it : app.library.favorites())
-            if (it.type == type_) favs.push_back(toPreview(it));
-        if (!cont.empty()) {
-            Row r; r.title = "Continuar assistindo"; r.state = Row::Done; r.items = std::move(cont); r.badge = "Continuando";
-            rows_.push_back(std::move(r));
-        }
-        if (!favs.empty()) {
-            Row r; r.title = "Favoritos"; r.state = Row::Done; r.items = std::move(favs); r.badge = "Favorito";
-            rows_.push_back(std::move(r));
-        }
-    }
-
-    void buildRows()
-    {
-        loader_->cancelAll();
-        rows_.clear();
-        row_ = 0;
-        scrollY_ = 0;
-        query_.clear();
-        addLibraryRows();
-        if (tabs_.empty()) return;
-        const Tab &tab = tabs_[size_t(tab_)];
-        if (tab.source < 0) {
-            std::vector<addon::MetaPreview> demo = type_ == "movie" ? demo::movies() : demo::series();
-            Row all;
-            all.title = "Destaques";
-            all.items = demo;
-            all.state = Row::Done;
-            rows_.push_back(all);
-            for (const auto &m : demo)
-                for (const auto &g : m.genres) {
-                    auto it = std::find_if(rows_.begin(), rows_.end(), [&](const Row &r) { return r.title == g; });
-                    if (it == rows_.end()) {
-                        Row r;
-                        r.title = g;
-                        r.state = Row::Done;
-                        rows_.push_back(r);
-                        it = rows_.end() - 1;
-                    }
-                    it->items.push_back(m);
-                }
-            return;
-        }
-        std::vector<Row> genreRows;
-        bool genreDone = false;
-        for (const auto &ref : app.sources.browsableCatalogs(type_)) {
-            if (int(ref.source) != tab.source) continue;
-            Row r;
-            r.title = ref.decl->name.empty() ? ref.decl->id : ref.decl->name;
-            r.url = app.sources.catalogUrl(ref, {}, &r.policy);
-            if (!r.url.empty()) rows_.push_back(r);
-            if (genreDone) continue;   // genre rows from the first catalog that offers a genre filter
-            for (const auto &ex : ref.decl->extra) {
-                if (ex.name != "genre" || ex.options.empty()) continue;
-                genreDone = true;
-                for (size_t i = 0; i < ex.options.size() && i < 24; i++) {
-                    Row g;
-                    g.title = ex.options[i];
-                    g.sub = r.title;
-                    g.url = app.sources.catalogUrl(ref, {{"genre", ex.options[i]}}, &g.policy);
-                    if (!g.url.empty()) genreRows.push_back(g);
-                }
-                break;
-            }
-        }
-        rows_.insert(rows_.end(), genreRows.begin(), genreRows.end());
-        requestNear();
-    }
-
-    void selectTab(int t)
-    {
-        if (tabs_.empty()) return;
-        int n = int(tabs_.size());
-        tab_ = ((t % n) + n) % n;
-        buildRows();
-    }
-
-    void requestNear()
-    {
-        int from = std::max(0, row_ - 1), to = std::min(int(rows_.size()) - 1, row_ + 3);
-        for (int i = from; i <= to; i++) {
-            Row &r = rows_[size_t(i)];
-            if (r.state != Row::Idle) continue;
-            r.ticket = loader_->request(r.url, r.policy);
-            r.state = r.ticket ? Row::Loading : Row::Failed;
-            if (!r.ticket) r.error = "sem rede";
-        }
-    }
-
-    bool handle(uint32_t p) override
-    {
-        if (p & BtnTriangle) {
-            app.openKeyboard(type_ == "movie" ? "Buscar filmes" : "Buscar séries", query_, false, [this](const std::string &q) { search(q); });
-            return true;
-        }
-        if (p & BtnSquare) {
-            if (!query_.empty() && !rows_.empty() && rows_[0].search) { rows_.erase(rows_.begin()); query_.clear(); row_ = 0; }
-            return true;
-        }
-        if ((p & (BtnL1 | BtnR1)) && tabs_.size() > 1) { selectTab(tab_ + ((p & BtnR1) ? 1 : -1)); return true; }
-        if (tabFocus_) {   // on the row of sources
-            if (p & BtnLeft) { if (tab_ == 0) return false; selectTab(tab_ - 1); return true; }
-            if (p & BtnRight) { if (tab_ + 1 < int(tabs_.size())) selectTab(tab_ + 1); return true; }
-            if (p & (BtnDown | BtnCross)) { tabFocus_ = false; return true; }
-            return p & BtnUp ? true : false;
-        }
-        if (rows_.empty()) {
-            if ((p & BtnUp) && !tabs_.empty()) { tabFocus_ = true; return true; }
-            return false;
-        }
-        Row &r = rows_[size_t(row_)];
-        int n = int(r.items.size());
-        if (p & BtnUp) {
-            if (row_ > 0) { row_--; requestNear(); }
-            else if (!tabs_.empty()) tabFocus_ = true;
-            return true;
-        }
-        if (p & BtnDown) { if (row_ + 1 < int(rows_.size())) { row_++; requestNear(); } return true; }
-        if (p & BtnLeft) { if (r.sel == 0) return false; r.sel--; return true; }
-        if (p & BtnRight) { if (r.sel + 1 < n) r.sel++; return true; }
-        if ((p & BtnCross) && n > 0) {
-            const auto &m = r.items[size_t(r.sel)];
-            app.push(makeDetail(app, m.type.empty() ? type_ : m.type, m.id, m.name));
-            return true;
-        }
-        if ((p & BtnCross) && r.state == Row::Failed) {   // try a failed row again
-            r.state = Row::Idle;
-            requestNear();
-            return true;
-        }
-        return false;
-    }
-
-    void search(const std::string &q)
-    {
-        if (!rows_.empty() && rows_[0].search) rows_.erase(rows_.begin());
-        query_ = q;
-        if (q.empty()) return;
-        Row r;
-        r.title = "Busca: " + q;
-        r.search = true;
-        r.state = Row::Done;
-        std::string lq = lower(q);
-        for (const auto &row : rows_)   // what is already loaded
-            for (const auto &m : row.items)
-                if (lower(m.name).find(lq) != std::string::npos &&
-                    std::none_of(r.items.begin(), r.items.end(), [&](const addon::MetaPreview &x) { return x.id == m.id; }))
-                    r.items.push_back(m);
-        std::vector<addon::MetaPreview> found;   // sources that support search
-        std::string e = app.sources.search(type_, q, found);
-        for (auto &m : found)
-            if (std::none_of(r.items.begin(), r.items.end(), [&](const addon::MetaPreview &x) { return x.id == m.id; })) r.items.push_back(m);
-        if (r.items.empty()) { r.state = Row::Failed; r.error = "nada encontrado"; }
-        rows_.insert(rows_.begin(), r);
-        row_ = 0;
-        scrollY_ = 0;
-    }
-
-    void update(float dt) override
-    {
-        bool got = false;
-        for (auto &res : loader_->take())
-            for (auto &r : rows_)
-                if (r.ticket == res.ticket && r.state == Row::Loading) {
-                    r.items = std::move(res.metas);
-                    r.error = res.error;
-                    r.state = res.error.empty() ? Row::Done : Row::Failed;
-                    got = true;
-                }
-        if (got) app.dirty();
-        float k = app.settings.animations ? std::min(1.0f, dt * 14.0f) : 1.0f;
-        float ty = float(std::max(0, row_ - 0) * kRowH);
-        anim_ = std::fabs(ty - scrollY_) > 0.5f;
-        scrollY_ = anim_ ? scrollY_ + (ty - scrollY_) * k : ty;
-        for (auto &r : rows_) {
-            float tx = float(std::max(0, r.sel - 2) * kStep);
-            if (std::fabs(tx - r.scrollX) > 0.5f) { r.scrollX += (tx - r.scrollX) * k; anim_ = true; }
-            else r.scrollX = tx;
-        }
-    }
-    bool animating() const override { return anim_; }
-    bool busy() const override { return loading(); }
-    bool loading() const
-    {
-        for (const auto &r : rows_) if (r.state == Row::Loading) return true;
-        return false;
-    }
-
-    void draw(Canvas &c, Rect area) override
-    {
-        std::string sub = std::to_string(rows_.size()) + (rows_.size() == 1 ? " lista" : " listas");
-        if (loading()) sub += "  -  carregando...";
-        if (!tabs_.empty()) sub = tabs_[size_t(tab_)].name + "   -   " + sub;
-        drawSectionHeader(app, c, area, title(), sub);
-        drawSearchBox(app, c, area, query_.empty() ? (type_ == "movie" ? "Buscar filme" : "Buscar série") : query_, BtnTriangle);
-        // sources on top: the selected one is filled; the catalog below is only that source's
-        int top = 176;
-        if (!tabs_.empty()) {
-            int tx = area.x + theme::Margin;
-            for (size_t i = 0; i < tabs_.size(); i++) {
-                std::string name = app.fonts.bold->ellipsize(24, tabs_[i].name, 380);
-                int tw = app.fonts.bold->measure(24, name) + 44;
-                if (tx + tw > area.right() - theme::Margin) break;   // the rest is reachable with L1/R1
-                bool on = int(i) == tab_;
-                Rect chip{tx, 170, tw, 50};
-                app.hit(c, chip, [this, i] { app.unfocusSidebar(); tabFocus_ = false; selectTab(int(i)); }, 0);
-                if (on) c.fillRoundRect(chip.x, chip.y, chip.w, chip.h, theme::RadiusSm, theme::Red);
-                else c.fillRoundRect(chip.x, chip.y, chip.w, chip.h, theme::RadiusSm, theme::BgSurface());
-                c.strokeRoundRect(chip.x, chip.y, chip.w, chip.h, theme::RadiusSm, 3, theme::Border());
-                if (on && tabFocus_ && !app.sidebarFocused()) c.strokeRoundRect(chip.x - 3, chip.y - 3, chip.w + 6, chip.h + 6, theme::RadiusSm + 3, 2, theme::Text());
-                app.fonts.bold->draw(c, chip.x + 22, chip.y + 10, 24, name, on ? theme::AccentText() : theme::TextSub());
-                tx += tw + 14;
-            }
-            top = 244;
-        }
-        if (rows_.empty()) {
-            app.fonts.regular->draw(c, area.x + theme::Margin, top + 30, 28,
-                                    tabs_.empty() ? "Nenhum catálogo. Adicione uma fonte em Fontes (ou ative a demonstração)."
-                                                  : "Esta fonte não tem catálogo aqui.",
-                                    theme::TextSub());
-            return;
-        }
-        c.pushClip({area.x, top, area.w, area.bottom() - top});
-        for (size_t i = 0; i < rows_.size(); i++) {
-            int y = top + int(i) * kRowH - int(scrollY_);
-            if (y > area.bottom() || y + kRowH < top) continue;
-            const Row &r = rows_[i];
-            bool focusRow = int(i) == row_ && !app.sidebarFocused() && !tabFocus_;
-            int x0 = area.x + theme::Margin;
-            app.fonts.bold->draw(c, x0, y, 30, r.title, focusRow ? theme::Text() : theme::TextSub());
-            if (!r.sub.empty()) {
-                int tw = app.fonts.bold->measure(30, r.title);
-                app.fonts.regular->draw(c, x0 + tw + 18, y + 8, 21, r.sub, theme::TextMute());
-            }
-            int cy = y + 56;
-            if (r.state == Row::Loading || r.state == Row::Idle) {
-                for (int k = 0; k < 6; k++) c.fillRoundRect(x0 + k * kStep, cy, kCardW, kCardH, 16, theme::BgSurface());
-                app.fonts.regular->draw(c, x0 + 24, cy + kCardH / 2 - 14, 24, "Carregando...", theme::TextMute());
-                continue;
-            }
-            if (r.items.empty()) {
-                std::string msg = r.state == Row::Failed ? "Não carregou: " + r.error + (focusRow ? "  (abra para tentar de novo)" : "") : "Lista vazia";
-                app.fonts.regular->draw(c, x0, cy + 20, 23, app.fonts.regular->ellipsize(23, msg, area.w - 2 * theme::Margin), theme::TextMute());
-                continue;
-            }
-            c.pushClip({area.x, y + 40, area.w, kRowH});
-            for (size_t k = 0; k < r.items.size(); k++) {
-                int cx = x0 + int(k) * kStep - int(r.scrollX);
-                if (cx > area.right() || cx + kCardW < area.x) continue;
-                const auto &m = r.items[k];
-                app.hit(c, {cx, cy, kCardW, kCardH + 40}, [this, i, k] {
-                    app.unfocusSidebar(); tabFocus_ = false; row_ = int(i); rows_[i].sel = int(k); requestNear(); });
-                std::string s2 = m.releaseInfo + (m.imdbRating.empty() ? "" : "  -  " + m.imdbRating);
-                drawPosterCard(app, c, {cx, cy, kCardW, kCardH}, m.id, m.name, s2, focusRow && int(k) == r.sel, -1, m.poster, r.badge);
-            }
-            c.popClip();
-        }
-        c.popClip();
-    }
-
-    Hints hints() const override
-    {
-        Hints h{{BtnCross, "Detalhes"}, {BtnTriangle, "Buscar"}};
-        if (tabs_.size() > 1) h.push_back({BtnL1 | BtnR1, "Trocar de fonte"});
-        if (!query_.empty()) h.push_back({BtnSquare, "Limpar busca"});
-        return h;
-    }
-
-    std::string describe() const override
-    {
-        return "aba=" + (tabs_.empty() ? std::string("-") : tabs_[size_t(tab_)].name) + " abas=" + std::to_string(tabs_.size()) +
-               " linhas=" + std::to_string(rows_.size()) + (tabFocus_ ? " foco=abas" : "");
-    }
-
-private:
-    struct Tab {
-        std::string name;
-        int source;   // index in the source list; -1 = demonstration
-    };
-    std::vector<Tab> tabs_;
-    int tab_ = 0;
-    bool tabFocus_ = false;
-    struct Row {
-        enum State { Idle, Loading, Done, Failed } state = Idle;
-        std::string title, sub, url, error;
-        UrlPolicy policy;
-        std::vector<addon::MetaPreview> items;
-        int ticket = 0, sel = 0;
-        float scrollX = 0;
-        bool search = false;
-        // Selo no card (ex.: "Continuando", "Favorito") — so preenchido pelas
-        // linhas de Favoritos/Continuar assistindo (ver addLibraryRows()),
-        // mesma linguagem visual ja aplicada no Android (Pos-Fase-1).
-        std::string badge;
-    };
-    static constexpr int kCardW = 212, kCardH = 318, kStep = 240, kRowH = 440;
-    std::string type_;
-    std::unique_ptr<CatalogLoader> loader_;
-    bool loaded_ = false, anim_ = false;
-    int seenVersion_ = -1, row_ = 0;
-    float scrollY_ = 0;
-    std::vector<Row> rows_;
-    std::string query_;
-};
-
 // ---------------------------------------------------------------- playback options
 // Asks every source for links at the same time, in the background, and lists them as they arrive.
 // Each source's line says whether it answered, how many links it gave and how long it took.
@@ -388,8 +30,8 @@ private:
 // When nothing playable comes back, the title goes to the problem log with the reason.
 class StreamPickerScreen : public Screen {
 public:
-    StreamPickerScreen(App &a, std::string type, std::string videoId, std::string title, std::string poster)
-        : Screen(a), type_(std::move(type)), videoId_(std::move(videoId)), title_(std::move(title)), poster_(std::move(poster)) {}
+    StreamPickerScreen(App &a, std::string type, std::string videoId, std::string title, std::string poster, LibraryItem item)
+        : Screen(a), type_(std::move(type)), videoId_(std::move(videoId)), title_(std::move(title)), poster_(std::move(poster)), item_(std::move(item)) {}
     std::string title() const override { return "Opções de reprodução"; }
 
     void onEnter() override
@@ -525,14 +167,8 @@ public:
             Rect r{x, y + (i - first_) * rowH, w, rowH - 8};
             bool f = i == sel_ && !app.sidebarFocused();
             app.hit(c, r, [this, i] { sel_ = i; userMoved_ = true; });
-            if (f) {
-                c.shadow(r.x, r.y, r.w, r.h, 16, 16, withAlpha(rgba(0, 0, 0), 100));
-                c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgHover());
-                c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 3, theme::Border());
-            } else {
-                c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgSurface());
-                c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 3, theme::Border());
-            }
+            c.fillRoundRect(r.x, r.y, r.w, r.h, 16, f ? theme::BgHover() : theme::BgSurface());
+            if (f) c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 4, theme::Amber);
             const int rightW = 360;
             app.fonts.bold->draw(c, r.x + 24, r.y + 10, 24, app.fonts.bold->ellipsize(24, oneLine(en.s.name), r.w - rightW - 48), theme::Text());
             app.fonts.regular->draw(c, r.x + 24, r.y + 44, 19,
@@ -587,6 +223,7 @@ private:
         bool hidden() const { return rank >= 3; }
     };
     std::string type_, videoId_, title_, poster_;
+    LibraryItem item_;   // what goes to "Continuar" when the player closes
     std::shared_ptr<MultiFetch> fetch_;
     std::vector<Src> srcs_;
     std::vector<Entry> entries_;
@@ -733,6 +370,7 @@ private:
         PlayContext ctx;
         ctx.title = title_ + "  -  " + oneLine(st.name);
         ctx.poster = poster_;
+        ctx.item = item_;
         ctx.source = oneLine(st.name) + " (" + en.source + ")";
         // headers the source declares for this link (protocol: behaviorHints.proxyHeaders.request),
         // except the ones the client itself must control
@@ -824,7 +462,7 @@ public:
             if (p & BtnCross) {
                 if (btn_ == 1) {
                     LibraryItem it;
-                    it.id = id_; it.type = type_; it.name = meta_.name;
+                    it.id = id_; it.type = type_; it.name = meta_.name; it.poster = meta_.poster;
                     app.library.toggleFavorite(it, int64_t(app.now()));
                     app.updateSyncExport();   // keep remote snapshot fresh
                     app.toast(app.library.isFavorite(id_) ? "Adicionado aos favoritos" : "Removido dos favoritos");
@@ -860,90 +498,107 @@ public:
         return false;
     }
 
-    void update(float dt) override
-    {
-        if (metaFetch_) pollMeta();
-        float target = float(std::max(0, ep_ - 3) * 96);
-        float k = app.settings.animations ? std::min(1.0f, dt * 14.0f) : 1.0f;
-        anim_ = std::fabs(target - scroll_) > 0.5f;
-        scroll_ = anim_ ? scroll_ + (target - scroll_) * k : target;
-    }
-    bool animating() const override { return anim_; }
+    void update(float) override { if (metaFetch_) pollMeta(); }
     bool busy() const override { return metaFetch_ != nullptr; }
+
+    // The wide picture melting into the page on the left and at the bottom: worked out once, then copied.
+    const Image *backdrop()
+    {
+        const int w = 1240, h = 620;
+        if (!faded_.empty()) return &faded_;
+        std::string url = !meta_.background.empty() ? meta_.background : backdropOf(id_);
+        const Image *img = app.images.get(url, w, h);
+        if (!img) return nullptr;
+        faded_ = *img;
+        for (int y = 0; y < h; y++) {
+            float down = y > h - 260 ? float(h - y) / 260 : 1.0f;
+            for (int x = 0; x < w; x++) {
+                float k = std::min(1.0f, x / 620.0f);
+                k = k * k * (3 - 2 * k) * down;
+                uint32_t &p = faded_.px[size_t(y) * w + x];
+                if (k < 1) p = mix(theme::Night, p, k);
+            }
+        }
+        return &faded_;
+    }
 
     void draw(Canvas &c, Rect area) override
     {
-        c.fillRect(area.x, 0, area.w, area.h, theme::Bg());
-        int x = area.x + theme::Margin;
-        Rect poster{x, 70, 260, 390};
-        c.shadow(poster.x, poster.y, poster.w, poster.h, 18, 30, rgba(0, 0, 0, 160));
-        if (const Image *img = app.images.get(meta_.poster, poster.w, poster.h)) c.drawImage(*img, poster.x, poster.y, 18);
-        else drawGeneratedArt(c, app.fonts, poster, 18, meta_.id, meta_.name, true);
-        c.strokeRoundRect(poster.x, poster.y, poster.w, poster.h, 18, 3, theme::Border());
-        int tx = x + 310;
-        app.fonts.bold->draw(c, tx, 70, 60, app.fonts.bold->ellipsize(60, meta_.name, area.right() - tx - 60), theme::Text());
-        std::string line;
-        auto add = [&](const std::string &s) { if (!s.empty()) line += (line.empty() ? "" : "   -   ") + s; };
-        add(meta_.releaseInfo);
-        add(meta_.runtime);
-        if (!meta_.genres.empty()) add(meta_.genres[0]);
-        if (!meta_.imdbRating.empty()) add("nota " + meta_.imdbRating);
-        if (!seasons_.empty()) add(std::to_string(seasons_.size()) + (seasons_.size() == 1 ? " temporada" : " temporadas"));
-        app.fonts.regular->draw(c, tx, 152, 24, line, theme::TextSub());
-        std::string about = !meta_.description.empty() ? meta_.description : metaFetch_ ? std::string("Carregando detalhes...") : error_;
-        auto lines = app.fonts.regular->wrap(25, about, area.right() - tx - 80, 4);
-        int y = 200;
-        for (const auto &l : lines) { app.fonts.regular->draw(c, tx, y, 25, l, theme::TextSub()); y += 36; }
-        if (!meta_.cast.empty()) {
-            std::string cast = "Elenco: ";
-            for (size_t i = 0; i < meta_.cast.size() && i < 4; i++) cast += (i ? ", " : "") + meta_.cast[i];
-            app.fonts.regular->draw(c, tx, y + 8, 21, cast, theme::TextMute());
+        const int x = area.x + theme::Margin;
+        const int page = zone_ == 0 ? 0 : 560;   // choosing an episode: the page jumps to the list
+        if (page == 0) {
+            if (const Image *b = backdrop()) c.drawImage(*b, theme::W - b->w, 0);
+            else if (const Image *po = app.images.get(meta_.poster, 340, 510)) c.drawImage(*po, area.right() - 340 - theme::Margin, 40, theme::Radius);
+            drawAbout(c, x);
         }
-        if (demo::isDemo(id_)) {
-            int w = app.fonts.bold->measure(16, "DEMONSTRAÇÃO") + 24;
-            c.fillRoundRect(tx, 34, w, 26, 13, rgba(251, 191, 36, 40));
-            app.fonts.bold->draw(c, tx + 12, 34 + (26 - app.fonts.bold->lineHeight(16)) / 2, 16, "DEMONSTRAÇÃO", theme::Warn);
-        }
-        // buttons
-        const LibraryItem *li = app.library.progressFor(id_);
-        std::string playLabel = li && li->positionMs > 0 ? (seasons_.empty() ? "Continuar" : "Continuar T" + std::to_string(li->season) + "E" + std::to_string(li->episode)) : "Assistir";
-        bool fav = app.library.isFavorite(id_);
-        app.hit(c, {tx, 412, 280, 66}, [this] { zone_ = 0; btn_ = 0; });
-        app.hit(c, {tx + 300, 412, 280, 66}, [this] { zone_ = 0; btn_ = 1; });
-        drawButton(c, tx, 412, playLabel, Icon::Play, zone_ == 0 && btn_ == 0);
-        drawButton(c, tx + 300, 412, fav ? "Nos favoritos" : "Favoritar", fav ? Icon::HeartFilled : Icon::Heart, zone_ == 0 && btn_ == 1);
         if (seasons_.empty()) return;
-        // seasons
-        int sx = x;
-        for (size_t i = 0; i < seasons_.size(); i++) {
-            std::string s = seasons_[i] == 0 ? "Especiais" : "Temporada " + std::to_string(seasons_[i]);
-            bool on = int(i) == season_;
-            int w = app.fonts.bold->measure(22, s) + 44;
-            app.hit(c, {sx, 590, w, 50}, [this, i] { zone_ = 1; season_ = int(i); ep_ = 0; }, 0);
-            if (on && zone_ == 1) { c.shadow(sx, 590, w, 50, 25, 16, withAlpha(rgba(0, 0, 0), 120)); c.fillRoundRect(sx, 590, w, 50, 25, theme::Red); }
-            else if (on) c.fillRoundRect(sx, 590, w, 50, 25, theme::BgHover());
-            else c.fillRoundRect(sx, 590, w, 50, 25, theme::BgSurface());
-            (on ? app.fonts.bold : app.fonts.regular)->draw(c, sx + 22, 590 + (50 - app.fonts.bold->lineHeight(22)) / 2, 22, s, (on && zone_ == 1) ? theme::AccentText() : on ? theme::Text() : theme::TextSub());
-            sx += w + 12;
+        const int sy = 604 - page;
+        app.fonts.bold->draw(c, x, sy + 4, 34, "Episódios", theme::Title());
+        int sx = x + app.fonts.bold->measure(34, "Episódios") + 36;
+        size_t from = season_ > 5 ? size_t(season_ - 5) : 0;
+        for (size_t i = from; i < seasons_.size() && sx < area.right() - 220; i++) {
+            app.hit(c, {sx, sy, 160, 48}, [this, i] { zone_ = 1; season_ = int(i); ep_ = 0; }, 0);
+            sx += drawChip(app, c, sx, sy, seasons_[i] == 0 ? "Especiais" : "Temporada " + std::to_string(seasons_[i]), int(i) == season_, int(i) == season_ && zone_ == 1) + 12;
         }
         auto eps = episodes();
-        c.pushClip({area.x, 660, area.w, area.bottom() - 660});
-        int ey = 668 - int(scroll_);
-        for (size_t i = 0; i < eps.size(); i++, ey += 96) {
-            if (ey + 96 < 660 || ey > area.bottom()) continue;
-            bool f = zone_ == 2 && int(i) == ep_;
-            Rect r{x, ey, area.w - 2 * theme::Margin, 84};
-            app.hit(c, r, [this, i] { zone_ = 2; ep_ = int(i); });
-            if (f) { c.shadow(r.x, r.y, r.w, r.h, 16, 16, withAlpha(rgba(0, 0, 0), 100)); c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgHover());
-                     c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 3, theme::Border()); }
-            else { c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgSurface()); c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 3, theme::Border()); }
-            drawGeneratedArt(c, app.fonts, {r.x + 10, r.y + 10, 114, 64}, 10, eps[i]->id, "", false);
-            app.fonts.bold->draw(c, r.x + 146, r.y + 12, 24, std::to_string(eps[i]->episode) + ". " + eps[i]->title, theme::Text());
-            app.fonts.regular->draw(c, r.x + 146, r.y + 46, 19, app.fonts.regular->ellipsize(19, eps[i]->overview, r.w - 420), theme::TextMute());
-            const LibraryItem *p = app.library.progressFor(id_, eps[i]->id);
-            if (p && p->durationMs > 0) drawProgress(c, r.right() - 240, r.y + 38, 200, 8, p->progress(), theme::Red, theme::BgHover());
+        const int top = sy + 76, rh = 140, fit = std::max(1, (area.bottom() - top) / rh);
+        const int first = std::max(0, ep_ - fit + 1);
+        for (int i = first; i < int(eps.size()); i++) {
+            Rect r{x - 14, top + (i - first) * rh, area.w - 2 * theme::Margin + 28, rh - 8};
+            if (r.y >= area.bottom()) break;
+            const addon::Video &e = *eps[size_t(i)];
+            const bool f = zone_ == 2 && i == ep_;
+            app.hit(c, r, [this, i] { zone_ = 2; ep_ = i; });
+            if (f) { c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, theme::Plate); c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 4, theme::Amber); }
+            Rect th{r.x + 14, r.y + 10, 200, 112};
+            if (const Image *img = app.images.get(e.thumbnail, th.w, th.h)) c.drawImage(*img, th.x, th.y, 14);
+            else drawGeneratedArt(c, app.fonts, th, 14, e.id, "", false);
+            const LibraryItem *p = app.library.progressFor(id_, e.id);
+            if (p && p->durationMs > 0) drawProgress(c, th.x + 10, th.bottom() - 16, th.w - 20, 7, p->progress(), theme::Amber, rgba(255, 255, 255, 90));
+            const int tx = th.right() + 26, tw = r.right() - tx - 24;
+            app.fonts.bold->draw(c, tx, r.y + 14, 25, app.fonts.bold->ellipsize(25, std::to_string(e.episode) + ". " + e.title, tw), theme::Title());
+            int ty = r.y + 50;
+            for (const auto &l : app.fonts.regular->wrap(20, e.overview, tw, 2)) { app.fonts.regular->draw(c, tx, ty, 20, l, theme::TextSub()); ty += 28; }
         }
-        c.popClip();
+    }
+
+    void drawAbout(Canvas &c, int x)
+    {
+        const int tw = 860;
+        auto name = app.fonts.bold->wrap(72, meta_.name, tw, 2);
+        std::string line, gen;
+        auto add = [&](const std::string &s) { if (!s.empty()) line += (line.empty() ? "" : "    ") + s; };
+        if (!meta_.imdbRating.empty()) add("Nota " + meta_.imdbRating);
+        add(meta_.releaseInfo);
+        add(meta_.runtime);
+        if (!seasons_.empty()) add(std::to_string(seasons_.size()) + (seasons_.size() == 1 ? " temporada" : " temporadas"));
+        for (size_t i = 0; i < meta_.genres.size() && i < 3; i++) gen += (i ? ", " : "") + genreName(meta_.genres[i]);
+        std::string text = !meta_.description.empty() ? meta_.description : metaFetch_ ? std::string("Carregando detalhes...") : error_;
+        auto about = app.fonts.regular->wrap(25, text, tw - 60, name.size() > 1 ? 4 : 6);
+        int y = 64;
+        for (const auto &l : name) { app.fonts.bold->draw(c, x, y, 72, l, theme::Title()); y += 78; }
+        y += 8;
+        app.fonts.bold->draw(c, x, y, 25, line, theme::Amber);
+        y += 40;
+        if (!gen.empty()) { app.fonts.regular->draw(c, x, y, 23, gen, theme::TextSub()); y += 40; }
+        for (const auto &l : about) { app.fonts.regular->draw(c, x, y, 25, l, theme::Text()); y += 36; }
+        auto people = [&](const char *label, const std::vector<std::string> &who) {
+            if (who.empty() || y > 440) return;
+            std::string t = label;
+            for (size_t i = 0; i < who.size() && i < 4; i++) t += (i ? ", " : "") + who[i];
+            app.fonts.regular->draw(c, x, y + 8, 22, app.fonts.regular->ellipsize(22, t, tw), theme::TextSub());
+            y += 34;
+        };
+        people("Elenco: ", meta_.cast);
+        people("Direção: ", meta_.directors);
+        const LibraryItem *li = app.library.progressFor(id_);
+        std::string play = li && li->positionMs > 0 ? (seasons_.empty() ? "Continuar" : "Continuar T" + std::to_string(li->season) + " E" + std::to_string(li->episode)) : "Assistir";
+        const bool fav = app.library.isFavorite(id_);
+        const int by = std::max(y + 26, 440);
+        app.hit(c, {x, by, 260, 64}, [this] { zone_ = 0; btn_ = 0; });
+        int w = drawPill(app, c, x, by, play, Icon::Play, true, zone_ == 0 && btn_ == 0);
+        app.hit(c, {x + w + 24, by, 260, 64}, [this] { zone_ = 0; btn_ = 1; });
+        drawPill(app, c, x + w + 24, by, fav ? "Nos favoritos" : "Favoritar", fav ? Icon::HeartFilled : Icon::Heart, false, zone_ == 0 && btn_ == 1);
     }
 
     Hints hints() const override
@@ -959,19 +614,9 @@ private:
     std::vector<char> metaSeen_;
     addon::MetaDetail meta_;
     std::vector<int> seasons_;
-    bool loaded_ = false, anim_ = false;
+    Image faded_;
+    bool loaded_ = false;
     int zone_ = 0, btn_ = 0, season_ = 0, ep_ = 0;
-    float scroll_ = 0;
-
-    void drawButton(Canvas &c, int x, int y, const std::string &label, Icon icon, bool focused)
-    {
-        int w = 280, h = 66;
-        if (focused) c.fillRoundRect(x, y, w, h, theme::RadiusSm, theme::Red);
-        else { c.fillRoundRect(x, y, w, h, theme::RadiusSm, theme::BgSurface()); c.strokeRoundRect(x, y, w, h, theme::RadiusSm, 3, theme::Border()); }
-        Color fg = focused ? theme::AccentText() : theme::Text();
-        drawIcon(c, icon, float(x + 44), float(y + h / 2), 24, fg);
-        app.fonts.bold->draw(c, x + 74, y + (h - app.fonts.bold->lineHeight(24)) / 2, 24, app.fonts.bold->ellipsize(24, label, w - 90), fg);
-    }
 
     void playVideo(const std::string &videoId)
     {
@@ -986,13 +631,19 @@ private:
         for (const auto &e : meta_.videos)
             if (e.id == videoId && (e.season > 0 || e.episode > 0))
                 what += "  T" + std::to_string(e.season) + "E" + std::to_string(e.episode) + (e.title.empty() ? "" : " " + e.title);
-        app.push(std::unique_ptr<Screen>(new StreamPickerScreen(app, type_, videoId, what, meta_.poster)));
+        LibraryItem item;
+        item.id = id_;
+        item.type = type_;
+        item.name = meta_.name;
+        item.poster = meta_.poster;
+        item.videoId = videoId;
+        for (const auto &e : meta_.videos) if (e.id == videoId) { item.season = e.season; item.episode = e.episode; }
+        app.push(std::unique_ptr<Screen>(new StreamPickerScreen(app, type_, videoId, what, meta_.poster, item)));
     }
 };
 
 }  // namespace
 
-std::unique_ptr<Screen> makeCatalog(App &a, const std::string &type) { return std::unique_ptr<Screen>(new CatalogScreen(a, type)); }
 std::unique_ptr<Screen> makeDetail(App &a, const std::string &type, const std::string &id, const std::string &name)
 {
     return std::unique_ptr<Screen>(new DetailScreen(a, type, id, name));

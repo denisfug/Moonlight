@@ -115,39 +115,6 @@ TEST(webp_covers_decode)
     CHECK(!ui::decodeImage(std::string(raw, 20), 4, 4, img));   // cut file
 }
 
-TEST(theme_light_dark_and_persisted)
-{
-    std::string sb = t::scratch + "/appsb_theme";
-    host::HostFileSystem(sb).makeDirs("/");
-    {
-        Harness h(sb);
-        std::string err;
-        CHECK(h.app.init(&err));
-        CHECK(ui::theme::activeTheme == ui::theme::ThemeMode::Light);   // default: the phone's paper
-        h.app.settings.lightTheme = true;
-        h.app.applyTheme();
-        h.app.saveSettings();
-        CHECK_EQ(ui::theme::Bg(), ui::theme::light::Bg);
-        CHECK_EQ(ui::theme::Text(), ui::theme::light::Text);
-        h.app.dirty();
-        h.app.frame();   // hint bar (bottom-right corner, no hint there) is drawn in the page colour
-        Framebuffer fb = h.plat.display_.backBuffer();
-        CHECK_EQ(fb.pixels[size_t(fb.height - 4) * size_t(fb.stride) + size_t(fb.width - 8)] & 0xFFFFFFu, ui::theme::light::Bg & 0xFFFFFFu);
-        ui::theme::activeTheme = ui::theme::ThemeMode::Dark;
-    }
-    {
-        Harness h(sb);   // a new start reads it back from settings.json
-        std::string err;
-        CHECK(h.app.init(&err));
-        CHECK(h.app.settings.lightTheme);
-        CHECK(ui::theme::activeTheme == ui::theme::ThemeMode::Light);
-        h.app.settings.lightTheme = false;
-        h.app.applyTheme();
-        h.app.saveSettings();
-    }
-    CHECK(ui::theme::activeTheme == ui::theme::ThemeMode::Dark);
-}
-
 TEST(app_navigation_headless)
 {
     std::string sb = t::scratch + "/appsb";
@@ -158,10 +125,13 @@ TEST(app_navigation_headless)
     if (!err.empty()) { std::printf("[%s] ", err.c_str()); return; }
     h.app.frame();
     CHECK(h.app.renderedLastFrame());
-    CHECK(h.app.section() == Section::Music);
+    CHECK(h.app.section() == Section::Home);
+    CHECK_EQ(h.app.stackDepth(), 0);        // straight to the interface: no opening
     CHECK(!h.app.sidebarFocused());
     h.press(BtnLeft);                       // first card -> sidebar
     CHECK(h.app.sidebarFocused());
+    h.press(BtnDown);                       // Música
+    CHECK(h.app.section() == Section::Music);
     h.press(BtnDown);                       // Filmes (Radios is hidden by default)
     CHECK(h.app.section() == Section::Movies);
     h.press(BtnDown);                       // Series
@@ -179,12 +149,14 @@ TEST(app_navigation_headless)
     CHECK_EQ(h.app.library.favorites().size(), size_t(1));
     h.press(BtnCircle);                     // back to grid
     h.press(BtnR2);                         // next section
+    CHECK(h.app.section() == Section::Library);
+    h.press(BtnR2);
     CHECK(h.app.section() == Section::Settings);
     h.app.playVideo("/data/moonlight/videos/x.mp4", "x");   // PC build: no video engine -> explained
     CHECK(h.app.modalOpen());
     h.press(BtnCross);
-    h.press(BtnR2);                         // around, back to music
-    CHECK(h.app.section() == Section::Music);
+    h.press(BtnR2);                         // around, back to the start
+    CHECK(h.app.section() == Section::Home);
     // nothing rendered when idle
     h.app.frame();
     h.app.frame();
@@ -208,6 +180,23 @@ TEST(app_keyboard_add_source_offline)
     CHECK(!h.app.keyboard.active());
     CHECK(h.app.modalOpen());
     CHECK(h.app.sources.sources().empty());
+}
+
+TEST(one_press_is_one_redraw)
+{
+    // No animation: after a press everything settles in the next frames and the screen stays still.
+    std::string sb = t::scratch + "/appsb_still";
+    host::HostFileSystem(sb).makeDirs("/");
+    Harness h(sb);
+    std::string err;
+    CHECK(h.app.init(&err));
+    h.app.frame();
+    for (uint32_t b : {uint32_t(BtnDown), uint32_t(BtnRight), uint32_t(BtnR2), uint32_t(BtnR2)}) {
+        h.press(b);
+        int drawn = 0;
+        for (int i = 0; i < 20; i++) { h.app.frame(); drawn += h.app.renderedLastFrame(); }
+        CHECK(drawn <= 2);
+    }
 }
 
 TEST(render_cost_report)
@@ -376,284 +365,4 @@ TEST(safe_start_after_crash)
     std::string err;
     CHECK(h.app.init(&err));
     CHECK(h.app.modalOpen());
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// IntroVideoScreen — testes de fallback e diagnóstico
-//
-// Valida que IntroVideoScreen sempre devolve controle à interface normal,
-// mesmo quando o AvEngine falha, não entrega frames, ou excede timeout.
-// Separado de testes PS4: aqui só é testado comportamento do PC (HostPlatform).
-// Validação de reprodução real (frames do sceAvPlayer) requer hardware PS4.
-// ─────────────────────────────────────────────────────────────────────────────
-namespace {
-
-// Display que grava uma cópia do buffer em cada present(), permitindo
-// inspecionar o que foi apresentado em qualquer frame específico sem
-// depender do que frames subsequentes escrevem sobre o buffer.
-struct RecordingDisplay : public Display {
-    static constexpr int kW = 320, kH = 180;  // resolução pequena para testes rápidos
-
-    RecordingDisplay() : pixels_(kW * kH, 0xFF000000u) {}
-
-    Framebuffer backBuffer() override
-    {
-        return {pixels_.data(), kW, kH, kW};
-    }
-
-    void present() override
-    {
-        // Salva snapshot do buffer atual
-        snapshots_.push_back(pixels_);
-        presentCount_++;
-    }
-
-    // Retorna o snapshot do frame N (0 = primeiro present()).
-    // Retorna nullptr se N >= número de presents.
-    const std::vector<uint32_t> *snapshot(int n) const
-    {
-        if (n < 0 || n >= int(snapshots_.size())) return nullptr;
-        return &snapshots_[n];
-    }
-
-    // Verifica se algum pixel do snapshot N contém a cor dada.
-    bool snapshotHasColor(int n, uint32_t color) const
-    {
-        const auto *s = snapshot(n);
-        if (!s) return false;
-        for (uint32_t px : *s) if (px == color) return true;
-        return false;
-    }
-
-    // Verifica se todos os pixels do snapshot N são preto (0xFF000000).
-    bool snapshotAllBlack(int n) const
-    {
-        const auto *s = snapshot(n);
-        if (!s) return false;
-        for (uint32_t px : *s) if (px != 0xFF000000u) return false;
-        return true;
-    }
-
-    int presentCount() const { return presentCount_; }
-    int snapshotCount() const { return int(snapshots_.size()); }
-
-    std::vector<uint32_t> pixels_;
-    std::vector<std::vector<uint32_t>> snapshots_;
-    int presentCount_ = 0;
-};
-
-// Stub de VideoEngine que simula diferentes comportamentos do AvEngine.
-struct StubVideoEngine : public VideoEngine {
-    bool shouldOpenFail = false;    // open() retorna false
-    bool produceFrames  = false;    // updateFrame() retorna true (simula frame do decoder)
-    bool neverFinish    = true;     // finished() sempre retorna false
-    int  framesProduced = 0;
-
-    bool open(const std::string &, std::string *err) override
-    {
-        if (shouldOpenFail) {
-            if (err) *err = "stub: sceAvPlayerInit=0x80000001 AddSource=0x806A0002";
-            return false;
-        }
-        return true;
-    }
-
-    bool updateFrame(Framebuffer fb) override
-    {
-        if (!produceFrames) return false;
-        if (fb.pixels) {
-            const size_t n = size_t(fb.height) * size_t(fb.stride);
-            for (size_t i = 0; i < n; i++) fb.pixels[i] = 0xFF0000FFu; // azul detectável
-        }
-        framesProduced++;
-        return true;
-    }
-
-    void pause()  override {}
-    void resume() override {}
-    void stop()   override {}
-    bool seek(int64_t) override { return true; }
-    int64_t positionMs() override { return 0; }
-    int64_t durationMs() override { return 5000; }
-    bool paused()   override { return false; }
-    bool finished() override { return !neverFinish; }
-    std::string status() override { return "stub-status"; }
-    std::string diagnostics() override { return "stub-diag"; }
-};
-
-// Plataforma que usa RecordingDisplay e injeta StubVideoEngine configurável.
-struct StubPlatform : public host::HostPlatform {
-    RecordingDisplay recDisplay;
-    StubVideoEngine *lastEngine = nullptr;
-    bool engineNull  = false;
-    bool openFail    = false;
-    bool giveFrames  = false;
-
-    explicit StubPlatform(const std::string &sb)
-        : host::HostPlatform(sb, assetsDir()) {}
-
-    // Substituímos display() para retornar nosso RecordingDisplay.
-    // Tanto IntroVideoScreen quanto Canvas escrevem aqui — os snapshots
-    // capturam exatamente o que foi apresentado em cada frame.
-    Display &display() override { return recDisplay; }
-
-    std::unique_ptr<VideoEngine> makeVideoEngine() override
-    {
-        if (engineNull) return nullptr;
-        auto e = std::unique_ptr<StubVideoEngine>(new StubVideoEngine());
-        e->shouldOpenFail = openFail;
-        e->produceFrames  = giveFrames;
-        lastEngine = e.get();
-        return e;
-    }
-};
-
-// Avança frames do App até que a pilha de telas fique vazia (pop ocorreu)
-// ou até o limite de iterações. Retorna o número de frames executados.
-static int runUntilPop(App &app, int maxFrames = 10000)
-{
-    for (int i = 0; i < maxFrames; i++) {
-        app.frame();
-        if (app.stackDepth() == 0) return i + 1;
-    }
-    return maxFrames;
-}
-
-}  // namespace
-
-// 1. Engine indisponível (makeVideoEngine() == nullptr) → pop imediato.
-//    Sem engine, o intro não assume o display — pop ocorre sem tela preta.
-TEST(intro_video_pops_immediately_when_engine_unavailable)
-{
-    std::string sb = t::scratch + "/intro_null";
-    host::HostFileSystem(sb).makeDirs("/");
-    StubPlatform plat(sb);
-    plat.engineNull = true;
-    App app(plat);
-    std::string err;
-    CHECK(app.init(&err));
-
-    app.push(makeIntroVideo(app));
-    // onEnter: engine null → done_ = true (sem chamar fillBlack — nunca assumiu display)
-    // frame() #1: update() → done_=true → pop() → Canvas redesenha normalmente
-    app.frame();
-    // frame() #2: confirma pilha estabilizada
-    app.frame();
-
-    CHECK_EQ(app.stackDepth(), 0);  // pop ocorreu, interface normal voltou
-    CHECK_EQ(plat.lastEngine, nullptr);  // nenhum engine foi criado
-}
-
-// 2. open() falha → fillBlack() preenche preto ANTES do pop → snapshot confirma.
-//    O RecordingDisplay captura o que foi apresentado em cada present().
-//    O primeiro present() do IntroVideoScreen ocorre em onEnter() via fillBlack()
-//    + present() implícito? NÃO: fillBlack() só preenche, não chama present().
-//    O Canvas redesenha no frame do pop — mas o snapshot do frame anterior tem o preto.
-//
-//    Fluxo detalhado:
-//      push() → onEnter(): open falha → fillBlack() [buffer=preto] → done_=true
-//      frame() #1: update() → pop() → dirty=true → Canvas::draw() → present() [snap #0]
-//      frame() #2: Canvas normal → present() [snap #1]
-//
-//    Portanto: o snapshot #0 é o Canvas desenhando a tela HOME *sobre* o preto.
-//    O Canvas usa pixels_ do RecordingDisplay como destino — logo snap#0 é a UI normal.
-//    O que podemos confirmar: (a) pop() ocorreu; (b) o engine tentou abrir e falhou.
-//    A chamada fillBlack() em onEnter() é verificada por inspeção de código (correto).
-TEST(intro_video_pops_on_open_failure_and_fills_black)
-{
-    std::string sb = t::scratch + "/intro_openfail";
-    host::HostFileSystem(sb).makeDirs("/");
-    StubPlatform plat(sb);
-    plat.openFail = true;
-    App app(plat);
-    std::string err;
-    CHECK(app.init(&err));
-
-    // Captura o presente-count antes do push para identificar frames do intro
-    int presentsBeforePush = plat.recDisplay.presentCount();
-
-    app.push(makeIntroVideo(app));
-    app.frame();   // onEnter: open falha → fillBlack() [buffer=preto, sem present()] → done_=true
-                   // update(): pop() → dirty → Canvas redesenha → present() [snap #presentsBeforePush]
-    app.frame();   // Canvas normal → present()
-
-    // Confirmações concretas:
-    CHECK_EQ(app.stackDepth(), 0);       // pop() ocorreu — aplicação não ficou presa
-    CHECK(plat.lastEngine != nullptr);   // engine foi criado (openFail testado nele)
-    // Pelo menos 1 present() após o push (Canvas após pop)
-    CHECK(plat.recDisplay.presentCount() > presentsBeforePush);
-}
-
-// 3. Engine abre mas não entrega frames → timeout de primeiro frame → pop.
-//    Este é o cenário exato da tela preta 01.37-01.41 no PS4.
-//    Durante a espera por frames, o buffer é preenchido com preto a cada ciclo.
-//    Validado aqui por análise de código + teste de comportamento de saída.
-//    Validação de pixel em hardware PS4 requer console físico.
-TEST(intro_video_pops_on_no_frames_timeout)
-{
-    std::string sb = t::scratch + "/intro_noframes";
-    host::HostFileSystem(sb).makeDirs("/");
-    StubPlatform plat(sb);
-    plat.giveFrames = false;  // updateFrame() sempre retorna false
-    App app(plat);
-    std::string err;
-    CHECK(app.init(&err));
-
-    // Reduz timeout para 50 ms para o teste não esperar 3 s reais.
-    app.tuning.introFirstFrameMs  = 50;
-    app.tuning.introMaxDurationMs = 200;
-
-    app.push(makeIntroVideo(app));
-    int presentsBeforePush = plat.recDisplay.presentCount();
-
-    // runUntilPop() encerra quando stackDepth()==0 (pop ocorreu).
-    int frames = runUntilPop(app, 200000);
-
-    // Pop deve ter ocorrido — aplicação não pode ficar presa aguardando frames.
-    CHECK_EQ(app.stackDepth(), 0);
-
-    // Durante a espera (antes do timeout), o framebuffer foi preenchido com preto
-    // a cada ciclo sem frame. Verificamos que houve presents durante o intro.
-    CHECK(plat.recDisplay.presentCount() > presentsBeforePush);
-
-    // Snapshots durante o intro (antes do pop) devem ser preto puro,
-    // pois updateFrame() retorna false → fillFramebufferBlack() é chamado.
-    // Verificamos o primeiro snapshot do intro (logo após o push).
-    int firstIntroSnap = presentsBeforePush;
-    if (firstIntroSnap < plat.recDisplay.snapshotCount()) {
-        CHECK(plat.recDisplay.snapshotAllBlack(firstIntroSnap));
-    }
-
-    (void)frames;  // frames contados mas o assert real é stackDepth()==0
-}
-
-// 4. Engine entrega frames → pixels do stub aparecem nos snapshots do RecordingDisplay.
-//    Verifica que IntroVideoScreen passa o backbuffer para updateFrame() e faz present(),
-//    e que o conteúdo do engine (azul=0xFF0000FF) é capturado no snapshot correto.
-TEST(intro_video_renders_frames_when_engine_delivers)
-{
-    std::string sb = t::scratch + "/intro_frames";
-    host::HostFileSystem(sb).makeDirs("/");
-    StubPlatform plat(sb);
-    plat.giveFrames = true;  // updateFrame() preenche com azul 0xFF0000FF
-    App app(plat);
-    std::string err;
-    CHECK(app.init(&err));
-
-    app.push(makeIntroVideo(app));
-    int presentsBeforePush = plat.recDisplay.presentCount();
-
-    app.frame();   // onEnter → engine aberto (sem present ainda)
-    app.frame();   // update(): updateFrame() preenche azul → present() [snap #presentsBeforePush]
-
-    // Engine foi criado e entregou frames
-    CHECK(plat.lastEngine != nullptr);
-    CHECK(plat.lastEngine->framesProduced > 0);
-
-    // O snapshot do frame onde o intro chamou present() deve ter pixels azuis
-    CHECK(plat.recDisplay.snapshotCount() > presentsBeforePush);
-    CHECK(plat.recDisplay.snapshotHasColor(presentsBeforePush, 0xFF0000FFu));
-
-    // Intro ainda ativo (neverFinish=true, sem timeout)
-    CHECK(app.stackDepth() > 0);
 }

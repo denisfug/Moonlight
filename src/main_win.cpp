@@ -133,7 +133,6 @@ int main(int argc, char **argv)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Moonlight", ("O Moonlight n\xC3\xA3o conseguiu abrir: " + err).c_str(), nullptr);
         return 1;
     }
-    app.showIntroIfEnabled();
 
     std::vector<Step> steps = parseScript(script);
     size_t next = 0;

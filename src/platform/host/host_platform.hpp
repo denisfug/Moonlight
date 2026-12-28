@@ -4,6 +4,7 @@
 // - FileSystem: PS4-style absolute paths mapped under a sandbox directory.
 // - Network: POSIX sockets under the app's own HTTP/TLS client (src/net), same code as on the PS4.
 #pragma once
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -72,7 +73,8 @@ private:
 class HostPlatform : public Platform {
 public:
     HostPlatform(std::string sandbox, std::string assetsRoot, int w = 1920, int h = 1080);
-    std::string name() const override { return "host"; }
+    // ML_NAME=ps4: behave as on the console (ready-made sources, no made-up titles), for real screenshots.
+    std::string name() const override { const char *n = std::getenv("ML_NAME"); return n ? n : "host"; }
     Display &display() override { return display_; }
     Input &input() override { return input_; }
     FileSystem &fs() override { return fs_; }

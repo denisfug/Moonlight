@@ -26,10 +26,6 @@ uint32_t hashStr(const std::string &s);
 // Original procedural artwork used when a title has no poster image (demo content, offline).
 void drawGeneratedArt(Canvas &c, Fonts &f, Rect r, int radius, const std::string &seed, const std::string &title,
                       bool showTitle);
-// The phone app's drawings: ringed planet, four-point star and the ribbons at the top right.
-void drawPlanet(Canvas &c, float cx, float cy, float r, Color ringColor, float thickness);
-void drawStar(Canvas &c, float x, float y, float r, Color fill, Color ink, float thickness);
-void drawHeaderArt(Canvas &c, int right, int top);
 void drawIcon(Canvas &c, Icon icon, float cx, float cy, float size, Color color);
 // Controller glyph for a button (cross/circle/square/triangle shapes, L1/R1/... pills). Returns width.
 int drawButtonGlyph(Canvas &c, Fonts &f, uint32_t button, int x, int y, int size);

@@ -16,16 +16,6 @@ uint32_t hashStr(const std::string &s)
     return h;
 }
 
-static Color hsv(float h, float s, float v)
-{
-    h = std::fmod(h, 360.0f);
-    float c = v * s, x = c * (1 - std::fabs(std::fmod(h / 60.0f, 2.0f) - 1)), m = v - c;
-    float r = 0, g = 0, b = 0;
-    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
-    else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
-    return rgba(int((r + m) * 255), int((g + m) * 255), int((b + m) * 255));
-}
-
 static void renderArt(Canvas &c, Fonts &f, Rect r, int radius, const std::string &seed, const std::string &title, bool showTitle);
 
 void drawGeneratedArt(Canvas &c, Fonts &f, Rect r, int radius, const std::string &seed, const std::string &title,
@@ -51,100 +41,23 @@ void drawGeneratedArt(Canvas &c, Fonts &f, Rect r, int radius, const std::string
     c.drawImage(it->second, r.x, r.y, radius);
 }
 
-void drawStar(Canvas &c, float x, float y, float r, Color fill, Color ink, float t)
-{
-    const float k = r * 0.30f;
-    const float p[8][2] = {{0, -r}, {k, -k}, {r, 0}, {k, k}, {0, r}, {-k, k}, {-r, 0}, {-k, -k}};
-    float mid[] = {x + k, y - k, x + k, y + k, x - k, y + k, x - k, y - k};
-    c.fillConvex(mid, 4, fill);
-    for (int i = 0; i < 8; i += 2) {
-        const float *a = p[(i + 7) % 8], *b = p[i], *d = p[(i + 1) % 8];
-        float tri[] = {x + a[0], y + a[1], x + b[0], y + b[1], x + d[0], y + d[1]};
-        c.fillConvex(tri, 3, fill);
-    }
-    for (int i = 0; i < 8; i++) c.line(x + p[i][0], y + p[i][1], x + p[(i + 1) % 8][0], y + p[(i + 1) % 8][1], t, ink);
-}
-
-void drawPlanet(Canvas &c, float cx, float cy, float r, Color ringColor, float t)
-{
-    using namespace theme::space;
-    const float a = -0.30f, rx = r * 1.95f, ry = r * 0.52f, thick = r * 0.30f;
-    auto at = [&](float g, float grow, float *out) {
-        float px = std::cos(g) * (rx + grow), py = std::sin(g) * (ry + grow);
-        out[0] = cx + px * std::cos(a) - py * std::sin(a);
-        out[1] = cy + px * std::sin(a) + py * std::cos(a);
-    };
-    auto arc = [&](float from, float to) {
-        const int n = 48;
-        for (int pass = 0; pass < 2; pass++)
-            for (int i = 0; i < n; i++) {
-                float p[2], q[2];
-                at(from + (to - from) * float(i) / n, 0, p);
-                at(from + (to - from) * float(i + 1) / n, 0, q);
-                c.line(p[0], p[1], q[0], q[1], pass ? thick : thick + 2 * t, pass ? ringColor : Navy);
-            }
-    };
-    const float pi = 3.14159265f;
-    arc(pi, 2 * pi);                       // metade de trás
-    c.fillCircle(cx, cy, r + t, Navy);
-    c.fillCircle(cx, cy, r, Cream);
-    // lado escuro: fatias do círculo à esquerda de uma curva
-    const int n = 40;
-    for (int i = 0; i < n; i++) {
-        float y0 = -r + 2 * r * float(i) / n, y1 = -r + 2 * r * float(i + 1) / n;
-        float h0 = std::sqrt(std::max(0.0f, r * r - y0 * y0)), h1 = std::sqrt(std::max(0.0f, r * r - y1 * y1));
-        float q[] = {cx - h0, cy + y0, cx + h0 * 0.45f, cy + y0, cx + h1 * 0.45f, cy + y1 + 0.6f, cx - h1, cy + y1 + 0.6f};
-        c.fillConvex(q, 4, Navy);
-    }
-    arc(-0.12f, pi + 0.12f);                // metade da frente
-}
-
+// A title without a picture: a coloured night with a moon, as on the Desktop.
 static void renderArt(Canvas &c, Fonts &f, Rect r, int radius, const std::string &seed, const std::string &title, bool showTitle)
 {
-    using namespace theme::space;
-    static const Color fills[] = {Periwinkle, Yellow, Pink, Mint, Cream};
+    static const Color tones[][2] = {{rgba(44, 66, 148), rgba(18, 26, 66)}, {rgba(38, 92, 128), rgba(14, 34, 58)}, {rgba(92, 52, 132), rgba(32, 20, 62)},
+                                     {rgba(132, 58, 70), rgba(46, 20, 40)}, {rgba(40, 104, 98), rgba(14, 38, 50)}};
     uint32_t h = hashStr(seed);
-    uint32_t bg = h % 5, ring = (bg + 1 + (h / 7) % 4) % 5;
-    c.fillRect(r.x, r.y, r.w, r.h, fills[bg]);
-    c.pushClip(r);
-    float m = float(std::min(r.w, r.h)), t = std::max(2.0f, m * 0.018f);
-    float cx = r.x + r.w * 0.5f, cy = r.y + (showTitle ? r.h * 0.36f : r.h * 0.52f);
-    drawPlanet(c, cx, cy, m * 0.21f, fills[ring], t);
-    drawStar(c, r.x + r.w * 0.20f, cy - m * 0.33f, m * 0.085f, Card, Navy, t * 0.8f);
-    drawStar(c, r.x + r.w * 0.82f, cy + m * 0.32f, m * 0.065f, Card, Navy, t * 0.8f);
-    if (showTitle && f.bold) {
-        int px = std::max(20, std::min(34, r.w / 8));
-        auto lines = f.bold->wrap(px, title, r.w - 28, 2);
-        int lh = f.bold->lineHeight(px), boxH = lh * int(lines.size()) + 24, y = r.bottom() - boxH;
-        c.fillRect(r.x, y, r.w, boxH, Card);
-        c.fillRect(r.x, y, r.w, 3, Navy);
-        y += 12;
-        for (const auto &l : lines) { f.bold->draw(c, r.x + 14, y, px, l, Navy); y += lh; }
+    const Color *t = tones[h % 5];
+    c.fillGradient(r.x, r.y, r.w, r.h, 0, t[0], t[1], 1);
+    float m = float(std::min(r.w, r.h));
+    bool wide = r.w > r.h * 5 / 4;
+    c.fillCircle(r.x + r.w - m * (wide ? 0.34f : 0.27f), r.y + m * (wide ? 0.36f : 0.27f), m * (wide ? 0.22f : 0.17f), theme::Moon);
+    if (showTitle && f.bold && r.h >= 150) {
+        int px = std::max(22, std::min(30, r.w / 8));
+        auto lines = f.bold->wrap(px, title, r.w - 32, 3);
+        int lh = f.bold->lineHeight(px), y = r.bottom() - 18 - lh * int(lines.size());
+        for (const auto &l : lines) { f.bold->draw(c, r.x + 16, y, px, l, theme::Moon); y += lh; }
     }
-    c.popClip();
-}
-
-void drawHeaderArt(Canvas &c, int right, int top)
-{
-    using namespace theme::space;
-    // as três faixas curvas do topo do celular
-    const Color bands[] = {theme::Ink(), Periwinkle, Yellow};
-    const float x0 = float(right) - 640, w = 700, h = 200;
-    for (int b = 0; b < 3; b++) {
-        float d = b * 25.0f + top;
-        float px = 0, py = 0;
-        for (int i = 0; i <= 60; i++) {
-            float u = float(i) / 60, v = 1 - u;
-            float x = v * v * v * 0 + 3 * v * v * u * 0.20f + 3 * v * u * u * 0.56f + u * u * u * 1.0f;
-            float y = v * v * v * 0.62f + 3 * v * v * u * 0.02f + 3 * v * u * u * 0.40f + u * u * u * -0.10f;
-            float qx = x0 + x * w, qy = d + y * h;
-            if (i) c.line(px, py, qx, qy, 26, bands[b]);
-            px = qx; py = qy;
-        }
-    }
-    drawPlanet(c, float(right) - 170, float(top) + 156, 40, Pink, 4);
-    drawStar(c, x0 - 70, float(top) + 50, 16, Yellow, theme::Ink(), 3);
-    drawStar(c, x0 + 250, float(top) + 176, 12, Pink, theme::Ink(), 3);
 }
 
 void drawIcon(Canvas &c, Icon icon, float x, float y, float s, Color col)
@@ -312,7 +225,8 @@ static const char *pillLabel(uint32_t b)
     case BtnL3: return "L3";
     case BtnL1 | BtnR1: return "L1/R1";
     case BtnL2 | BtnR2: return "L2/R2";
-    case BtnUp | BtnDown | BtnLeft | BtnRight: return "D-PAD";
+    case BtnUp | BtnDown | BtnLeft | BtnRight: return "SETAS";
+    case BtnLeft | BtnRight: return "< >";
     default: return "?";
     }
 }
@@ -332,23 +246,23 @@ int drawButtonGlyph(Canvas &c, Fonts &f, uint32_t b, int x, int y, int s)
     switch (gDesktopHints ? 0u : b) {
     case BtnCross:
         disc();
-        c.line(cx - h * 0.38f, cy - h * 0.38f, cx + h * 0.38f, cy + h * 0.38f, 2.2f, rgba(80, 112, 200));
-        c.line(cx - h * 0.38f, cy + h * 0.38f, cx + h * 0.38f, cy - h * 0.38f, 2.2f, rgba(80, 112, 200));
+        c.line(cx - h * 0.38f, cy - h * 0.38f, cx + h * 0.38f, cy + h * 0.38f, 2.2f, rgba(143, 168, 242));
+        c.line(cx - h * 0.38f, cy + h * 0.38f, cx + h * 0.38f, cy - h * 0.38f, 2.2f, rgba(143, 168, 242));
         return s;
     case BtnCircle:
         disc();
-        c.strokeCircle(cx, cy, h * 0.45f, 2.2f, rgba(214, 70, 100));
+        c.strokeCircle(cx, cy, h * 0.45f, 2.2f, rgba(255, 128, 140));
         return s;
     case BtnSquare:
         disc();
-        c.strokeRoundRect(int(cx - h * 0.38f), int(cy - h * 0.38f), int(h * 0.76f), int(h * 0.76f), 1, 2, rgba(190, 80, 160));
+        c.strokeRoundRect(int(cx - h * 0.38f), int(cy - h * 0.38f), int(h * 0.76f), int(h * 0.76f), 1, 2, rgba(242, 167, 190));
         return s;
     case BtnTriangle: {
         disc();
         float t0x = cx, t0y = cy - h * 0.45f, t1x = cx + h * 0.45f, t1y = cy + h * 0.32f, t2x = cx - h * 0.45f;
-        c.line(t0x, t0y, t1x, t1y, 2.2f, rgba(30, 140, 115));
-        c.line(t1x, t1y, t2x, t1y, 2.2f, rgba(30, 140, 115));
-        c.line(t2x, t1y, t0x, t0y, 2.2f, rgba(30, 140, 115));
+        c.line(t0x, t0y, t1x, t1y, 2.2f, rgba(143, 221, 184));
+        c.line(t1x, t1y, t2x, t1y, 2.2f, rgba(143, 221, 184));
+        c.line(t2x, t1y, t0x, t0y, 2.2f, rgba(143, 221, 184));
         return s;
     }
     default: {
@@ -392,9 +306,7 @@ void drawProgress(Canvas &c, int x, int y, int w, int h, double frac, Color fg, 
 
 void drawFocusRing(Canvas &c, Rect r, int radius)
 {
-    c.strokeRoundRect(r.x - 9, r.y - 9, r.w + 18, r.h + 18, radius + 9, 3, theme::Ink());
-    c.strokeRoundRect(r.x - 6, r.y - 6, r.w + 12, r.h + 12, radius + 6, 6, theme::space::Yellow);
-    c.strokeRoundRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2, radius + 1, 3, theme::Ink());
+    c.strokeRoundRect(r.x - 8, r.y - 8, r.w + 16, r.h + 16, radius + 8, 5, theme::Amber);
 }
 
 std::string formatTime(int64_t ms)
@@ -476,20 +388,18 @@ void Keyboard::draw(Canvas &c, Fonts &f)
 {
     if (!active_) return;
     keys_.clear();
-    c.fillRect(0, 0, c.width(), c.height(), rgba(20, 40, 75, 150));
+    c.fillRect(0, 0, c.width(), c.height(), rgba(4, 6, 18, 170));
     auto rs = rows();
     const int key = 92, gap = 12;
     int kw = 10 * key + 9 * gap;
     int panelW = kw + 120, panelH = (compact ? 200 : 260) + int(rs.size()) * (key + gap) + (compact ? 60 : 0);
     int px = (c.width() - panelW) / 2, py = (c.height() - panelH) / 2;
-    c.shadow(px, py, panelW, panelH, 28, 40, rgba(0, 0, 0, 160));
     c.fillRoundRect(px, py, panelW, panelH, 28, theme::BgSurface());
-    c.strokeRoundRect(px, py, panelW, panelH, 28, 3, theme::Border());
     f.bold->draw(c, px + 60, py + 36, 34, title_, theme::Text());
     // text field
     int fx = px + 60, fy = py + 96, fw = kw, fh = 76;
     c.fillRoundRect(fx, fy, fw, fh, 16, theme::Bg());
-    c.strokeRoundRect(fx, fy, fw, fh, theme::RadiusSm, 2, theme::Red);
+    c.strokeRoundRect(fx, fy, fw, fh, 16, 3, theme::Red);
     std::string shown = text_;
     while (f.regular->measure(32, shown + "|") > fw - 40 && !shown.empty()) {
         do shown.erase(0, 1); while (!shown.empty() && (static_cast<unsigned char>(shown[0]) & 0xC0) == 0x80);

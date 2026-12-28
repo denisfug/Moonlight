@@ -1,4 +1,5 @@
 #include "app/app.hpp"
+#include "addons/free_cinema.hpp"
 #include "app/multi_fetch.hpp"
 
 #include <algorithm>
@@ -19,17 +20,12 @@ using namespace ui;
 
 namespace {
 struct NavItem { Section s; Icon icon; const char *label; };
-// Navegacao principal reduzida as 3 areas centrais do produto + Configuracoes
-// (reestruturacao Fase 1, item 4). Home/Videos/Live/Library/Games/Support/
-// Sources saem da barra lateral: suas telas (roots_) continuam existindo e
-// compilando normalmente, so deixam de ter icone proprio aqui — ficam
-// acessiveis por dentro de Configuracoes (ver screens_misc.cpp, itens
-// "Inicio (painel antigo)"/"Videos"/"Canais ao vivo"/"Biblioteca"/"Jogos"/
-// "Apoie o Moonlight"/"Fontes"), igual ao Light Tester/Testar video ja fazem.
 const NavItem kNav[] = {
+    {Section::Home, Icon::Home, "Início"},
     {Section::Music, Icon::Music, "Música"},
     {Section::Movies, Icon::Film, "Filmes"},
     {Section::Series, Icon::Series, "Séries"},
+    {Section::Library, Icon::Library, "Biblioteca"},
     {Section::Settings, Icon::Settings, "Ajustes"},
 };
 }  // namespace
@@ -70,41 +66,24 @@ App::~App()
 
 bool App::init(std::string *error)
 {
-    // As pausas abaixo (isPs4 ? sleepMs(...) : vazio) existem so para espacar as
-    // notificacoes de diagnostico (DIAG) no PS4 fisico, uma de cada vez, de forma
-    // legivel durante debug em hardware real. Antes desta mudanca elas rodavam
-    // incondicionalmente em qualquer plataforma: no Desktop isso somava ~3.8s de
-    // espera artificial, sem nenhum carregamento real acontecendo ali. PS4 fica
-    // byte-a-byte igual; Desktop/Windows passam a iniciar sem essa demora.
-    const bool isPs4 = platform.name() == "ps4";
-    if (isPs4) platform.sleepMs(600);   // deixa o sistema processar as notificacoes anteriores
-    platform.notify("01.50 A init");   // DIAG: app.init() começou
-    if (isPs4) platform.sleepMs(400);
     std::string r, b;
     platform.fs().readFile(platform.assetDir() + "/fonts/Outfit-Regular.ttf", r, 4 << 20);
-    platform.notify("01.50 B fonte1");   // DIAG: fonte Regular lida
-    if (isPs4) platform.sleepMs(400);
     platform.fs().readFile(platform.assetDir() + "/fonts/Outfit-Bold.ttf", b, 4 << 20);
-    platform.notify("01.50 C fonte2");   // DIAG: fonte Bold lida
-    if (isPs4) platform.sleepMs(400);
     regular_.reset(new Font(std::move(r)));
     bold_.reset(new Font(std::move(b)));
     if (!regular_->ok() || !bold_->ok()) {
         if (error) *error = "fontes não carregaram de " + platform.assetDir() + "/fonts";
         return false;
     }
-    // Letra dos títulos, a mesma do celular. Sem ela, os títulos ficam na Outfit.
-    std::string slab;
-    if (platform.fs().readFile(platform.assetDir() + "/fonts/AlfaSlabOne-Regular.ttf", slab, 4 << 20)) {
-        slab_.reset(new Font(std::move(slab)));
-        if (slab_->ok()) bold_->setDisplay(slab_.get(), 26);
+    // The titles' letter, as on the Desktop. Without it, titles stay in Outfit.
+    std::string title, logo;
+    if (platform.fs().readFile(platform.assetDir() + "/fonts/Bricolage-Bold.ttf", title, 4 << 20)) {
+        display_.reset(new Font(std::move(title)));
+        if (display_->ok()) bold_->setDisplay(display_.get(), 26);
     }
+    if (platform.fs().readFile(platform.assetDir() + "/logo.png", logo, 1 << 20)) decodeImage(logo, 76, 76, logo_);
     fonts = {regular_.get(), bold_.get()};
-    platform.notify("01.50 D fontes ok");   // DIAG: fontes carregadas
-    if (isPs4) platform.sleepMs(400);
     platform.afterAssetsLoaded();
-    platform.notify("01.50 E assets ok");   // DIAG: afterAssetsLoaded() ok
-    if (isPs4) platform.sleepMs(400);
     platform.fs().makeDirs(platform.dataDir());
     platform.fs().makeDirs(platform.dataDir() + "/music");
     {
@@ -121,26 +100,24 @@ bool App::init(std::string *error)
     taste.load(store.load("music_taste.json"));
     problems.load();
     sources.load();
-    if (desktop() && sources.sources().empty() && !platform.fs().exists(platform.dataDir() + "/cinemeta.txt")) {
-        // first run on the PC: the public film/series catalog, like the phone app. Removable in Fontes.
-        platform.fs().writeFile(platform.dataDir() + "/cinemeta.txt", "1");
-        firstCatalog_ = true;
+    if (onDevice()) {   // the catalogue and the free films come ready; both can be removed in Fontes
+        auto once = [&](const char *mark, bool wanted, const char *url) {
+            std::string f = platform.dataDir() + "/" + mark;
+            if (platform.fs().exists(f)) return;
+            if (wanted) seeds_.push_back({url, f});
+        };
+        once("cinemeta.txt", sources.sources().empty(), "https://v3-cinemeta.strem.io/manifest.json");
+        once("cinemalivre.txt", true, freecinema::kManifest);
     }
     radioFavorites.load();
-    platform.notify("01.50 F dados ok");   // DIAG: dados carregados
-    if (isPs4) platform.sleepMs(400);
     crumb("abrindo o app (musicas e canais)");
     server = subsonic::loadConfig(store);
     crumb("escaneando musicas");
     rescanMusic();
-    platform.notify("01.50 G música ok");   // DIAG: rescanMusic ok
-    if (isPs4) platform.sleepMs(400);
     crumb("carregando canais");
     loadChannels();
     audio.setVolume(settings.volume);
     images.start();
-    playIntroSound();      // play startup signature (async, non-blocking)
-    startBgMusic();        // start background music loop (assets/audio/bg/)
 
     crumb("abrindo o app (montando as telas)");
     roots_.resize(size_t(Section::Count));
@@ -166,18 +143,8 @@ bool App::init(std::string *error)
     roots_[size_t(Section::Sources)] = makeSources(*this);
     crumb("montando: configurações");
     roots_[size_t(Section::Settings)] = makeSettings(*this);
-    platform.notify("01.50 H telas ok");   // DIAG: telas montadas
-    if (isPs4) platform.sleepMs(400);
     crumb("entrando na tela inicial");
-    roots_[0]->onEnter();
-    // A intro em VIDEO (makeIntroVideo, MP4 via AvEngine/sceAvPlayer) permanece
-    // desabilitada: 01.41 testou e a tela ficou preta no PS4 (ver screens_intro.cpp).
-    // A vinheta ANIMADA POR CODIGO (makeIntro) NAO e empurrada aqui de proposito:
-    // init() tambem e chamado diretamente por toda a suite de testes headless
-    // (sem passar por main.cpp/main_win.cpp), e esses testes nao esperam nenhuma
-    // tela extra na pilha logo apos init(). Quem decide mostrar a vinheta e cada
-    // ponto de entrada real — ver App::showIntroIfEnabled(), chamada em
-    // main.cpp/main_win.cpp logo apos init() retornar true.
+    current().onEnter();
     crumb("abrindo o app (primeira tela)");
     now_ = last_ = startMs_ = platform.nowMs();
     if (!crashedAt_.empty()) {
@@ -206,8 +173,7 @@ bool App::init(std::string *error)
 void App::loadSettings()
 {
     Json j = store.load("settings.json");
-    settings.animations = j["animations"].asBool(true);
-    settings.showDemo = j["showDemo"].asBool(!desktop());   // the PC starts with a real catalog instead
+    settings.showDemo = !onDevice();   // made-up titles are for the tests only
     settings.remote = j["remote"].asBool(false);
     settings.archive = j["archive"].asBool(true);
     settings.audius = j["audius"].asBool(true);
@@ -216,14 +182,8 @@ void App::loadSettings()
     settings.jamendoClientId = j["jamendoClientId"].str("");
     settings.openverse = j["openverse"].asBool(true);
     settings.ytmusic = j["ytmusic"].asBool(desktop());
-    settings.lightTheme = j["paper"].asBool(true);
-    applyTheme();
+    settings.jiosaavn = !onDevice();   // names and covers only: nothing in it plays here
     settings.volume = int(j["volume"].asInt(80));
-    settings.introSound = j["introSound"].asBool(true);
-    settings.introVolume = int(j["introVolume"].asInt(80));
-    settings.introAnim = j["introAnim"].asBool(false);
-    settings.bgMusic = j["bgMusic"].asBool(true);
-    settings.bgVolume = int(j["bgVolume"].asInt(60));
     // Load YTMusic auth session (never logged)
     ytauth::loadSession(store, ytSession);
     // Moonlight Account local: gera accountId/deviceId estáveis na primeira
@@ -235,8 +195,6 @@ void App::loadSettings()
 void App::saveSettings()
 {
     Json j = Json::object();
-    j.set("animations", Json::boolean(settings.animations));
-    j.set("showDemo", Json::boolean(settings.showDemo));
     j.set("remote", Json::boolean(settings.remote));
     j.set("archive", Json::boolean(settings.archive));
     j.set("audius", Json::boolean(settings.audius));
@@ -245,75 +203,8 @@ void App::saveSettings()
     j.set("jamendoClientId", Json::string(settings.jamendoClientId));
     j.set("openverse", Json::boolean(settings.openverse));
     j.set("ytmusic", Json::boolean(settings.ytmusic));
-    j.set("paper", Json::boolean(settings.lightTheme));
     j.set("volume", Json::number(settings.volume));
-    j.set("introSound", Json::boolean(settings.introSound));
-    j.set("introVolume", Json::number(settings.introVolume));
-    j.set("introAnim", Json::boolean(settings.introAnim));
-    j.set("bgMusic",  Json::boolean(settings.bgMusic));
-    j.set("bgVolume", Json::number(settings.bgVolume));
     store.save("settings.json", j);
-}
-
-void App::applyTheme()
-{
-    theme::activeTheme = settings.lightTheme ? theme::ThemeMode::Light : theme::ThemeMode::Dark;
-    background_ = Image();   // the cached background is redrawn in the new colours
-}
-
-void App::playIntroSound()
-{
-    if (!settings.introSound || settings.introPlayed) return;
-    settings.introPlayed = true;
-    // The AudioPlayer is used for music/radio; to avoid interrupting an ongoing stream,
-    // we only play the signature if nothing else is currently playing.
-    if (audio.state() == PlayState::Playing || audio.state() == PlayState::Paused) return;
-    std::string path = platform.assetDir() + "/audio/moonlight_signature.mp3";
-    std::string err;
-    if (audio.open(path, &err)) {
-        audio.setVolume(settings.introVolume);
-        audio.play();
-        // Restore the user's volume after the signature (the audio thread plays it fully).
-        // We rely on natural completion — the audio thread stops on its own.
-    }
-    // err is silently ignored: the sound is cosmetic and must not block startup.
-}
-
-void App::startBgMusic()
-{
-    if (!settings.bgMusic) return;
-    // Build/rebuild the shuffled track list on first call
-    if (bg_.tracks.empty()) {
-        std::string dir = platform.assetDir() + "/audio/bg";
-        // Música de fundo é da pessoa: ela põe os arquivos em assets/audio/bg.
-        const char *names[] = { "1.mp3", "2.mp3", "3.mp3", "4.mp3" };
-        for (auto *n : names) {
-            std::string path = dir + "/" + n;
-            std::string probe;
-            // Only add if the file exists (readFile with limit 1 is enough to check)
-            if (platform.fs().readFile(path, probe, 1))
-                bg_.tracks.push_back(path);
-        }
-        if (bg_.tracks.empty()) return;
-        // Fisher-Yates shuffle with srand seeded by time
-        std::srand(unsigned(std::time(nullptr)));
-        for (int i = int(bg_.tracks.size()) - 1; i > 0; i--) {
-            int j = std::rand() % (i + 1);
-            std::swap(bg_.tracks[size_t(i)], bg_.tracks[size_t(j)]);
-        }
-        bg_.idx = 0;
-    }
-    // Don't interrupt user music/radio
-    PlayState st = audio.state();
-    if (st == PlayState::Playing || st == PlayState::Paused) return;
-
-    std::string err;
-    if (audio.open(bg_.tracks[size_t(bg_.idx)], &err)) {
-        audio.setVolume(settings.bgVolume);
-        audio.play();
-        bg_.active = true;
-        bg_.idx = (bg_.idx + 1) % int(bg_.tracks.size());
-    }
 }
 
 void App::rescanMusic()
@@ -350,7 +241,6 @@ void App::goSection(Section s, bool focusContent)
     stack_.clear();
     if (s != section_) {
         section_ = s;
-        fade_ = settings.animations ? 1.0f : 0.0f;
     }
     sidebarSel_ = int(s);
     sidebarFocus_ = !focusContent;
@@ -358,17 +248,11 @@ void App::goSection(Section s, bool focusContent)
     dirty();
 }
 
-void App::showIntroIfEnabled()
-{
-    if (settings.introAnim) push(makeIntro(*this));
-}
-
 void App::push(std::unique_ptr<Screen> s)
 {
     stack_.push_back(std::move(s));
     stack_.back()->onEnter();
     sidebarFocus_ = false;
-    fade_ = settings.animations ? 1.0f : 0.0f;
     dirty();
 }
 
@@ -449,7 +333,6 @@ bool App::startTrack(size_t t, std::string *err)
     if (ok) {
         audio.play();
         trackStartMs_ = now_;   // record when playback started for the premature-advance guard
-        bg_.active = false;     // user started their own music: bg music yields
         taste.notePlay(tr);
         store.save("music_taste.json", taste.save());
         errorStreak = 0;   // reset streak on success
@@ -529,7 +412,6 @@ void App::playStation(const radio::Station &s)
     station = s;
     if (!audio.openStream(s.url, platform.http(), &err)) { toast("Rádio: " + err); return; }
     audio.play();
-    bg_.active = false;   // user started radio: bg music yields
     radio.countClick(s.uuid);
     toast("Conectando em " + s.name + "...");
 }
@@ -687,11 +569,14 @@ bool App::frame()
     }
     audio.tick();
     if (remote->running()) serviceRemote();
-    if (firstCatalog_ && !pendingSource_) {
-        firstCatalog_ = false;
-        addSourceAsync("https://v3-cinemeta.strem.io/manifest.json", [this](const std::string &e) {
-            if (e.empty()) { if (stack_.empty()) current().onEnter(); }
-            else platform.fs().writeFile(platform.dataDir() + "/cinemeta.txt", "");
+    // Ready-made sources, one at a time, once the screen is up. Without internet they are tried again next time.
+    if (!seeds_.empty() && !pendingSource_ && renderedOnce_) {
+        Seed seed = seeds_.front();
+        seeds_.erase(seeds_.begin());
+        addSourceAsync(seed.url, [this, seed](const std::string &e) {
+            if (!e.empty()) return;
+            platform.fs().writeFile(seed.mark, "1");
+            if (stack_.empty()) current().onEnter();
         });
     }
     // Drain any finished async source-add (addSourceAsync). The callback runs on the UI thread here.
@@ -719,10 +604,7 @@ bool App::frame()
     // that causes an instant Ended right after play() from silently skipping the whole queue.
     if (st == PlayState::Ended && lastAudioState_ == PlayState::Playing && !audio.live()
         && (now_ - trackStartMs_) >= 500) {
-        if (bg_.active) {
-            // Background music ended: play next bg track (loops forever)
-            startBgMusic();
-        } else if (queue.next(false)) {
+        if (queue.next(false)) {
             // Error-streak guard: stop auto-advancing after kMaxAutoSkip consecutive failures
             // so a queue full of broken tracks does not loop silently for ever.
             if (errorStreak >= kMaxAutoSkip) {
@@ -750,21 +632,14 @@ bool App::frame()
                     if (!startTrack(t, &err)) errorStreak++;
                 }
             }
-        } else {
-            // User queue finished: resume background music
-            startBgMusic();
         }
     }
-    // When user stops/pauses their music and state goes Idle, resume bg music
-    if (lastAudioState_ == PlayState::Playing && st == PlayState::Idle && !bg_.active)
-        startBgMusic();
     lastAudioState_ = st;
     int64_t pos = audio.getPosition() / 1000;
     if (pos != lastAudioPos_) { lastAudioPos_ = pos; dirty(); }
 
     images.trim();
     current().update(dt);
-    if (fade_ > 0) { fade_ = std::max(0.0f, fade_ - dt * 11.0f); dirty(); }   // shorter transition = fewer heavy redraws
     if (current().animating()) dirty();
     // Loading without motion, and covers arriving one by one, used to redraw the whole 1920x1080
     // screen on every frame while the network threads needed the CPU. Now: at most ~5 redraws a second
@@ -784,13 +659,8 @@ bool App::frame()
         draw(c);
         platform.display().present();
         dirty_ = false;
-        rendered_ = true;
+        rendered_ = renderedOnce_ = true;
         lastDrawMs_ = now_;
-        // 01.45: notifica no primeiro frame renderizado (diagnóstico de tela preta)
-        if (!musicScanStarted_) {
-            musicScanStarted_ = true;
-            platform.notify("01.45: primeiro frame ok");
-        }
     }
     return true;
 }
@@ -945,61 +815,52 @@ Section App::step(Section from, int dir) const
 
 void App::drawSidebar(Canvas &c)
 {
-    // The phone's bottom bar, standing up: one card with an outline, icon + name, yellow pill on the section.
-    const int px = 18, pw = 104, pr = 34;
-    const int pcx = px + pw / 2;
-    const int top = 24, bot = theme::H - 24;
-    c.fillRoundRect(px + 6, top + 7, pw, bot - top, pr, theme::HardShadow());
-    c.fillRoundRect(px, top, pw, bot - top, pr, theme::SidebarBg());
-    c.strokeRoundRect(px, top, pw, bot - top, pr, 3, theme::Ink());
-    drawPlanet(c, float(pcx), float(top + 58), 19, theme::space::Pink, 3);
-
-    int y = top + 122;
-    const int step = 92, pillW = 68, pillH = 44;
+    const int w = theme::SidebarW, cx = w / 2;
+    c.fillRect(0, 0, w, theme::H, theme::Deep);
+    c.drawImage(logo_, cx - logo_.w / 2, 34);
+    int y = 168;
     for (const auto &it : kNav) {
-        if (!visible(it.s)) continue;
-        bool cur = it.s == section_;
-        bool foc = sidebarFocus_ && int(it.s) == sidebarSel_;
-        int bx = pcx - pillW / 2, by = y;
-        if (foc || cur) {
-            c.fillRoundRect(bx, by, pillW, pillH, pillH / 2, theme::space::Yellow);
-            c.strokeRoundRect(bx, by, pillW, pillH, pillH / 2, 3, theme::space::Navy);
-        }
-        if (foc) c.strokeRoundRect(bx - 7, by - 7, pillW + 14, pillH + 14, pillH / 2 + 7, 3, theme::Ink());
-        drawIcon(c, it.icon, float(pcx), float(by + pillH / 2), 25, foc || cur ? theme::space::Navy : theme::Text());
+        if (it.s == Section::Settings) y = theme::H - 148;
+        const bool cur = it.s == section_, foc = sidebarFocus_ && int(it.s) == sidebarSel_;
+        Rect r{12, y, w - 24, 100};
+        if (foc) drawFocusRing(c, {r.x + 6, r.y + 6, r.w - 12, r.h - 12}, 20);
+        if (cur || foc) c.fillRoundRect(r.x, r.y, r.w, r.h, 24, theme::Plate);
+        drawIcon(c, it.icon, float(cx), float(y + 38), 34, cur ? theme::Amber : theme::TextSub());
         const std::string name = it.label;
-        { Section s = it.s; hit(c, {px, by - 10, pw, step - 4}, [this, s] { goSection(s, true); }, 0); }
-        fonts.bold->draw(c, pcx - fonts.bold->measure(16, name) / 2, by + pillH + 8, 16, name, theme::Text());
-        y += step;
+        fonts.bold->draw(c, cx - fonts.bold->measure(18, name) / 2, y + 66, 18, name, cur ? theme::Moon : theme::TextSub());
+        Section s = it.s;
+        hit(c, r, [this, s] { goSection(s, true); }, 0);
+        y += 112;
     }
+}
 
-    // compact now-playing chip at the bottom of the pill
+// What is playing, on the left of the bottom bar, in every section but Música (which has its own panel).
+int App::drawNowPlaying(Canvas &c, int x, int y, int h)
+{
     size_t t = queue.current();
-    bool liveOn = audio.live() && (audio.state() == PlayState::Playing || audio.state() == PlayState::Paused);
-    bool musicOn = (audio.state() == PlayState::Playing || audio.state() == PlayState::Paused) && t < music.tracks().size();
-    if (liveOn || musicOn) {
-        int cy = bot - 90;
-        c.fillRoundRect(pcx - 34, cy, 68, 68, 22, theme::BgHover());
-        Icon ic = audio.state() == PlayState::Paused ? Icon::Pause : (liveOn ? Icon::Live : Icon::Music);
-        drawIcon(c, ic, float(pcx), float(cy + 28), 24, theme::TextSub());
-        hit(c, {pcx - 34, cy, 68, 68}, [this] { togglePause(); }, 0);
-        double frac = 1;
-        if (musicOn) { double d = double(audio.getDuration()); frac = d > 0 ? audio.getPosition() / d : 0; }
-        drawProgress(c, pcx - 24, cy + 52, 48, 5, frac, theme::Red, withAlpha(theme::Text(), 40));
-    }
+    const bool on = audio.state() == PlayState::Playing || audio.state() == PlayState::Paused;
+    if (!on || section_ == Section::Music || (!audio.live() && t >= music.tracks().size())) return 0;
+    const std::string name = audio.live() ? station.name : music.tracks()[t].title, who = audio.live() ? "Ao vivo" : music.tracks()[t].artist;
+    Rect art{x, y + 10, h - 20, h - 20};
+    const Image *img = audio.live() || music.tracks()[t].art.empty() ? nullptr : images.get(music.tracks()[t].art, art.w, art.h);
+    if (img) c.drawImage(*img, art.x, art.y, 10);
+    else drawGeneratedArt(c, fonts, art, 10, "al:" + (audio.live() ? name : music.tracks()[t].album), "", false);
+    int tx = art.right() + 16;
+    drawIcon(c, audio.state() == PlayState::Paused ? Icon::Pause : Icon::Play, float(tx + 10), float(y + 27), 18, theme::Amber);
+    fonts.bold->draw(c, tx + 28, y + 14, 21, fonts.bold->ellipsize(21, name, 300), theme::Moon);
+    fonts.regular->draw(c, tx, y + 41, 18, fonts.regular->ellipsize(18, who, 330), theme::TextSub());
+    return 420;
 }
 
 void App::drawModal(Canvas &c)
 {
     hits_.clear();
-    c.fillRect(0, 0, c.width(), c.height(), rgba(20, 40, 75, 150));
+    c.fillRect(0, 0, c.width(), c.height(), rgba(4, 6, 18, 170));
     int w = 900;
     auto lines = fonts.regular->wrap(26, modal_.body, w - 120, 9);
     int h = 230 + int(lines.size()) * fonts.regular->lineHeight(26);
     int x = (c.width() - w) / 2, y = (c.height() - h) / 2;
-    c.shadow(x, y, w, h, 28, 40, rgba(0, 0, 0, 170));
     c.fillRoundRect(x, y, w, h, 28, theme::BgSurface());
-    c.strokeRoundRect(x, y, w, h, 28, 3, theme::Border());
     fonts.bold->draw(c, x + 60, y + 44, 34, modal_.title, theme::Text());
     int ly = y + 108;
     for (const auto &l : lines) { fonts.regular->draw(c, x + 60, ly, 26, l, theme::TextSub()); ly += fonts.regular->lineHeight(26); }
@@ -1019,17 +880,9 @@ void App::drawModal(Canvas &c)
 void App::draw(Canvas &c)
 {
     hits_.clear();
-    // background: space gradient (rendered once, then copied; applyTheme() clears it)
-    if (background_.empty()) {
-        background_.w = theme::W;
-        background_.h = theme::H;
-        background_.px.assign(size_t(theme::W) * theme::H, 0xFF000000u);
-        Canvas bc(background_.fb());
-        bc.clear(theme::Bg());
-        drawHeaderArt(bc, theme::W, 0);
-    }
-    c.drawImage(background_, 0, 0);
-    if (current().fullscreen()) {   // video player: the screen owns the whole display
+    const bool full = current().fullscreen();
+    if (!full) c.fillRect(theme::SidebarW, 0, theme::W - theme::SidebarW, theme::H, theme::Bg());
+    if (full) {   // video player: the screen owns the whole display
         current().draw(c, {0, 0, theme::W, theme::H});
         if (!toast_.text.empty()) {
             int w = std::min(1100, fonts.regular->measure(24, toast_.text) + 80);
@@ -1044,24 +897,21 @@ void App::draw(Canvas &c)
     c.pushClip(area);
     current().draw(c, area);
     c.popClip();
-    if (fade_ > 0) c.fillRect(area.x, area.y, area.w, area.h, withAlpha(theme::Bg(), int(fade_ * 200)));
     // hint bar
-    c.fillRect(theme::SidebarW, theme::H - 72, theme::W - theme::SidebarW, 72, theme::Bg());
+    c.fillRect(theme::SidebarW, theme::H - 72, theme::W - theme::SidebarW, 72, theme::Deep);
+    drawNowPlaying(c, theme::SidebarW + theme::Margin, theme::H - 72, 72);
     Hints h = sidebarFocus_ ? Hints{{BtnUp | BtnDown | BtnLeft | BtnRight, "Navegar"}, {BtnCross, "Entrar"}}
                             : current().hints();
     bool usesL2R2 = false;
     for (const auto &x : h) if (x.first & (BtnL2 | BtnR2)) usesL2R2 = true;
-    if (!sidebarFocus_ && stack_.empty() && !usesL2R2 && !desktop()) h.push_back({BtnL2 | BtnR2, "Seção"});
+    if (!sidebarFocus_ && stack_.empty() && !usesL2R2 && !desktop()) h.push_back({BtnL2 | BtnR2, "Outra seção"});
     std::vector<HintBox> boxes;
     drawHints(c, fonts, h, theme::W - theme::Margin, theme::H - 54, &boxes);
     hitHints(c, boxes);
-    if (!sidebarFocus_ || true) fonts.regular->draw(c, theme::SidebarW + theme::Margin, theme::H - 50, 20, current().title(), theme::TextMute());
     if (!toast_.text.empty()) {
         int w = std::min(1100, fonts.regular->measure(24, toast_.text) + 80);
         int x = theme::W - theme::Margin - w, y = theme::H - 170;
-        c.shadow(x, y, w, 70, 20, 24, rgba(0, 0, 0, 150));
         c.fillRoundRect(x, y, w, 70, 20, theme::BgHover());
-        c.strokeRoundRect(x, y, w, 70, 20, 3, theme::Ink());
         fonts.regular->draw(c, x + 30, y + (70 - fonts.regular->lineHeight(24)) / 2, 24, fonts.regular->ellipsize(24, toast_.text, w - 50), theme::Text());
     }
     if (modal_.open) drawModal(c);

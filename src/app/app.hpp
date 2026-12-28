@@ -61,8 +61,7 @@ protected:
 enum class Section { Home, Music, Radio, Movies, Series, Videos, Live, Library, Games, Support, Sources, Settings, Count };
 
 struct Settings {
-    bool animations = true;
-    bool showDemo = true;
+    bool showDemo = true;     // made-up titles: tests and screenshots only
     bool remote = false;      // phone remote server (opt-in)
     bool archive = true;      // music search also asks the Internet Archive (free/public-domain audio)
     bool audius = true;       // music search and "em alta" also ask Audius (independent artists)
@@ -74,15 +73,7 @@ struct Settings {
     std::string youtubeApiKey;  // empty = YouTube disabled; user must supply a key from console.cloud.google.com
     bool jiosaavn = true;     // music search also asks JioSaavn (metadata + covers only; no stream)
     bool ytmusic = false;     // music search also asks YouTube Music InnerTube (metadata only; no stream — off by default; no API key needed)
-    bool lightTheme = true;  // true = cream paper (default), false = dark; applied with App::applyTheme()
     int volume = 80;
-    bool introSound = true;   // play startup audio signature (assets/audio/moonlight_signature.mp3)
-    int introVolume = 80;     // 0–100; mixed with main volume
-    bool introPlayed = false; // transient: true once per session so it doesn't replay on re-enter
-    bool introAnim = true;    // show animated intro vignette on startup
-    bool introAnimPlayed = false; // transient: pushed once per session
-    bool bgMusic = true;      // play background music (assets/audio/bg/*.mp3) while idle
-    int  bgVolume = 60;       // 0–100; volume of background music
 };
 
 class App {
@@ -90,11 +81,6 @@ public:
     explicit App(Platform &p);
     ~App();
     bool init(std::string *error);   // fonts + data; false = fatal
-    // Empurra a vinheta animada por codigo (makeIntro) se settings.introAnim
-    // estiver ligado. So os pontos de entrada reais (main.cpp/main_win.cpp)
-    // chamam isto, nunca init() em si — a suite de testes headless chama
-    // init() direto e nao espera essa tela na pilha.
-    void showIntroIfEnabled();
     // One iteration: input -> update -> draw (only when something changed) -> present.
     // Returns false when the app should exit (never on PS4).
     bool frame();
@@ -153,27 +139,11 @@ public:
     // navigation
     void goSection(Section s, bool focusContent);
     Section section() const { return section_; }
-    // Secao Radio removida da navegacao (aba descontinuada). O motor de radio
-    // (radio::RadioBrowser/Favorites/App::playStation) continua existindo e e
-    // usado apenas pelo Light Tester do PS4 (screens_tester.cpp), fora de
-    // escopo nesta fase — por isso nao foi removido do App.
-    // Navegacao principal (sidebar + ciclo via teclado/gamepad) restrita as
-    // 3 areas centrais do produto + Configuracoes (Fase 1, item 4). Radio ja
-    // nao e mais navegavel (motor preservado so para o Light Tester do PS4 —
-    // ver docs/PRODUCT_REBUILD.md). As demais secoes continuam existindo e
-    // compilando (roots_ intacto); so nao aparecem mais no sidebar nem no
-    // ciclo de setas — ficam acessiveis por dentro de Configuracoes.
+    // The areas in the sidebar. The others stay reachable from inside Ajustes.
     bool visible(Section s) const
     {
-        switch (s) {
-            case Section::Music:
-            case Section::Movies:
-            case Section::Series:
-            case Section::Settings:
-                return true;
-            default:
-                return false;
-        }
+        return s == Section::Home || s == Section::Music || s == Section::Movies || s == Section::Series || s == Section::Library ||
+               s == Section::Settings;
     }
     Section step(Section from, int dir) const;   // next/previous visible section
     void push(std::unique_ptr<Screen> s);
@@ -193,6 +163,7 @@ public:
     void hit(ui::Canvas &c, ui::Rect r, std::function<void()> focus, uint32_t press = BtnCross);
     void hitHints(ui::Canvas &c, const std::vector<ui::HintBox> &boxes);
     bool desktop() const { return platform.desktop(); }
+    bool onDevice() const { return platform.name() != "host"; }   // false: headless test runner
     bool modalOpen() const { return modal_.open; }
     const std::string &modalTitle() const { return modal_.title; }   // tests
     const std::string &modalBody() const { return modal_.body; }
@@ -243,12 +214,6 @@ public:
     void setServer(const subsonic::Config &c);
     void skip(int dir);
     void saveSettings();
-    void applyTheme();   // settings.lightTheme -> theme::activeTheme (+ redraws the cached background)
-    // Play the startup audio signature once per session (no-op if disabled or already played).
-    void playIntroSound();
-    // Background music (assets/audio/bg/*.mp3): starts on init, loops randomly while user is idle.
-    // Pauses automatically when the user plays their own music/radio; resumes when they stop.
-    void startBgMusic();   // pick a random track and play; called on init and after user stops
     void rescanMusic();
     // Push current library snapshot to RemoteControl (safe to call from any screen on UI thread).
     void updateSyncExport();
@@ -261,24 +226,20 @@ public:
     float animT() const { return animT_; }   // seconds since start (for subtle motion)
 
 private:
-    // "Home" saiu da barra de navegacao principal (Fase 1, item 4 — nav
-    // reduzida a Musica/Filmes/Series/Configuracoes); o app agora abre
-    // direto na primeira aba real, igual ao Android (startDestination).
-    Section section_ = Section::Music;
+    Section section_ = Section::Home;
     bool sidebarFocus_ = false;
-    int sidebarSel_ = int(Section::Music);
+    int sidebarSel_ = int(Section::Home);
     std::vector<std::unique_ptr<Screen>> roots_;   // one per section
     std::vector<std::unique_ptr<Screen>> stack_;   // pushed screens on top of the current root
-    std::unique_ptr<ui::Font> regular_, bold_, slab_;
+    std::unique_ptr<ui::Font> regular_, bold_, display_;
+    ui::Image logo_;
     ui::InputMap input_;
-    bool dirty_ = true, rendered_ = false;
+    bool dirty_ = true, rendered_ = false, renderedOnce_ = false;
     uint64_t now_ = 0, last_ = 0;
     float animT_ = 0;
-    float fade_ = 0;   // screen transition (1 -> 0)
     uint64_t lastDrawMs_ = 0;      // when the last frame was rendered
     bool wasBusy_ = false;         // current().busy() on the previous frame
     bool imagesPending_ = false;   // covers arrived, redraw not done yet (several arrivals share one redraw)
-    ui::Image background_;   // pre-rendered page background (copied each frame)
 
     struct Toast { std::string text; uint64_t until = 0; } toast_;
     struct Modal {
@@ -313,21 +274,16 @@ private:
     // Start-up diagnostics (see setNetTrace): last risky step in <data>/startup.txt.
     void crumb(const std::string &step);
     std::string crashedAt_;      // step the previous run stopped at ("" = closed normally)
-    bool firstCatalog_ = false;
+    struct Seed { std::string url, mark; };
+    std::vector<Seed> seeds_;    // sources still to add on the first start
     bool stableWritten_ = false;
     bool updateCheckDone_ = false;
-    bool musicScanStarted_ = false;  // 01.45: scan de música em segundo plano no primeiro frame
-    // Background music state (no static constructor — plain POD + std::vector init in init())
-    struct BgMusic {
-        std::vector<std::string> tracks;  // shuffled list of bg mp3 paths
-        int idx = 0;                      // current position in tracks
-        bool active = false;              // true while bg music is playing (not user music)
-    } bg_;
     uint64_t startMs_ = 0;
     std::string remoteState_;
     Updater::Phase lastUpdatePhase_ = Updater::Phase::Idle;
     void draw(ui::Canvas &c);
     void drawSidebar(ui::Canvas &c);
+    int drawNowPlaying(ui::Canvas &c, int x, int y, int h);   // width used
     void drawModal(ui::Canvas &c);
     void loadChannels();
     void loadSettings();
@@ -349,20 +305,20 @@ std::unique_ptr<Screen> makeSources(App &);
 std::unique_ptr<Screen> makeSettings(App &);
 std::unique_ptr<Screen> makeGames(App &);
 std::unique_ptr<Screen> makeSupport(App &);
-std::unique_ptr<Screen> makeIntro(App &);       // animated intro vignette (screens_intro.cpp)
-std::unique_ptr<Screen> makeIntroVideo(App &);  // MP4 intro via AvEngine, sem Canvas (screens_intro.cpp)
 std::unique_ptr<Screen> makeTester(App &);  // light tester — interactive diagnostics (screens_tester.cpp)
 
-// shared drawing helpers (screens_home.cpp)
-// `badge`: selo opcional no canto superior esquerdo do card (ex.: "Continuando",
-// "Favorito") — mesma linguagem visual "Discover/My Courses" ja aplicada no
-// Android (ver docs/PRODUCT_REBUILD.md, secao "Pos-Fase-1"), estendida aqui
-// para os cards de Filmes/Series no Desktop (CatalogScreen).
+// shared drawing helpers (screens_browse.cpp)
+// badge: small label over the top left corner of the picture.
 // Clickable search field at the top of a section (PC only).
 void drawSearchBox(App &app, ui::Canvas &c, ui::Rect area, const std::string &text, uint32_t button);
 void drawPosterCard(App &app, ui::Canvas &c, ui::Rect r, const std::string &seed, const std::string &title,
                     const std::string &subtitle, bool focused, double progress = -1, const std::string &posterUrl = "",
                     const std::string &badge = "");
+// Round buttons and chips; both return their width.
+int drawPill(App &app, ui::Canvas &c, int x, int y, const std::string &label, ui::Icon icon, bool primary, bool focused);
+int drawChip(App &app, ui::Canvas &c, int x, int y, const std::string &label, bool on, bool focused);
+std::string genreName(const std::string &g);      // Cinemeta writes them in English
+std::string backdropOf(const std::string &id);   // wide picture of a title, "" when there is none
 void drawSectionHeader(App &app, ui::Canvas &c, ui::Rect area, const std::string &title, const std::string &subtitle);
 
 }  // namespace ml

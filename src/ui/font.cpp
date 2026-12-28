@@ -76,7 +76,7 @@ const Font::Glyph &Font::glyph(Size &s, uint32_t cp)
 
 int Font::draw(Canvas &c, int x, int y, int px, const std::string &text, Color color)
 {
-    if (display_ && px >= displayMin_) return display_->draw(c, x, y + px / 20, displayPx(px), text, color);
+    if (display_ && px >= displayMin_) return display_->draw(c, x, y, px, text, color);
     Size &s = size(px);
     int pen = x * 64, prev = 0;
     for (size_t i = 0; i < text.size();) {
@@ -92,7 +92,7 @@ int Font::draw(Canvas &c, int x, int y, int px, const std::string &text, Color c
 
 int Font::measure(int px, const std::string &text)
 {
-    if (display_ && px >= displayMin_) return display_->measure(displayPx(px), text);
+    if (display_ && px >= displayMin_) return display_->measure(px, text);
     Size &s = size(px);
     int pen = 0, prev = 0;
     for (size_t i = 0; i < text.size();) {
@@ -104,7 +104,7 @@ int Font::measure(int px, const std::string &text)
     return pen >> 6;
 }
 
-int Font::lineHeight(int px) { return size(px).lineHeight; }
+int Font::lineHeight(int px) { return display_ && px >= displayMin_ ? display_->lineHeight(px) : size(px).lineHeight; }
 
 std::string Font::ellipsize(int px, const std::string &text, int maxWidth)
 {

@@ -20,7 +20,6 @@ namespace {
 void listRow(App &app, Canvas &c, Rect r, bool focused)
 {
     if (focused) {
-        c.shadow(r.x, r.y, r.w, r.h, 16, 16, withAlpha(rgba(0, 0, 0), 90));
         c.fillRoundRect(r.x, r.y, r.w, r.h, 16, theme::BgHover());
         c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 2, theme::Red);
     } else {

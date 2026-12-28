@@ -1,5 +1,4 @@
 #include "ui/canvas.hpp"
-#include "ui/theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -249,11 +248,6 @@ void Canvas::strokeCircle(float cx, float cy, float r, float t, Color c)
 
 void Canvas::shadow(int x, int y, int w, int h, int radius, int spread, Color c)
 {
-    if (spread >= 12) {      // cartões, avisos e janelas: sombra sólida deslocada
-        int d = spread >= 24 ? 9 : 7;
-        fillRoundRect(x + d, y + d, w, h, radius, theme::HardShadow());
-        return;
-    }
     // Quadratic falloff from the shape edge outward; cheap and good enough for focus glows.
     int x0 = std::max(x - spread, clip_.x), x1 = std::min(x + w + spread, clip_.right());
     int y0 = std::max(y - spread, clip_.y), y1 = std::min(y + h + spread, clip_.bottom());
@@ -338,6 +332,19 @@ void Canvas::drawImage(const Image &img, int x, int y, int radius)
     };
     band(y, r);
     band(y + img.h - r, r);
+}
+
+void Canvas::drawImageMoon(const Image &img, int x, int y)
+{
+    const float r = img.h / 2.0f;
+    for (int py = std::max(y, clip_.y); py < std::min(y + img.h, clip_.bottom()); py++) {
+        float dy = py + 0.5f - y - r, edge = r - std::sqrt(std::max(0.0f, r * r - dy * dy));
+        int ix = int(edge);
+        const uint32_t *src = img.px.data() + size_t(py - y) * img.w;
+        if (ix < img.w) blendPixel(x + ix, py, src[ix], int((1.0f - (edge - ix)) * 255));
+        int x0 = std::max(x + ix + 1, clip_.x), x1 = std::min(x + img.w, clip_.right());
+        if (x1 > x0) std::copy_n(src + (x0 - x), x1 - x0, fb_.pixels + size_t(py) * fb_.stride + x0);
+    }
 }
 
 void Canvas::blendMask(int x, int y, int w, int h, const uint8_t *mask, int stride, Color c)

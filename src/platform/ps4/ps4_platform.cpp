@@ -15,23 +15,10 @@ namespace ml::ps4 {
 bool Ps4Platform::init(std::string *err)
 {
     if (!video_.init(err)) return false;
-    // showLoadingScreen() removido: a splash (sce_sys/pic1.png) permanece visível durante
-    // app.init() — isso é o comportamento correto. HideSplashScreen dispara no primeiro
-    // present() real do loop de render (via splashHidden_ em VideoOut).
-    // 01.47 DIAG: delay to let notification service settle before the first notify()
-    sceKernelUsleep(500 * 1000);  // 500ms
-    notify("01.50 video ok");
-    if (!pad_.init(err)) {
-        notify("01.50 pad FALHOU");
-    } else {
-        notify("01.50 pad ok");
-    }
+    // The splash (sce_sys/pic1.png) stays until the first real present().
+    std::string padErr;
+    if (!pad_.init(&padErr)) notify("Moonlight: controle não iniciou. " + padErr);
     httpOk_ = net_.init(&netErr_);
-    if (!httpOk_) {
-        notify("01.50 net FALHOU");
-    } else {
-        notify("01.50 net ok");
-    }
     return true;
 }
 

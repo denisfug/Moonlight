@@ -7,7 +7,7 @@ project(MoonlightHB VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(ML_VERSION "01.60")
+set(ML_VERSION "02.00")
 
 set(ML_WARN -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Werror=return-type -Werror=uninitialized)
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>")
@@ -33,6 +33,7 @@ add_library(ml_core STATIC
     src/storage/store.cpp
     src/addons/protocol.cpp
     src/addons/source_manager.cpp
+    src/addons/free_cinema.cpp
     src/account/account.cpp
     src/library/library.cpp
     src/live/m3u.cpp
@@ -81,12 +82,11 @@ add_library(ml_ui STATIC
     src/app/multi_fetch.cpp
     src/app/yt_post_fetch.cpp
     src/app/problem_log.cpp
-    src/app/screens_home.cpp
+    src/app/screens_browse.cpp
     src/app/screens_media.cpp
     src/app/screens_music.cpp
     src/app/screens_video.cpp
     src/app/screens_misc.cpp
-    src/app/screens_intro.cpp
     src/app/screens_diag.cpp
     src/app/screens_games.cpp
     src/app/screens_tester.cpp
@@ -188,7 +188,7 @@ else()
     endif()
 
     add_executable(moonlight_tests
-        tests/test_main.cpp tests/test_core.cpp tests/test_addons.cpp tests/test_music.cpp tests/test_radio.cpp tests/test_subsonic.cpp tests/test_archive.cpp tests/test_audius.cpp tests/test_deezer.cpp tests/test_jamendo.cpp tests/test_openverse.cpp tests/test_youtube.cpp tests/test_jiosaavn.cpp tests/test_ytmusic.cpp tests/test_ytauth.cpp tests/test_account.cpp tests/test_rank.cpp tests/test_ui.cpp tests/test_net.cpp tests/test_playback.cpp tests/test_recommend.cpp tests/test_audio_player.cpp tests/test_dsp.cpp tests/test_provider.cpp tests/test_effects.cpp tests/test_win_platform.cpp)
+        tests/test_main.cpp tests/test_core.cpp tests/test_addons.cpp tests/test_free_cinema.cpp tests/test_music.cpp tests/test_radio.cpp tests/test_subsonic.cpp tests/test_archive.cpp tests/test_audius.cpp tests/test_deezer.cpp tests/test_jamendo.cpp tests/test_openverse.cpp tests/test_youtube.cpp tests/test_jiosaavn.cpp tests/test_ytmusic.cpp tests/test_ytauth.cpp tests/test_account.cpp tests/test_rank.cpp tests/test_ui.cpp tests/test_net.cpp tests/test_playback.cpp tests/test_recommend.cpp tests/test_audio_player.cpp tests/test_dsp.cpp tests/test_provider.cpp tests/test_effects.cpp tests/test_win_platform.cpp)
     target_include_directories(moonlight_tests PRIVATE tests)
     target_link_libraries(moonlight_tests PRIVATE ml_ui ml_host)
     enable_testing()

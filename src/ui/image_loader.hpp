@@ -28,7 +28,7 @@ public:
     size_t cached() const { return done_.size(); }
     void trim();   // UI thread, between frames: bounds memory
 
-    static constexpr size_t kMaxImages = 160;
+    static constexpr size_t kMaxImages = 140;
     static constexpr size_t kMaxBytes = 3 * 1024 * 1024;
 
 private:
@@ -42,7 +42,9 @@ private:
     std::atomic<bool> updated_{false}, started_{false}, quit_{false};
     std::atomic<int> running_{0};   // download threads alive
     std::deque<Job> queue_;
-    std::unordered_map<std::string, Image> done_;
+    struct Kept { Image img; uint32_t used = 0; };
+    std::unordered_map<std::string, Kept> done_;
+    uint32_t tick_ = 0;   // frames drawn, to know which pictures are old
     std::unordered_map<std::string, bool> failed_, queued_;
 
     void lock() { while (lock_.test_and_set(std::memory_order_acquire)) {} }

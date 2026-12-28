@@ -1,17 +1,15 @@
-// Moonlight visual identity, the same as the phone app: cream paper, navy outlines, hard
-// shadows and yellow/pink/periwinkle accents, in a light (default) and a dark variant.
-// Fixed colours (Red, Good, Warn, Bad) are constexpr; the ones that change with the theme are
-// functions that read theme::activeTheme (a plain enum: no static constructor, see CLAUDE.md).
+// The look of Moonlight Desktop (desktop/ui/style.css), for the TV: deep night blue, moon-coloured
+// titles and primary buttons, amber focus. One theme only. Constants, no static constructor (CLAUDE.md).
 #pragma once
 #include "ui/canvas.hpp"
 
 namespace ml::ui::theme {
 
 constexpr int W = 1920, H = 1080;
-constexpr int SidebarW = 132;
+constexpr int SidebarW = 124;
 constexpr int Margin = 56;
-constexpr int Radius = 12;      // default card radius
-constexpr int RadiusSm = 8;     // chips, buttons
+constexpr int Radius = 18;      // default card radius
+constexpr int RadiusSm = 24;     // chips, buttons
 constexpr int RadiusLg = 20;    // large cards, banners
 constexpr int RadiusXl = 32;    // hero banners, overlays
 
@@ -53,86 +51,34 @@ namespace space {
     constexpr Color Nebula      = rgba(130, 146, 180);
 }
 
-// Destaque (botões, seleção, progresso): amarelo com texto azul-marinho.
-constexpr Color Red    = space::Yellow;
-constexpr Color RedDim = space::RocketRedDim;
-constexpr Color Purple     = space::Periwinkle;
-constexpr Color PurpleDim  = space::LilacDim;
-constexpr Color Good       = rgba(38,  150, 110);
-constexpr Color Warn       = rgba(196, 122, 20);
-constexpr Color Bad        = rgba(214, 60,  66);
+constexpr Color Night = rgba(7, 11, 30);       // page
+constexpr Color Deep  = rgba(12, 18, 48);      // sidebar, bars
+constexpr Color Plate = rgba(20, 28, 68);      // cards, chips
+constexpr Color Plate2 = rgba(30, 42, 94);     // focused card, secondary button
+constexpr Color Moon  = rgba(246, 234, 208);   // titles, primary button
+constexpr Color Amber = rgba(245, 184, 61);    // focus, selection, progress
 
-namespace dark {
-    constexpr Color Bg         = rgba(15,  29,  54);
-    constexpr Color BgCard     = rgba(26,  45,  81);
-    constexpr Color BgSurface  = rgba(26,  45,  81);
-    constexpr Color BgHover    = rgba(42,  64,  106);
-    constexpr Color Border     = space::Cream;
-    constexpr Color BorderFoc  = space::Yellow;
-    constexpr Color BorderAccent = space::Cream;
-    constexpr Color Text       = space::Cream;
-    constexpr Color TextSub    = rgba(182, 194, 220);
-    constexpr Color TextMute   = rgba(140, 156, 190);
-    constexpr Color Accent     = space::Yellow;
-    constexpr Color AccentText = space::Navy;
-    constexpr Color Highlight  = space::Yellow;
-    constexpr Color BgGrad0    = Bg;
-    constexpr Color BgGrad1    = Bg;
-}
+constexpr Color Red    = Amber;
+constexpr Color RedDim = rgba(196, 144, 40);
+constexpr Color Purple     = rgba(143, 168, 242);
+constexpr Color PurpleDim  = rgba(110, 132, 200);
+constexpr Color Good       = rgba(143, 221, 184);
+constexpr Color Warn       = rgba(245, 184, 61);
+constexpr Color Bad        = rgba(255, 154, 139);
 
-namespace light {
-    constexpr Color Bg         = space::Cream;
-    constexpr Color BgCard     = space::Card;
-    constexpr Color BgSurface  = space::Card;
-    constexpr Color BgHover    = rgba(250, 226, 178);
-    constexpr Color Border     = space::Navy;
-    constexpr Color BorderFoc  = space::Navy;
-    constexpr Color BorderAccent = space::Navy;
-    constexpr Color Text       = space::Navy;
-    constexpr Color TextSub    = rgba(82,  97,  127);
-    constexpr Color TextMute   = rgba(120, 130, 152);
-    constexpr Color Accent     = space::Yellow;
-    constexpr Color AccentText = space::Navy;
-    constexpr Color Highlight  = space::Navy;
-    constexpr Color BgGrad0    = Bg;
-    constexpr Color BgGrad1    = Bg;
-}
-
-// ── Active theme ─────────────────────────────────────────────────────────────
-// Read by every component; changed in Configuracoes (App::applyTheme).
-enum class ThemeMode { Dark, Light };
-extern ThemeMode activeTheme;   // defined in theme.cpp
-
-inline bool isDark()           { return activeTheme == ThemeMode::Dark; }
-inline Color Bg()              { return isDark() ? dark::Bg          : light::Bg; }
-inline Color BgCard()          { return isDark() ? dark::BgCard      : light::BgCard; }
-inline Color BgSurface()       { return isDark() ? dark::BgSurface   : light::BgSurface; }
-inline Color BgHover()         { return isDark() ? dark::BgHover     : light::BgHover; }
-inline Color Border()          { return isDark() ? dark::Border      : light::Border; }
-inline Color BorderFoc()       { return isDark() ? dark::BorderFoc   : light::BorderFoc; }
-inline Color BorderAccent()    { return isDark() ? dark::BorderAccent: light::BorderAccent; }
-inline Color Text()            { return isDark() ? dark::Text        : light::Text; }
-inline Color TextSub()         { return isDark() ? dark::TextSub     : light::TextSub; }
-inline Color TextMute()        { return isDark() ? dark::TextMute    : light::TextMute; }
-inline Color Accent()          { return isDark() ? dark::Accent      : light::Accent; }
-inline Color AccentText()      { return isDark() ? dark::AccentText  : light::AccentText; }
-inline Color Highlight()       { return isDark() ? dark::Highlight   : light::Highlight; }
-inline Color BgGrad0()         { return isDark() ? dark::BgGrad0     : light::BgGrad0; }
-inline Color BgGrad1()         { return isDark() ? dark::BgGrad1     : light::BgGrad1; }
-
-// Aliases (backward compat)
-inline Color Line()            { return Border(); }
-inline Color TextDim()         { return TextSub(); }
+inline Color Bg()              { return Night; }
+inline Color BgCard()          { return Plate; }
+inline Color BgSurface()       { return Plate; }
+inline Color BgHover()         { return Plate2; }
+inline Color Border()          { return rgba(38, 51, 109); }
+inline Color Title()           { return Moon; }
+inline Color Text()            { return rgba(230, 234, 251); }
+inline Color TextSub()         { return rgba(163, 175, 220); }
+inline Color TextMute()        { return rgba(126, 139, 188); }
+inline Color AccentText()      { return Deep; }
 
 // ── Component helpers ─────────────────────────────────────────────────────────
-// Focus ring for a card or button: use this colour + 2px stroke
-inline Color FocusRing()       { return BorderFoc(); }
-// Sidebar gradient start/end
-inline Color SidebarBg()       { return BgCard(); }
-// Contorno dos cartões e sombra dura, sem desfoque, como no celular.
-inline Color Ink()             { return isDark() ? space::Cream : space::Navy; }
-inline Color HardShadow()      { return isDark() ? rgba(6, 13, 27) : space::Navy; }
-inline Color SidebarBgSel()    { return space::Yellow; }
+inline Color SidebarBg()       { return Deep; }
 
 // Badge colours (notification dots, counts)
 constexpr Color BadgeRed  = space::Pink;

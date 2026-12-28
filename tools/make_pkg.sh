@@ -159,7 +159,7 @@ PAID=0x3800000000000011
 
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE" "${_BIN_TMPDIR:-}"' EXIT
 IMG="$STAGE/image"
-mkdir -p "$IMG/sce_sys/about" "$IMG/sce_module" "$IMG/assets/fonts" "$IMG/assets/videos" "$OUT"
+mkdir -p "$IMG/sce_sys/about" "$IMG/sce_module" "$IMG/assets/fonts" "$OUT"
 
 echo ">>> create-fself: $FSELF" >&2
 "$FSELF" -in="$ELF" -out="$STAGE/app.oelf" --eboot "$IMG/eboot.bin" --paid "$PAID" 2>&1 || {
@@ -190,9 +190,8 @@ set_e VERSION Utf8 8 "$VERSION"
 cp "$ROOT/sce_sys/icon0.png" "$ROOT/sce_sys/pic1.png" "$IMG/sce_sys/"
 cp "$T/src/modules/right.sprx" "$IMG/sce_sys/about/"
 cp "$T/src/modules/libc.prx" "$T/src/modules/libSceFios2.prx" "$IMG/sce_module/"
-cp "$ROOT/assets/fonts/Outfit-Regular.ttf" "$ROOT/assets/fonts/Outfit-Bold.ttf" "$ROOT/assets/fonts/OFL.txt" "$IMG/assets/fonts/"
-# intro vídeo (MP4 H.264 1920×1080, tocado pelo AvEngine na abertura)
-[ -f "$ROOT/assets/videos/intro.mp4" ] && cp "$ROOT/assets/videos/intro.mp4" "$IMG/assets/videos/"
+cp "$ROOT"/assets/fonts/{Outfit-Regular.ttf,Outfit-Bold.ttf,Bricolage-Bold.ttf,OFL.txt} "$IMG/assets/fonts/"
+cp "$ROOT/assets/logo.png" "$IMG/assets/"
 
 # Gera o .gp4 manualmente para garantir que todos os arquivos apareçam em <files>.
 # create-gp4 tem um bug: lista apenas o primeiro arquivo encontrado; o PkgTool falha se

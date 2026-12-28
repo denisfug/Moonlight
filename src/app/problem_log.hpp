@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "library/library.hpp"
 #include "storage/store.hpp"
 
 namespace ml {
@@ -25,6 +26,7 @@ struct Problem {
 struct PlayContext {
     std::string title, poster, source;
     std::vector<std::pair<std::string, std::string>> requestHeaders;   // source's proxyHeaders.request
+    LibraryItem item;   // title being played, for "Continuar" (empty id: a file of the user's)
 };
 
 class ProblemLog {

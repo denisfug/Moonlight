@@ -28,3 +28,7 @@ nenhum arquivo deles foi copiado.
 
 Electron (MIT), Preact e htm (MIT / Apache-2.0), hls.js (Apache-2.0), Lucide (ISC), fflate (MIT), music-metadata (MIT), YouTube.js (MIT),
 fontes Outfit e Bricolage Grotesque (OFL-1.1). O instalador do Windows inclui o mpv (GPL-2.0-or-later), como programa separado.
+
+## PS4 (`src/`)
+
+Mbed TLS (Apache-2.0), minimp3 (CC0), stb (domínio público), qrcodegen (MIT), libwebp (BSD-3-Clause), fontes Outfit e Bricolage Grotesque (OFL-1.1), compilado com o OpenOrbis.

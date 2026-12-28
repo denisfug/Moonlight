@@ -117,7 +117,7 @@ public:
         int tabW = area.w / 3;
         for (int i = 0; i < 3; i++) {
             bool active = int(tab_) == i;
-            uint32_t bg = active ? theme::Accent() : theme::BgCard();
+            uint32_t bg = active ? theme::Amber : theme::BgCard();
             c.fillRect(area.x + i * tabW, area.y, tabW, 48, bg);
             c.fillRect(area.x + i * tabW, area.y + 47, tabW, 3, theme::Border());
             uint32_t fg = active ? rgba(255,255,255,255) : theme::TextMute();
@@ -171,7 +171,7 @@ private:
         // Subtítulo
         const char *sub = "Sempre foi, sempre será.";
         tw = app.fonts.regular->measure(17, sub);
-        app.fonts.regular->draw(c, r.x + (r.w - tw) / 2, y, 17, sub, theme::Accent());
+        app.fonts.regular->draw(c, r.x + (r.w - tw) / 2, y, 17, sub, theme::Amber);
         y += 48;
 
         // Parágrafo 1
@@ -200,7 +200,7 @@ private:
         y += 16;
         const char *repo = "github.com/denisfug/Moonlight";
         tw = app.fonts.regular->measure(15, repo);
-        app.fonts.regular->draw(c, r.x + (r.w - tw) / 2, y, 15, repo, theme::Accent());
+        app.fonts.regular->draw(c, r.x + (r.w - tw) / 2, y, 15, repo, theme::Amber);
         y += 28;
         const char *lic = "Licenca: MIT  |  Código aberto";
         tw = app.fonts.regular->measure(14, lic);
@@ -214,7 +214,7 @@ private:
         app.fonts.bold->draw(c, r.x + 32, y, 20, "Apoio financeiro voluntario", theme::Text());
         app.fonts.regular->draw(c, r.x + 32, y + 30, 14,
             "Nenhuma contribuição concede vantagens tecnicas ou acesso exclusivo.",
-            theme::Accent());
+            theme::Amber);
         y += 72;
 
         static constexpr int kRowH = 90;
@@ -223,14 +223,14 @@ private:
             bool focused = i == sel_;
             uint32_t bg = focused ? theme::BgHover() : theme::BgCard();
             c.fillRoundRect(r.x + 24, y, r.w - 48, kRowH - 8, 10, bg);
-            if (focused) c.fillRoundRect(r.x + 24, y, 4, kRowH - 8, 2, theme::Accent());
+            if (focused) c.fillRoundRect(r.x + 24, y, 4, kRowH - 8, 2, theme::Amber);
 
             app.fonts.bold->draw(c, r.x + 42, y + 10, 17, ch.name, theme::Text());
             app.fonts.regular->draw(c, r.x + 42, y + 32, 13, ch.description, theme::TextMute());
 
             // URL ou "em breve"
             const char *urlText = ch.url[0] ? ch.url : "Em breve";
-            uint32_t urlColor   = ch.url[0] ? theme::Accent() : theme::TextMute();
+            uint32_t urlColor   = ch.url[0] ? theme::Amber : theme::TextMute();
             int uw = app.fonts.regular->measure(13, urlText);
             app.fonts.regular->draw(c, r.x + r.w - uw - 42, y + 60, 13, urlText, urlColor);
 
@@ -261,7 +261,7 @@ private:
             bool focused = i == sel_;
             uint32_t bg = focused ? theme::BgHover() : theme::BgCard();
             c.fillRoundRect(r.x + 24, y, r.w - 48, kRowH - 8, 10, bg);
-            if (focused) c.fillRoundRect(r.x + 24, y, 4, kRowH - 8, 2, theme::Accent());
+            if (focused) c.fillRoundRect(r.x + 24, y, 4, kRowH - 8, 2, theme::Amber);
 
             app.fonts.bold->draw(c, r.x + 42, y + 10, 17, w.title, theme::Text());
 

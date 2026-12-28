@@ -119,7 +119,7 @@ TEST(archive_live_local_server)
     CHECK(h.app.remote->start(&err));
     std::string pin = h.app.remote->pin();
     size_t coversBefore = h.app.images.cached();
-    h.press(BtnOptions);                               // search keyboard
+    h.press(BtnTriangle);                              // search keyboard
     CHECK(h.app.keyboard.active());
     h.app.remote->handle("POST /api/text HTTP/1.1\r\nX-Pin: " + pin + "\r\n\r\nzzz-sem-resultado-local", h.plat.nowMs());
     h.app.frame();
@@ -135,7 +135,7 @@ TEST(archive_live_local_server)
     };
     if (abase) {
         CHECK(h.waitFor("songs=2"));                   // Audius: 3 playable in the answer, 1 repeated -> 2
-        CHECK(h.waitFor("shelf=Musicas"));             // songs shelf first, selected
+        CHECK(h.waitFor("shelf=Músicas"));             // songs shelf first, selected
         h.press(BtnCross);                             // plays the first Audius song from its stream address
         for (int i = 0; i < 600 && h.app.audio.framesOut() == 0; i++) { h.app.frame(); h.plat.sleepMs(5); }
         CHECK(h.app.audio.framesOut() > 0);
@@ -145,7 +145,7 @@ TEST(archive_live_local_server)
         h.app.audio.stop();
         h.press(BtnDown);                              // albums shelf
     }
-    CHECK(h.app.currentState().find("shelf=Albuns no Internet Archive") != std::string::npos);
+    CHECK(h.app.currentState().find("shelf=Álbuns no Internet Archive") != std::string::npos);
     h.press(BtnCross);                                 // open the first album: file list fetched in the background
     CHECK(h.waitFor("view=detail"));
     CHECK(h.waitFor("tracks=2"));

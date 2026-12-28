@@ -1,5 +1,7 @@
 #include "net/web_client.hpp"
 
+#include "addons/free_cinema.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -249,6 +251,7 @@ HttpResponse WebClient::post(const HttpRequest &req, const std::string &body)
 
 HttpResponse WebClient::get(const HttpRequest &req)
 {
+    if (req.url.find(freecinema::kHost) == 8) return freecinema::answer(*this, req);   // "https://" + host
     HttpResponse r;
     std::unique_ptr<WebStream> s = open(req, &r.error);
     if (!s) return r;

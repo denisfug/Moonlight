@@ -53,7 +53,7 @@ bool decodeImage(const std::string &bytes, int w, int h, Image &out)
 void ImageLoader::start()
 {
     if (started_.exchange(true) || !http_) return;
-    const int n = platform_.desktop() ? 4 : 1;   // one slow server must not hold every cover
+    const int n = platform_.desktop() ? 4 : 2;   // one slow server must not hold every cover
     for (int i = 0; i < n; i++) {
         running_++;
         if (!platform_.startThread(&ImageLoader::threadMain, this, "ml_images")) running_--;
@@ -74,7 +74,8 @@ const Image *ImageLoader::get(const std::string &url, int w, int h)
     std::string key = url + "#" + std::to_string(w) + "x" + std::to_string(h);
     lock();
     auto it = done_.find(key);
-    const Image *res = it != done_.end() ? &it->second : nullptr;
+    const Image *res = nullptr;
+    if (it != done_.end()) { it->second.used = tick_; res = &it->second.img; }
     if (!res && !failed_.count(key) && !queued_.count(key)) {
         Url u = parseUrl(url);
         bool ok = u.valid && (u.scheme == "http" || http_->supportsHttps());
@@ -93,7 +94,13 @@ const Image *ImageLoader::get(const std::string &url, int w, int h)
 void ImageLoader::trim()
 {
     lock();
-    if (done_.size() > kMaxImages) done_.clear();
+    tick_++;
+    while (done_.size() > kMaxImages) {   // the ones not seen for the longest time go first
+        auto old = done_.begin();
+        for (auto it = done_.begin(); it != done_.end(); ++it) if (it->second.used < old->second.used) old = it;
+        if (old->second.used + 1 >= tick_) break;   // still on screen
+        done_.erase(old);
+    }
     unlock();
 }
 
@@ -121,7 +128,7 @@ void ImageLoader::run()
         if (ok) {
             // Only inserts here (unordered_map keeps element addresses stable); trimming happens on the
             // UI thread in trim(), between frames, so a pointer from get() is valid for the whole frame.
-            done_[job.key] = std::move(img);
+            done_[job.key] = Kept{std::move(img), tick_};
         } else {
             failed_[job.key] = true;
         }

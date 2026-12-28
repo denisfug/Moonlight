@@ -25,10 +25,10 @@ struct ListScroll {
     int sel = 0;
     float scroll = 0;
     bool anim = false;
-    void update(float dt, int rowH, int visible, bool animations)
+    void update(float, int rowH, int visible)
     {
         float target = float(std::max(0, sel - visible + 2) * rowH);
-        float k = animations ? std::min(1.0f, dt * 14.0f) : 1.0f;
+        float k = 1.0f;
         anim = std::fabs(target - scroll) > 0.5f;
         scroll = anim ? scroll + (target - scroll) * k : target;
     }
@@ -36,25 +36,13 @@ struct ListScroll {
 
 void drawListRow(App &app, Canvas &c, Rect r, bool focused)
 {
-    if (focused) {
-        c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, theme::BgHover());
-        c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 3, theme::Border());
-    } else {
-        c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, theme::BgCard());
-        c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 3, theme::Border());
-    }
+    c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, focused ? theme::BgHover() : theme::BgCard());
+    if (focused) c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 4, theme::Amber);
 }
 
 void drawTabs(App &app, Canvas &c, int x, int y, const std::vector<std::string> &tabs, int sel)
 {
-    for (size_t i = 0; i < tabs.size(); i++) {
-        bool on = int(i) == sel;
-        int w = app.fonts.bold->measure(22, tabs[i]) + 44;
-        if (on) c.fillRoundRect(x, y, w, 48, theme::RadiusSm, theme::Red);
-        else c.fillRoundRect(x, y, w, 48, theme::RadiusSm, theme::BgSurface());
-        (on ? app.fonts.bold : app.fonts.regular)->draw(c, x + 22, y + (48 - app.fonts.bold->lineHeight(22)) / 2, 22, tabs[i], on ? theme::AccentText() : theme::TextSub());
-        x += w + 12;
-    }
+    for (size_t i = 0; i < tabs.size(); i++) x += drawChip(app, c, x, y, tabs[i], int(i) == sel, false) + 12;
 }
 
 // ---------------------------------------------------------------- live tv
@@ -97,7 +85,7 @@ public:
         return false;
     }
 
-    void update(float dt) override { list_.update(dt, 92, 8, app.settings.animations); }
+    void update(float dt) override { list_.update(dt, 92, 8); }
     bool animating() const override { return list_.anim; }
 
     void draw(Canvas &c, Rect area) override
@@ -158,7 +146,7 @@ public:
         return false;
     }
 
-    void update(float dt) override { list_.update(dt, 100, 7, app.settings.animations); }
+    void update(float dt) override { list_.update(dt, 100, 7); }
     bool animating() const override { return list_.anim; }
 
     void draw(Canvas &c, Rect area) override
@@ -169,7 +157,7 @@ public:
         drawTabs(app, c, x, 176, {"Favoritos", "Continuar assistindo", "Histórico"}, tab_);
         if (items_.empty()) {
             const char *msg[] = {"Nenhum favorito. Abra um filme ou série e escolha Favoritar.",
-                                 "Nada em andamento. O progresso aparece aqui quando a reprodução de vídeo existir.",
+                                 "Nada em andamento. O que você começar a ver aparece aqui.",
                                  "Histórico vazio."};
             app.fonts.regular->draw(c, x, 280, 26, msg[tab_], theme::TextSub());
             return;
@@ -183,7 +171,8 @@ public:
             Rect r{x, y, w, 88};
             app.hit(c, r, [this, k] { app.unfocusSidebar(); list_.sel = int(k); });
             drawListRow(app, c, r, int(k) == list_.sel && !app.sidebarFocused());
-            drawGeneratedArt(c, app.fonts, {r.x + 10, r.y + 8, 48, 72}, 8, i.id, "", false);
+            if (const Image *po = app.images.get(i.poster, 48, 72)) c.drawImage(*po, r.x + 14, r.y + 8, 8);
+            else drawGeneratedArt(c, app.fonts, {r.x + 14, r.y + 8, 48, 72}, 8, i.id, "", false);
             app.fonts.bold->draw(c, r.x + 80, r.y + 14, 25, i.name, theme::Text());
             std::string sub = i.type == "movie" ? "Filme" : i.type == "series" ? "Série" : i.type;
             if (i.season) sub += "  -  T" + std::to_string(i.season) + " E" + std::to_string(i.episode);
@@ -245,7 +234,7 @@ public:
         return false;
     }
 
-    void update(float dt) override { list_.update(dt, 128, 5, app.settings.animations); }
+    void update(float dt) override { list_.update(dt, 128, 5); }
     bool animating() const override { return list_.anim; }
 
     void draw(Canvas &c, Rect area) override
@@ -292,7 +281,6 @@ public:
         const Source &s = src[size_t(std::min(list_.sel, int(src.size()) - 1))];
         Rect d{x + listW + 28, top, area.right() - theme::Margin - (x + listW + 28), area.bottom() - top - 20};
         c.fillRoundRect(d.x, d.y, d.w, d.h, 24, theme::BgSurface());
-        c.strokeRoundRect(d.x, d.y, d.w, d.h, 24, 3, theme::Border());
         int dy = d.y + 28;
         auto lineOut = [&](const std::string &k, const std::string &v) {
             app.fonts.bold->draw(c, d.x + 28, dy, 19, k, theme::TextMute());
@@ -543,8 +531,9 @@ class SettingsScreen : public Screen {
 public:
     explicit SettingsScreen(App &a) : Screen(a)
     {
-        if (a.desktop()) order_ = {25, 11, 27, 12, 6, 13, 7, 8, 9, 10, 0, 1, 2, 3, 4, 5, 22, 20, 21, 17, 24, 26};   // no PS4 tests or package updater
-        else for (int i = 0; i < kItems; i++) order_.push_back(i);
+        // Order on screen. The made-up content, the PS4's YouTube names without sound and the old panels are out.
+        if (a.desktop()) order_ = {25, 11, 27, 12, 6, 13, 7, 8, 9, 10, 5, 20, 21, 17, 24, 26};
+        else order_ = {25, 13, 20, 21, 6, 5, 8, 9, 10, 7, 14, 15, 16, 17, 26};
     }
     std::string title() const override { return "Ajustes"; }
 
@@ -555,41 +544,6 @@ public:
         if (p & BtnDown) { if (sel_ + 1 < n) sel_++; return true; }
         if (p & BtnCross) {
             switch (order_[size_t(sel_)]) {
-            case 0:
-                app.settings.introSound = !app.settings.introSound;
-                app.saveSettings();
-                if (app.settings.introSound) {
-                    // Allow replaying for preview: reset the played flag and play now
-                    app.settings.introPlayed = false;
-                    app.playIntroSound();
-                    app.toast("Som de inicialização ligado — tocando agora como pré-visualização");
-                } else {
-                    app.toast("Som de inicialização desligado");
-                }
-                break;
-            case 1:
-                app.settings.introAnim = !app.settings.introAnim;
-                app.saveSettings();
-                if (app.settings.introAnim) {
-                    app.settings.introAnimPlayed = false;
-                    app.push(makeIntro(app));
-                    app.toast("Vinheta ligada — reproduzindo agora como pré-visualização");
-                } else {
-                    app.toast("Vinheta de abertura desligada");
-                }
-                break;
-            case 2: app.settings.animations = !app.settings.animations; app.saveSettings(); break;
-            case 3:
-                app.settings.lightTheme = !app.settings.lightTheme;
-                app.applyTheme();
-                app.saveSettings();
-                break;
-            case 4:
-                app.settings.showDemo = !app.settings.showDemo;
-                app.saveSettings();
-                app.rescanMusic();
-                app.toast("Reabra as seções para atualizar o conteúdo de demonstração");
-                break;
             case 5: {
                 app.rescanMusic();
                 size_t real = 0;
@@ -610,11 +564,6 @@ public:
             case 16: app.push(makeVideoTest(app)); break;
             case 17: app.push(makeProblems(app)); break;
             case 18: app.push(makeTester(app)); break;
-            // Acesso complementar as secoes que saíram da navegacao principal
-            // (reestruturacao Fase 1, item 4: barra lateral reduzida a
-            // Musica/Filmes/Series/Configuracoes). As telas continuam
-            // existindo integralmente, so passaram a ser alcancadas por aqui
-            // em vez de um icone proprio na barra.
             case 19: app.push(makeHome(app)); break;
             case 20: app.push(makeVideos(app)); break;
             case 21: app.push(makeLive(app)); break;
@@ -626,7 +575,7 @@ public:
             case 26:
                 app.modal("Sobre o Moonlight HB",
                           std::string("Versão ") + ML_VERSION + " (" + app.platform.name() + "). Música, filmes e séries. "
-                          "Conteúdo apenas de fontes autorizadas; sem contorno de DRM. Fontes de texto: Outfit (OFL). "
+                          "Conteúdo apenas de fontes autorizadas; sem contorno de DRM. Letras: Outfit e Bricolage Grotesque (OFL). "
                           "Música online: Jamendo (jamendo.com, CC), Internet Archive (archive.org), Audius (audius.co) e Openverse (openverse.org, Wikimedia). Decodificador MP3: minimp3 (CC0). Texto: stb_truetype (domínio público).");
                 break;
             }
@@ -680,17 +629,13 @@ public:
         int x = area.x + theme::Margin, y = 186, w = 1000;
         struct Item { const char *title, *desc; int toggle; };
         Item items[] = {
-            {"Som de inicialização", "Toca a assinatura sonora do Moonlight ao abrir o app. Ligado por padrão.", app.settings.introSound ? 1 : 0},
-            {"Vinheta de abertura", "Exibe a animação cinemática ao iniciar o app. Abra para ligar/desligar ou pré-visualizar.", app.settings.introAnim ? 1 : 0},
-            {"Animações", "Rolagem suave e transições entre telas.", app.settings.animations ? 1 : 0},
-            {"Tema claro", "Papel creme, como no celular. Desligado: tema escuro azul-marinho.", app.settings.lightTheme ? 1 : 0},
-            {"Conteúdo de demonstração", "Mostra filmes, séries, canais e playlists fictícios enquanto não ha fontes reais.", app.settings.showDemo ? 1 : 0},
-            {"Procurar músicas de novo", "Olha de novo as pastas de música.", -1},
+            {"", "", -1}, {"", "", -1}, {"", "", -1}, {"", "", -1}, {"", "", -1},   // 0-4: gone (opening, animations, light theme, made-up content)
+            {"Procurar músicas de novo", "Olha de novo o HD e o pendrive (pasta Music).", -1},
             {"Servidor de música (Navidrome / Subsonic)", serverDesc_.c_str(), -1},
             {"Música do Jamendo", jamendoDesc_.c_str(), app.settings.jamendo ? 1 : 0},
-            {"Música do Internet Archive", "A busca de música também procura álbuns livres (domínio público / Creative Commons) em archive.org.", app.settings.archive ? 1 : 0},
-            {"Música do Audius", "A busca de música também procura faixas de artistas independentes em audius.co, e mostra as mais tocadas da semana.", app.settings.audius ? 1 : 0},
-            {"Música do Openverse", "A busca de música também procura áudios Creative Commons do Openverse (Wikimedia Foundation), com MP3 de duração completa.", app.settings.openverse ? 1 : 0},
+            {"Música do Internet Archive", "A busca também procura álbuns livres em archive.org.", app.settings.archive ? 1 : 0},
+            {"Música do Audius", "Artistas independentes e as mais tocadas da semana.", app.settings.audius ? 1 : 0},
+            {"Música do Openverse", "Áudios livres da Wikimedia, completos.", app.settings.openverse ? 1 : 0},
             {"YouTube Music", app.desktop() ? "Mostra resultados do YouTube Music na busca. A música abre no navegador." : "Mostra resultados do YouTube Music na busca (só nome e capa).", app.settings.ytmusic ? 1 : 0},
             {"Conta Google (YouTube Music)", googleDesc_.c_str(), -1},
             {"Controle pelo celular", remoteDesc_.c_str(), app.remote->running() ? 1 : 0},
@@ -700,12 +645,12 @@ public:
             {"Problemas ao reproduzir", problemsDesc_.c_str(), -1},
             {"Light Tester", "Testa teclado, áudio, HTTP, TLS, rádio e busca de música de forma interativa.", -1},
             {"Início (painel antigo)", "Destaques e continuar assistindo/ouvindo em um só painel, como antes da reestruturação.", -1},
-            {"Vídeos", "Seus próprios arquivos de vídeo (MP4) e o player de tela cheia.", -1},
-            {"Canais ao vivo", "Canais/streams ao vivo configurados.", -1},
+            {"Meus vídeos", "Seus arquivos MP4, do HD ou do pendrive (pasta Videos).", -1},
+            {"Canais ao vivo", "Canais da sua lista M3U.", -1},
             {"Biblioteca (favoritos/historico)", "Favoritos, continuar assistindo e histórico completo, todos os tipos juntos.", -1},
             {"Jogos", "Catálogo de jogos: biblioteca, online e Moonlight Lab.", -1},
             {"Apoie o Moonlight", "Informações sobre como apoiar o desenvolvimento do projeto.", -1},
-            {"Fontes", "Gerencia addons/fontes de catálogo (Stremio-style) usados por Filmes e Séries.", -1},
+            {"Fontes", "De onde vêm os filmes e séries. Ligue, desligue ou adicione por link.", -1},
             {"Sobre", "Versão, plataforma e licenças.", -1},
             {"Minha Conta", accountDesc_.c_str(), -1},
         };
@@ -727,7 +672,7 @@ public:
                 bool on = items[i].toggle == 1;
                 int tx = r.right() - 110, ty = r.y + 22;
                 if (on) c.fillRoundRect(tx, ty, 76, 38, 19, theme::Red);
-                else { c.fillRoundRect(tx, ty, 76, 38, 19, theme::BgHover()); c.strokeRoundRect(tx, ty, 76, 38, 19, 3, theme::Border()); }
+                else { c.fillRoundRect(tx, ty, 76, 38, 19, theme::BgHover()); }
                 c.fillCircle(float(on ? tx + 57 : tx + 19), float(ty + 19), 14, on ? theme::AccentText() : theme::TextSub());
             }
         }

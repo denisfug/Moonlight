@@ -180,7 +180,7 @@ public:
         int tabW = area.w / 3;
         for (int i = 0; i < 3; i++) {
             bool active = int(tab_) == i;
-            uint32_t bg = active ? theme::Accent() : theme::BgCard();
+            uint32_t bg = active ? theme::Amber : theme::BgCard();
             c.fillRect(area.x + i * tabW, area.y, tabW, 48, bg);
             c.fillRect(area.x + i * tabW, area.y + 47, tabW, 3, theme::Border());
             uint32_t fg = active ? rgba(255,255,255,255) : theme::TextMute();
@@ -307,7 +307,7 @@ private:
             bool focused = i == sel_;
             uint32_t bg = focused ? theme::BgHover() : theme::BgCard();
             c.fillRoundRect(r.x + 24, y, r.w - 48, kRowH - 8, 10, bg);
-            if (focused) c.fillRoundRect(r.x + 24, y, 4, kRowH - 8, 2, theme::Accent());
+            if (focused) c.fillRoundRect(r.x + 24, y, 4, kRowH - 8, 2, theme::Amber);
 
             // Name + platform
             app.fonts.bold->draw(c, r.x + 42, y + 10, 17, e.name, theme::Text());
@@ -338,7 +338,7 @@ private:
             app.fonts.bold->draw(c, r.x + 32, panelY + 10, 14, e.compatNote, compatColor(e.compat));
             if (e.repoUrl[0]) {
                 std::string repo = std::string("Repo: ") + e.repoUrl;
-                app.fonts.regular->draw(c, r.x + 32, panelY + 32, 13, repo, theme::Accent());
+                app.fonts.regular->draw(c, r.x + 32, panelY + 32, 13, repo, theme::Amber);
             }
             std::string lic = std::string("Licenca: ") + e.license + "   Versão conhecida: " + e.lastKnownVersion;
             app.fonts.regular->draw(c, r.x + 32, panelY + 56, 13, lic, theme::TextMute());
@@ -348,7 +348,7 @@ private:
     void drawPlaceholderCard(Canvas &c, Rect r, const char *title, const char *note)
     {
         c.fillRoundRect(r.x, r.y, r.w, r.h, 8, theme::BgCard());
-        c.fillRoundRect(r.x, r.y, 4, r.h, 2, theme::Accent());
+        c.fillRoundRect(r.x, r.y, 4, r.h, 2, theme::Amber);
         app.fonts.bold->draw(c, r.x + 20, r.y + 14, 15, title, theme::Text());
         app.fonts.regular->draw(c, r.x + 20, r.y + 38, 13, note, theme::TextMute());
     }

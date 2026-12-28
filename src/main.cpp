@@ -19,19 +19,15 @@ int main()
         platform.notify("Moonlight HB: " + err);
         for (;;) platform.sleepMs(1000);
     }
-    platform.notify("01.50 platform ok");   // DIAG: platform.init() completou
     ml::App app(platform);
     if (!app.init(&err)) {
         platform.notify("ERRO: " + err);
         for (;;) platform.sleepMs(1000);
     }
-    app.showIntroIfEnabled();
-    // 01.47 DIAG: notifica quando o loop de render começa (prova que init() concluiu)
-    platform.notify("01.50 loop render");
     for (unsigned n = 0;; n++) {
-        // Redraw the first frames unconditionally and then once a second, so both video buffers
-        // always hold a current image even if the system drops or reorders a flip.
-        if (n < 120 || n % 60 == 0) app.dirty();
+        // The first frames go to both video buffers; after that a safety redraw every two seconds, in case
+        // the system drops a flip. Everything else is drawn only when something changes.
+        if (n < 4 || n % 120 == 0) app.dirty();
         app.frame();
         if (!app.renderedLastFrame()) platform.sleepMs(16);   // present() already waits for vsync
     }
@@ -80,7 +76,7 @@ int main(int argc, char **argv)
         if (s.compare(0, 7, "search:") == 0) {   // current screen's search field, "+" = space
             std::string q = s.substr(7);
             for (auto &ch : q) if (ch == '+') ch = ' ';
-            platform.input_.state.buttons = ml::BtnOptions; app.frame(); platform.input_.state.buttons = 0; app.frame();
+            platform.input_.state.buttons = ml::BtnTriangle; app.frame(); platform.input_.state.buttons = 0; app.frame();
             app.keyboard.type(q);
             platform.input_.state.buttons = ml::BtnOptions; app.frame(); platform.input_.state.buttons = 0; app.frame();
             continue;

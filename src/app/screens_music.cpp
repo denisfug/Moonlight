@@ -70,7 +70,7 @@ public:
             app.saveSettings();
             return true;
         }
-        if (p & BtnTriangle) {
+        if (p & BtnOptions) {
             app.queue.setShuffle(!app.queue.shuffle(), uint32_t(app.now()));
             app.toast(app.queue.shuffle() ? "Aleatório ligado" : "Aleatório desligado");
             return true;
@@ -82,7 +82,7 @@ public:
             app.toast(r == music::Repeat::All ? "Repetir: tudo" : r == music::Repeat::One ? "Repetir: uma" : "Repetir: desligado");
             return true;
         }
-        if (p & BtnOptions) {
+        if (p & BtnTriangle) {
             app.openKeyboard("Buscar música, artista ou álbum", search_, false, [this](const std::string &q) { runSearch(q); });
             return true;
         }
@@ -131,13 +131,13 @@ public:
                 const auto &pl = app.music.playlists()[cd.ref];
                 detail_ = Detail{};
                 detail_.title = pl.name;
-                detail_.kind = "PLAYLIST";
+                detail_.kind = "Playlist";
                 detail_.playlist = int(cd.ref);
                 view_ = View::Detail;
             } else {
                 detail_ = Detail{};
                 detail_.album = int(cd.ref);
-                detail_.kind = "ÁLBUM  -  INTERNET ARCHIVE";
+                detail_.kind = "Álbum do Internet Archive";
                 detail_.title = arch_[cd.ref].item.title;
                 view_ = View::Detail;
                 openAlbum(int(cd.ref));
@@ -160,7 +160,7 @@ public:
         // in the menu costs nothing), and only once per visit.
         if (!homeAsked_ && app.now() - enteredMs_ > 500) { homeAsked_ = true; startHomeFetches(); }
         poll();
-        float k = app.settings.animations ? std::min(1.0f, dt * 14.0f) : 1.0f;
+        float k = 1.0f;
         float target = shelfScrollTarget();
         float dTarget = float(std::max(0, detail_.sel - 3) * 74);
         anim_ = std::fabs(target - scroll_) > 0.5f || std::fabs(dTarget - detail_.scroll) > 0.5f;
@@ -189,7 +189,7 @@ public:
         }
         if (serverPending_) drawnLoading_ = true;
         drawSectionHeader(app, c, area, "Música", sub);
-        drawSearchBox(app, c, area, search_.empty() ? "Buscar música" : search_, BtnOptions);
+        drawSearchBox(app, c, area, search_.empty() ? "Buscar música" : search_, BtnTriangle);
         int bottomPanel = 170;
         Rect view{area.x + theme::Margin, kTop, area.right() - theme::Margin - (area.x + theme::Margin), area.h - kTop - bottomPanel - 20};
         if (view_ == View::Detail) drawDetail(c, view);
@@ -201,13 +201,13 @@ public:
     {
         if (view_ == View::Detail)
             return {{BtnCross, "Tocar"}, {BtnCircle, "Voltar"}, {BtnSquare, "Pausar"}, {BtnL1 | BtnR1, "Faixa"}, {BtnL2 | BtnR2, "Volume"},
-                    {BtnTriangle, "Aleatório"}, {BtnOptions, "Buscar"}};
+                    {BtnOptions, "Aleatório"}, {BtnTriangle, "Buscar"}};
         return {{BtnCross, "Tocar / abrir"}, {BtnSquare, "Pausar"}, {BtnL1 | BtnR1, "Faixa"}, {BtnL2 | BtnR2, "Volume"},
-                {BtnTriangle, "Aleatório"}, {BtnR3, "Repetir"}, {BtnOptions, "Buscar"}};
+                {BtnOptions, "Aleatório"}, {BtnR3, "Repetir"}, {BtnTriangle, "Buscar"}};
     }
 
 private:
-    static constexpr int kTop = 176, kPitch = 322, kCover = 190, kGap = 22;
+    static constexpr int kTop = 176, kPitch = 356, kCover = 214, kGap = 24;
 
     struct Album {
         enum State { Closed, Loading, Loaded, Failed };
@@ -413,7 +413,7 @@ private:
             addShelf(out, "Músicas", Card::Song, results_, 60);
             std::vector<size_t> al;
             for (size_t i = 0; i < arch_.size(); i++) al.push_back(i);
-            addShelf(out, "Albuns no Internet Archive", Card::AlbumCard, al);
+            addShelf(out, "Álbuns no Internet Archive", Card::AlbumCard, al);
             addYoutubeShelf(out);
         } else {
             loadRecent();
@@ -957,7 +957,6 @@ private:
     void drawCover(Canvas &c, Rect r, int radius, const std::string &art, bool online, const std::string &seed)
     {
         const Image *img = art.empty() ? nullptr : app.images.get(art, r.w, r.h);
-        struct Edge { Canvas &c; Rect r; int rad; ~Edge() { c.strokeRoundRect(r.x, r.y, r.w, r.h, rad, 3, theme::Border()); } } edge{c, r, radius};
         if (img) { c.drawImage(*img, r.x, r.y, radius); return; }
         if (online) {   // the source has no cover (or it has not arrived): neutral square, never another picture
             c.fillRoundRect(r.x, r.y, r.w, r.h, radius, theme::BgHover());
@@ -1004,9 +1003,9 @@ private:
             c.fillCircle(float(cover.right() - 28), float(cover.bottom() - 28), 20, theme::Red);
             drawIcon(c, app.audio.state() == PlayState::Playing ? Icon::Music : Icon::Pause, float(cover.right() - 28), float(cover.bottom() - 28), 18, theme::AccentText());
         }
-        app.fonts.bold->draw(c, x, y + kCover + 10, 20, app.fonts.bold->ellipsize(20, title, kCover), focused ? theme::Text() : theme::TextSub());
-        app.fonts.regular->draw(c, x, y + kCover + 36, 17, app.fonts.regular->ellipsize(17, line2, kCover), theme::TextMute());
-        if (!line3.empty()) app.fonts.regular->draw(c, x, y + kCover + 58, 14, app.fonts.regular->ellipsize(14, line3, kCover), theme::TextMute());
+        app.fonts.bold->draw(c, x, y + kCover + 12, 22, app.fonts.bold->ellipsize(22, title, kCover), focused ? theme::Moon : theme::Text());
+        app.fonts.regular->draw(c, x, y + kCover + 40, 20, app.fonts.regular->ellipsize(20, line2, kCover), theme::TextSub());
+        if (!line3.empty()) app.fonts.regular->draw(c, x, y + kCover + 66, 17, app.fonts.regular->ellipsize(17, line3, kCover), theme::TextMute());
     }
 
     void drawShelves(Canvas &c, Rect view)
@@ -1025,7 +1024,7 @@ private:
             if (y + kPitch < view.y || y > view.bottom()) continue;
             const Shelf &sh = shelves_[size_t(i)];
             bool rowFocus = contentFocus && i == row_;
-            app.fonts.bold->draw(c, view.x, y, 26, sh.title, rowFocus ? theme::Text() : theme::TextSub());
+            app.fonts.bold->draw(c, view.x, y - 4, 32, sh.title, theme::Title());
             int first = std::max(0, sh.col - (cols - 1));
             for (int k = first; k < int(sh.cards.size()) && k < first + cols; k++) {
                 app.hit(c, {view.x + (k - first) * (kCover + kGap), y + 44, kCover, kCover + 80}, [this, i, k] {
@@ -1041,21 +1040,20 @@ private:
     void drawDetail(Canvas &c, Rect view)
     {
         c.fillRoundRect(view.x, view.y, view.w, view.h, 22, theme::BgSurface());
-        c.strokeRoundRect(view.x, view.y, view.w, view.h, 22, 3, theme::Border());
         auto tr = detailTracks();
         Rect art{view.x + 28, view.y + 24, 170, 170};
         const Album *al = detail_.album >= 0 && detail_.album < int(arch_.size()) ? &arch_[size_t(detail_.album)] : nullptr;
         if (al) drawCover(c, art, 14, archive::coverUrl(al->item.id, app.archiveBase), true, "");
         else drawCover(c, art, 14, "", false, "pl:" + detail_.title);
         int hx = art.right() + 28, hw = view.w - (hx - view.x) - 28;
-        app.fonts.regular->draw(c, hx, view.y + 34, 17, detail_.kind, theme::TextMute());
+        app.fonts.regular->draw(c, hx, view.y + 34, 20, detail_.kind, theme::TextMute());
         app.fonts.bold->draw(c, hx, view.y + 62, 38, app.fonts.bold->ellipsize(38, detail_.title, hw), theme::Text());
         std::string who = al ? (al->item.creator.empty() ? "Artista não informado" : al->item.creator) : "";
         if (!who.empty()) app.fonts.regular->draw(c, hx, view.y + 116, 22, app.fonts.regular->ellipsize(22, who, hw), theme::TextSub());
         std::string count = std::to_string(tr.size()) + " faixas";
         if (al && al->state == Album::Loading) count = "Abrindo o álbum no Internet Archive...";
         if (al && al->state == Album::Failed) count = "Não foi possível abrir este álbum. Escolha de novo para tentar.";
-        app.fonts.regular->draw(c, hx, view.y + 152, 19, count, theme::TextMute());
+        app.fonts.regular->draw(c, hx, view.y + 152, 20, count, theme::TextMute());
         int head = 214;
         c.pushClip({view.x, view.y + head, view.w, view.h - head - 8});
         int ty = view.y + head + 4 - int(detail_.scroll);
@@ -1067,15 +1065,15 @@ private:
             bool isPlaying = tr[size_t(i)] == playing && app.audio.state() != PlayState::Idle && !t.demo;
             Rect r{view.x + 12, ty, view.w - 24, 66};
             app.hit(c, r, [this, i] { app.unfocusSidebar(); detail_.sel = i; });
-            if (f) { c.fillRoundRect(r.x, r.y, r.w, r.h, 14, theme::BgHover()); c.strokeRoundRect(r.x, r.y, r.w, r.h, 14, 3, theme::Border()); }
+            if (f) { c.fillRoundRect(r.x, r.y, r.w, r.h, 14, theme::BgHover()); c.strokeRoundRect(r.x, r.y, r.w, r.h, 14, 4, theme::Amber); }
             if (isPlaying) drawIcon(c, app.audio.state() == PlayState::Playing ? Icon::Music : Icon::Pause, float(r.x + 30), float(r.y + 33), 22, theme::TextSub());
             else app.fonts.regular->draw(c, r.x + 18, r.y + 20, 20, std::to_string(i + 1), theme::TextMute());
             int textW = r.w / 2 - 90;
             app.fonts.bold->draw(c, r.x + 66, r.y + 8, 23, app.fonts.bold->ellipsize(23, t.title, textW), isPlaying ? theme::TextSub() : theme::Text());
-            app.fonts.regular->draw(c, r.x + 66, r.y + 38, 18, app.fonts.regular->ellipsize(18, t.artist, textW), theme::TextSub());
-            app.fonts.regular->draw(c, r.x + r.w / 2, r.y + 22, 19, app.fonts.regular->ellipsize(19, t.album.empty() ? t.genre : t.album, r.w / 2 - 140), theme::TextMute());
+            app.fonts.regular->draw(c, r.x + 66, r.y + 38, 20, app.fonts.regular->ellipsize(20, t.artist, textW), theme::TextSub());
+            app.fonts.regular->draw(c, r.x + r.w / 2, r.y + 22, 20, app.fonts.regular->ellipsize(20, t.album.empty() ? t.genre : t.album, r.w / 2 - 140), theme::TextMute());
             if (t.demo) app.fonts.bold->draw(c, r.right() - 104, r.y + 22, 16, "DEMO", theme::Warn);
-            else if (t.durationMs > 0) app.fonts.regular->draw(c, r.right() - 104, r.y + 22, 17, formatTime(t.durationMs), theme::TextMute());
+            else if (t.durationMs > 0) app.fonts.regular->draw(c, r.right() - 104, r.y + 22, 20, formatTime(t.durationMs), theme::TextMute());
         }
         c.popClip();
     }
@@ -1083,7 +1081,6 @@ private:
     void drawNowPlaying(Canvas &c, Rect r)
     {
         c.fillRoundRect(r.x, r.y, r.w, r.h, theme::Radius, theme::BgCard());
-        c.strokeRoundRect(r.x, r.y, r.w, r.h, theme::Radius, 3, theme::Border());
         size_t t = app.queue.current();
         bool active = t < app.music.tracks().size() && app.audio.state() != PlayState::Idle && app.audio.state() != PlayState::Error;
         Rect art{r.x + 20, r.y + 20, r.h - 40, r.h - 40};
@@ -1101,9 +1098,9 @@ private:
             int64_t pos = app.audio.getPosition(), dur = app.audio.getDuration();
             app.hit(c, {x, r.y + r.h - 60, 760, 48}, nullptr, 0);
             for (int k = 0; k < 40; k++)   // click on the bar: jump there
-                app.hit(c, {x + k * 19, r.y + r.h - 60, 19, 48}, [this, k, dur] { if (dur > 0) app.audio.seek(dur * k / 40); }, 0);
+                app.hit(c, {x + k * 19, r.y + r.h - 60, 20, 48}, [this, k, dur] { if (dur > 0) app.audio.seek(dur * k / 40); }, 0);
             drawProgress(c, x, r.y + r.h - 40, 760, 8, dur > 0 ? double(pos) / double(dur) : 0, theme::Red, withAlpha(theme::Text(), 40));
-            app.fonts.regular->draw(c, x + 780, r.y + r.h - 52, 19, formatTime(pos) + " / " + formatTime(dur), theme::TextSub());
+            app.fonts.regular->draw(c, x + 780, r.y + r.h - 52, 20, formatTime(pos) + " / " + formatTime(dur), theme::TextSub());
         }
         // transport + status icons (right side)
         int ix = r.right() - 420;
@@ -1112,13 +1109,12 @@ private:
         app.hit(c, {ix - 28, hy, 56, 68}, [this] { app.skip(-1); }, 0);
         app.hit(c, {ix + 34, hy, 72, 68}, [this] { app.togglePause(); }, 0);
         app.hit(c, {ix + 112, hy, 56, 68}, [this] { app.skip(+1); }, 0);
-        app.hit(c, {ix + 186, hy, 48, 68}, nullptr, BtnTriangle);
+        app.hit(c, {ix + 186, hy, 48, 68}, nullptr, BtnOptions);
         app.hit(c, {ix + 238, hy, 48, 68}, nullptr, BtnR3);
         for (int k = 0; k <= 10; k++)
             app.hit(c, {ix + 333 + k * 7, hy, 7, 68}, [this, k] { app.settings.volume = k * 10; app.audio.setVolume(k * 10); app.saveSettings(); }, 0);
         drawIcon(c, Icon::Prev, float(ix), cy, 28, theme::TextSub());
-        c.fillCircle(float(ix + 70), cy, 34, theme::Red);
-        c.strokeCircle(float(ix + 70), cy, 34, 3, theme::Border());
+        c.fillCircle(float(ix + 70), cy, 34, theme::Moon);
         drawIcon(c, active && app.audio.state() == PlayState::Playing ? Icon::Pause : Icon::Play, float(ix + 72), cy, 28, theme::AccentText());
         drawIcon(c, Icon::Next, float(ix + 140), cy, 28, theme::TextSub());
         drawIcon(c, Icon::Shuffle, float(ix + 210), cy, 26, app.queue.shuffle() ? theme::Text() : withAlpha(theme::TextMute(), 110));

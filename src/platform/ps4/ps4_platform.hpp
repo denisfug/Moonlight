@@ -19,7 +19,8 @@ public:
 private:
     int handle_ = -1;
     void *flipQueue_ = nullptr;   // OrbisKernelEqueue
-    uint32_t *buf_[2] = {nullptr, nullptr};
+    uint32_t *buf_[2] = {nullptr, nullptr};   // write-combined: only ever written, in one pass
+    std::vector<uint32_t> work_;              // where the interface draws (reads and blends)
     int cur_ = 0;
     int64_t frame_ = 1;
     bool splashHidden_ = false;   // HideSplashScreen fires once on first real present()

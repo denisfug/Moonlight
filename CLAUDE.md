@@ -3,7 +3,8 @@
 Centro multimídia homebrew para PS4 (GoldHEN), C++17, toolchain OpenOrbis. Leia também `docs/ROADMAP.md`
 (estado real de cada item) e `docs/COMPATIBILITY.md` (o que foi testado onde).
 
-**Desktop (Windows e Linux): pasta `desktop/`, ver `docs/DESKTOP.md`. O código em `src/` é o do PS4, parado a pedido do usuário.**
+**Desktop (Windows e Linux): pasta `desktop/`, ver `docs/DESKTOP.md`. O código em `src/` é o do PS4, retomado a pedido do usuário em 28/12/2026 com a cara do Desktop (02.00).**
+**PS4: sem abertura e sem animação nenhuma (pedido do usuário). Um toque = um redesenho. A tela é desenhada em memória comum e copiada pronta; nunca desenhe direto na memória de vídeo.**
 
 ## Regras do projeto (obrigatórias)
 
@@ -56,7 +57,7 @@ src/live        parser M3U
 src/radio       diretório Radio Browser, estações, favoritas
 src/player      MediaPlayer, AudioPlayer (MP3), VideoPlayer (indisponível), mp3_core (C)
 src/ui          Canvas (software), Font (stb_truetype), widgets, teclado, InputMap, tema
-src/app         App (shell/navegação/overlays) + telas (screens_*.cpp) + demo_data + remote (controle pelo celular)
+src/app         App (shell/navegação/overlays) + telas (screens_browse.cpp = Início, Filmes e Séries; screens_*.cpp) + demo_data + remote (controle pelo celular)
                 + catalog_loader / multi_fetch (rede em segundo plano) + updater
 src/platform    platform.hpp | host/ (PC) | ps4/{video,controller,audio,filesystem,network} + ps4_platform
 tests/          testes (framework próprio em test.hpp) + fixtures (addon de demonstração, M3U, MP3 de teste)

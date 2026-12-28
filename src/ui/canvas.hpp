@@ -60,6 +60,8 @@ public:
     void blendPixel(int x, int y, Color c, int coverage /*0..255*/);
     // Draws an image with optional rounded corners (opaque images are copied, not blended).
     void drawImage(const Image &img, int x, int y, int radius = 0);
+    // The image with its left side cut as half a circle (as tall as the image).
+    void drawImageMoon(const Image &img, int x, int y);
 
 private:
     Framebuffer fb_;

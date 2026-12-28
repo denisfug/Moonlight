@@ -61,7 +61,7 @@ public:
     void update(float dt) override
     {
         float target = float(std::max(0, sel_ - 6) * 92);
-        float k = app.settings.animations ? std::min(1.0f, dt * 14.0f) : 1.0f;
+        float k = 1.0f;
         anim_ = std::fabs(target - scroll_) > 0.5f;
         scroll_ = anim_ ? scroll_ + (target - scroll_) * k : target;
     }
@@ -94,7 +94,7 @@ public:
             Rect r{x, y, w, 80};
             app.hit(c, r, [this, i] { app.unfocusSidebar(); sel_ = int(i); });
             c.fillRoundRect(r.x, r.y, r.w, r.h, 16, foc ? theme::BgHover() : theme::BgSurface());
-            c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 3, theme::Border());
+            if (foc) c.strokeRoundRect(r.x, r.y, r.w, r.h, 16, 4, theme::Amber);
             drawGeneratedArt(c, app.fonts, {r.x + 10, r.y + 10, 106, 60}, 10, "video:" + f.name, "", false);
             drawIcon(c, Icon::Play, float(r.x + 63), float(r.y + 40), 24, rgba(255, 255, 255, 230));
             app.fonts.bold->draw(c, r.x + 140, r.y + 12, 25, app.fonts.bold->ellipsize(25, f.name, r.w - 360), theme::Text());
@@ -145,6 +145,7 @@ public:
     bool handle(uint32_t p) override
     {
         if (p & (BtnCircle | BtnOptions)) {
+            saveSpot();
             engine_->stop();
             app.pop();   // destroys this screen: nothing may touch members after this
             return true;
@@ -171,7 +172,18 @@ public:
             return;
         }
         if (!error_.empty()) return;
-        if (engine_->updateFrame(frame_.fb())) { newFrame_ = true; gotFrame_ = true; }
+        if (engine_->updateFrame(frame_.fb())) {
+            newFrame_ = true;
+            if (!gotFrame_) {   // first picture: go to where the person stopped
+                gotFrame_ = true;
+                const LibraryItem *li = ctx_.item.id.empty() ? nullptr : app.library.progressFor(ctx_.item.id, ctx_.item.videoId);
+                if (li && li->positionMs > 60000 && li->progress() < 0.92) engine_->seek(li->positionMs - 5000);
+            }
+            if (app.now() - savedAt_ > 30000) saveSpot();
+        }
+        // Redraw only for a new picture, or when the controls come, go or have to tell the time.
+        const bool controls = overlay();
+        if (newFrame_ || controls != shown_ || (controls && app.now() - drawnAt_ > 500)) app.dirty();
         // The player took the file but shows nothing: say so instead of a black screen forever.
         if (!gotFrame_ && app.now() - openedAt_ > app.tuning.firstFrameMs)
             fail("o player aceitou o arquivo, mas nenhuma imagem chegou em " + std::to_string(app.tuning.firstFrameMs / 1000) +
@@ -193,12 +205,21 @@ public:
         app.reportProblem(p);
         engine_->stop();
     }
-    bool animating() const override { return true; }   // keep polling for decoded frames
+    bool animating() const override { return !opened_; }
+    bool overlay() const { return !error_.empty() || details_ || engine_->paused() || app.now() < overlayUntil_; }
+
+    void saveSpot()
+    {
+        savedAt_ = app.now();
+        if (ctx_.item.id.empty() || !gotFrame_ || engine_->durationMs() <= 0 || engine_->positionMs() < 10000) return;
+        LibraryItem it = ctx_.item;
+        it.positionMs = engine_->positionMs();
+        it.durationMs = engine_->durationMs();
+        app.library.updateProgress(it, int64_t(app.now()));
+    }
 
     void draw(Canvas &c, Rect) override
     {
-        // the overlay sits on the picture: always the dark theme's light text
-        struct DarkWhile { theme::ThemeMode old = theme::activeTheme; DarkWhile() { theme::activeTheme = theme::ThemeMode::Dark; } ~DarkWhile() { theme::activeTheme = old; } } dark;
         c.drawImage(frame_, 0, 0);
         newFrame_ = false;
         app.hit(c, {0, 0, theme::W, theme::H}, nullptr, opened_ && error_.empty() ? BtnCross : BtnCircle);   // click: pause (or leave after an error)
@@ -208,8 +229,9 @@ public:
             app.fonts.regular->draw(c, 200, theme::H / 2 - 20, 30, "Abrindo o vídeo... (pode levar alguns segundos)", theme::TextSub());
             return;
         }
-        bool overlay = !error_.empty() || details_ || engine_->paused() || app.now() < overlayUntil_;
-        if (!overlay) return;
+        shown_ = overlay();
+        drawnAt_ = app.now();
+        if (!shown_) return;
         c.fillGradient(0, theme::H - 220, theme::W, 220, 0, rgba(0, 0, 0, 0), rgba(0, 0, 0, 200), 1);
         c.fillGradient(0, 0, theme::W, 160, 0, rgba(0, 0, 0, 190), rgba(0, 0, 0, 0), 1);
         app.fonts.bold->draw(c, 80, 50, 40, app.fonts.bold->ellipsize(40, title_, theme::W - 160), theme::Text());
@@ -244,9 +266,9 @@ private:
     std::string location_, title_, error_;
     PlayContext ctx_;
     Image frame_;
-    bool started_ = false, newFrame_ = false, details_ = false, opened_ = false, gotFrame_ = false;
+    bool started_ = false, newFrame_ = false, details_ = false, opened_ = false, gotFrame_ = false, shown_ = false;
     int drawn_ = 0;
-    uint64_t overlayUntil_ = 0, openedAt_ = 0;
+    uint64_t overlayUntil_ = 0, openedAt_ = 0, savedAt_ = 0, drawnAt_ = 0;
 };
 
 }  // namespace

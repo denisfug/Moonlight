@@ -1,8 +1,12 @@
 // VideoOut: two 1920x1080 linear A8R8G8B8 buffers in direct memory, flip on vsync.
-// Same sequence as the OpenOrbis graphics sample; the UI renders straight into the back buffer.
+// Same sequence as the OpenOrbis graphics sample. The UI draws into ordinary memory and present()
+// copies the finished picture: up to 01.60 it drew straight into the video memory (type 3,
+// write-combined), where every blended pixel is an uncached read. That is what made the app crawl.
 #include <orbis/SystemService.h>
 #include <orbis/VideoOut.h>
 #include <orbis/libkernel.h>
+
+#include <cstring>
 
 #include "platform/ps4/ps4_platform.hpp"
 
@@ -31,6 +35,7 @@ bool VideoOut::init(std::string *err)
     buf_[0] = static_cast<uint32_t *>(mem);
     buf_[1] = reinterpret_cast<uint32_t *>(static_cast<char *>(mem) + kFrameBytes);
 
+    work_.assign(size_t(kW) * kH, 0xFF000000u);
     OrbisVideoOutBufferAttribute attr;
     // 0x80000000 = A8R8G8B8 sRGB, tiling 1 = linear (as in the OpenOrbis samples)
     sceVideoOutSetBufferAttribute(&attr, 0x80000000, 1, 0, kW, kH, kW);
@@ -45,11 +50,12 @@ bool VideoOut::init(std::string *err)
 // HideSplashScreen fires on the first real present() from the render loop (splashHidden_).
 void VideoOut::showLoadingScreen() {}
 
-Framebuffer VideoOut::backBuffer() { return {buf_[cur_], kW, kH, kW}; }
+Framebuffer VideoOut::backBuffer() { return {work_.data(), kW, kH, kW}; }
 
 void VideoOut::present()
 {
     if (handle_ < 0) return;
+    std::memcpy(buf_[cur_], work_.data(), kFrameBytes);
     sceVideoOutSubmitFlip(handle_, cur_, ORBIS_VIDEO_OUT_FLIP_VSYNC, frame_);
     auto *q = static_cast<OrbisKernelEqueue *>(flipQueue_);
     for (int guard = 0; guard < 10; guard++) {   // wait for this flip (bounded)
