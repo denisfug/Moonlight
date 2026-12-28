@@ -69,8 +69,7 @@ jobs:
 
       - name: Conferir o binário (nada de construtor estático)
         run: |
-          "$OO_PS4_TOOLCHAIN/bin/linux/readelf" -S build-ps4/moonlight 2>/dev/null || readelf -SW build-ps4/moonlight | grep -E "init_array|\.text" || true
-          ! nm build-ps4/moonlight | grep -E "__cxa_guard_acquire|_GLOBAL__sub_I" 
+          if readelf -SW build-ps4/moonlight | grep init_array || nm build-ps4/moonlight | grep _GLOBAL__sub_I; then exit 1; fi
 
       - name: Mesmo programa num computador, com internet de verdade
         if: inputs.tag == ''
