@@ -62,15 +62,16 @@ fun PlayerScreen(navController: NavController) {
     val p = playerPalette(look, mood.color, LocalRetro.current)
     // Relógio e bateria claros sobre player escuro, e o contrário.
     val window = activity().window
-    val lightIcons = p.ink.luminance() > 0.5f
+    val clipOn by prefsViewModel().clip.collectAsStateWithLifecycle()
+    val clip = rememberClip(clipOn && !s.isRadio && look.style != PlayerStyle.LYRICS, s.title, s.artist)
+    // Sobre o clipe, que costuma ser escuro, relógio claro.
+    val lightIcons = clip != null || p.ink.luminance() > 0.5f
     val appDark = LocalRetro.current.dark
     DisposableEffect(lightIcons, appDark) {
         val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
         bars.isAppearanceLightStatusBars = !lightIcons
         onDispose { bars.isAppearanceLightStatusBars = !appDark }
     }
-    val clipOn by prefsViewModel().clip.collectAsStateWithLifecycle()
-    val clip = rememberClip(clipOn && !s.isRadio && look.style != PlayerStyle.LYRICS, s.title, s.artist)
     val scroll = rememberScrollState()
     var adding by remember { mutableStateOf(false) }
     if (adding) AddToPlaylistSheet(s.title, s.artist, s.uri, s.albumArtUri) { adding = false }

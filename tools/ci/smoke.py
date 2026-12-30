@@ -272,7 +272,7 @@ if "[gosto]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
     launch(); tap("Música", last=True); swipe(600, 1900); swipe(600, 1900); tap("Aleatório"); time.sleep(9); shot("5_player_clipe"); note("player:", texts(12)); time.sleep(4); shot("6_player_clipe2"); swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("7_fila"); note("fila:", texts(40)); back()
     launch(); tap("Filmes", last=True); time.sleep(16); shot("8_filmes"); swipe(1700, 700); time.sleep(3); shot("9_filmes2"); note("filmes:", texts(50))
     launch(); tap("Conta", last=True); find("stats.fm"); tap("stats.fm"); time.sleep(2); f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
-    if f: x1, y1, x2, y2 = map(int, re.findall(r"\d+", f[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); sh("input", "text", "stats.fm/martijn"); back(); tap("Ligar"); time.sleep(9); shot("10_statsfm"); note("statsfm linhas:", len(texts(60)))
+    if f: x1, y1, x2, y2 = map(int, re.findall(r"\d+", f[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); sh("input", "text", "stats.fm/martijn"); back(); tap("Ligar", last=True); time.sleep(9); shot("10_statsfm"); note("statsfm linhas:", len(texts(60)))
     launch(); tap("Música", last=True); tap("Para você"); tap("Outras"); time.sleep(20); swipe(1900, 400); swipe(1900, 400); swipe(1900, 400); time.sleep(1); shot("11_fontes"); note("fontes:", texts(60)[-10:])
     raw = adb("logcat", "-d"); i = raw.find("FATAL EXCEPTION"); note("CAIU" if i > 0 else "sem quedas", raw[i:i + 3000] if i > 0 else ""); note([l[31:300] for l in raw.splitlines() if re.search(r"Moonlight|ClipView", l)][:15])
     raise SystemExit
