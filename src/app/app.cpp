@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <ctime>
 #include <cstdlib>  // std::rand / std::srand for bg shuffle
 
@@ -42,9 +43,11 @@ namespace {
 Platform *gCrumbPlatform = nullptr;   // plain pointer: no static constructor
 std::atomic_flag gCrumbLock = ATOMIC_FLAG_INIT;
 const char kStable[] = "estavel";
+char gLastStep[160] = "carregando as letras";
 
 void writeCrumb(const char *step, bool done)
 {
+    if (!done) { std::strncpy(gLastStep, step, sizeof(gLastStep) - 1); }
     if (!gCrumbPlatform) return;
     while (gCrumbLock.test_and_set(std::memory_order_acquire)) {}
     gCrumbPlatform->fs().writeFile(gCrumbPlatform->dataDir() + "/startup.txt", done ? kStable : step);
@@ -52,6 +55,7 @@ void writeCrumb(const char *step, bool done)
 }
 }  // namespace
 
+const char *App::lastStep() { return gLastStep; }
 void App::crumb(const std::string &step) { writeCrumb(step.c_str(), false); }
 
 App::~App()

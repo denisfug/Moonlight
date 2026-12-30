@@ -5,6 +5,7 @@ Centro multimídia homebrew para PS4 (GoldHEN), C++17, toolchain OpenOrbis. Leia
 
 **Desktop (Windows e Linux): pasta `desktop/`, ver `docs/DESKTOP.md`. O código em `src/` é o do PS4, retomado a pedido do usuário em 28/12/2026 com a cara do Desktop (02.00).**
 **PS4: sem abertura e sem animação nenhuma (pedido do usuário). Um toque = um redesenho. A tela é desenhada em memória comum e copiada pronta; nunca desenhe direto na memória de vídeo.**
+**PS4: nunca crie versões próprias de funções da libc/libm (`floorf`, `log`, `time`...). Foi isso que prendeu a 01.37–02.00 na logo. `tools/ps4/conferir_elf.py` confere.**
 
 ## Regras do projeto (obrigatórias)
 

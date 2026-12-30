@@ -1,5 +1,6 @@
 // Entry point. PS4: runs the app loop forever. Host: headless runner that feeds a scripted
 // sequence of DualShock presses and saves screenshots (used by tests and docs).
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -11,9 +12,22 @@
 #if defined(ML_PLATFORM_PS4)
 #include "platform/ps4/ps4_platform.hpp"
 
+namespace {
+std::atomic<bool> gFirstFrame{false};
+
+// The splash hides everything: if the app is not up in 20 s, the console itself says where it stopped.
+void watchStart(void *p)
+{
+    auto *platform = static_cast<ml::ps4::Ps4Platform *>(p);
+    for (int i = 0; i < 200; i++) { platform->sleepMs(100); if (gFirstFrame.load()) return; }
+    platform->notify(std::string("Moonlight " ML_VERSION " parou em: ") + ml::App::lastStep());
+}
+}  // namespace
+
 int main()
 {
     ml::ps4::Ps4Platform platform;
+    platform.startThread(&watchStart, &platform, "ml_inicio");
     std::string err;
     if (!platform.init(&err)) {
         platform.notify("Moonlight HB: " + err);
@@ -29,6 +43,7 @@ int main()
         // the system drops a flip. Everything else is drawn only when something changes.
         if (n < 4 || n % 120 == 0) app.dirty();
         app.frame();
+        gFirstFrame.store(true);
         if (!app.renderedLastFrame()) platform.sleepMs(16);   // present() already waits for vsync
     }
 }

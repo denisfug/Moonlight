@@ -64,7 +64,8 @@ void VideoOut::present()
         if (st.flipArg == frame_) break;
         OrbisKernelEvent ev;
         int n = 0;
-        if (sceKernelWaitEqueue(*q, &ev, 1, &n, nullptr) != 0) break;
+        OrbisKernelUseconds wait = 100000;   // never wait for ever: a lost flip would freeze the app on the logo
+        if (sceKernelWaitEqueue(*q, &ev, 1, &n, &wait) != 0) break;
     }
     // The system keeps the splash (sce_sys/pic1.png) on top of the app until this is called.
     // splashHidden_ ensures it fires exactly once, on the first real present() from the loop.

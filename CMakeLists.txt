@@ -7,7 +7,7 @@ project(MoonlightHB VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(ML_VERSION "02.00")
+set(ML_VERSION "02.01")
 
 set(ML_WARN -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Werror=return-type -Werror=uninitialized)
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>")
@@ -102,7 +102,6 @@ if(ML_PS4)
     add_executable(moonlight
         src/main.cpp
         src/platform/ps4/ps4_platform.cpp
-        src/platform/ps4/ps4_missing_syms.c
         src/platform/ps4/video/video_out.cpp
         src/platform/ps4/video/av_engine.cpp
         src/platform/ps4/controller/pad.cpp
