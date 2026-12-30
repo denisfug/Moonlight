@@ -70,6 +70,11 @@ public:
     size_t position() const { return pos_; }
     const std::vector<size_t> &order() const { return order_; }
 
+    size_t remaining() const { return order_.empty() ? 0 : order_.size() - 1 - pos_; }   // after the current one
+    void append(const std::vector<size_t> &items);          // at the end, in this order
+    void insertNext(size_t item);
+    void replaceUpcoming(const std::vector<size_t> &items);  // keeps the current one
+    bool jump(size_t position);                             // to a place of order()
     bool next(bool userAction);   // false = end of queue (Repeat::Off)
     bool previous();
     void setShuffle(bool on, uint32_t seed);

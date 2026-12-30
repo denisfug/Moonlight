@@ -35,7 +35,7 @@ const NavItem kNav[] = {
 App::App(Platform &p)
     : platform(p), store(p.fs(), p.dataDir()), library(store), sources(store, p.http()), audio(p),
       radio(p.http()), radioFavorites(store), account(store), problems(store), images(p, p.http()),
-      remote(new RemoteControl(p)), updater(new Updater(p, "denisfug/Moonlight", ML_VERSION))
+      remote(new RemoteControl(p)), updater(new Updater(p, "denisfug/Moonlight", ML_VERSION)), hub(new MusicHub(*this))
 {
 }
 
@@ -103,7 +103,8 @@ bool App::init(std::string *error)
     gDesktopHints = desktop();
     loadSettings();
     library.load();
-    taste.load(store.load("music_taste.json"));
+    hub->load();
+    queue.setRepeat(music::Repeat::Off);   // the queue goes on with similar songs instead
     problems.load();
     sources.load();
     if (onDevice()) {   // the catalogue and the free films come ready; both can be removed in Fontes
@@ -181,19 +182,9 @@ void App::loadSettings()
     Json j = store.load("settings.json");
     settings.showDemo = !onDevice();   // made-up titles are for the tests only
     settings.remote = j["remote"].asBool(false);
-    settings.archive = j["archive"].asBool(true);
-    settings.audius = j["audius"].asBool(true);
-    settings.deezer = j["deezer"].asBool(true);
-    settings.jamendo = j["jamendo"].asBool(true);
-    settings.jamendoClientId = j["jamendoClientId"].str("");
-    settings.openverse = j["openverse"].asBool(true);
-    settings.ytmusic = j["ytmusic"].asBool(desktop());
-    settings.jiosaavn = !onDevice();   // names and covers only: nothing in it plays here
     settings.volume = platform.name() == "ps4" ? 100 : int(j["volume"].asInt(80));   // on the TV, the remote does it
     settings.light = j["light"].asBool(false);
     theme::use(settings.light);
-    // Load YTMusic auth session (never logged)
-    ytauth::loadSession(store, ytSession);
     // Moonlight Account local: gera accountId/deviceId estáveis na primeira
     // execução (idempotente depois disso). Nenhuma rede envolvida.
     account.load();
@@ -204,13 +195,6 @@ void App::saveSettings()
 {
     Json j = Json::object();
     j.set("remote", Json::boolean(settings.remote));
-    j.set("archive", Json::boolean(settings.archive));
-    j.set("audius", Json::boolean(settings.audius));
-    j.set("deezer", Json::boolean(settings.deezer));
-    j.set("jamendo", Json::boolean(settings.jamendo));
-    j.set("jamendoClientId", Json::string(settings.jamendoClientId));
-    j.set("openverse", Json::boolean(settings.openverse));
-    j.set("ytmusic", Json::boolean(settings.ytmusic));
     j.set("volume", Json::number(settings.volume));
     j.set("light", Json::boolean(settings.light));
     store.save("settings.json", j);
@@ -220,6 +204,8 @@ void App::rescanMusic()
 {
     audio.stop();
     music = music::MusicLibrary();
+    queue.set({});
+    hub->forget();
     std::vector<std::string> dirs = platform.musicDirs();
     music.scan(platform.fs(), dirs, platform.playsAllAudio());
     if (settings.showDemo) music.addDemo();
@@ -329,8 +315,11 @@ bool App::startTrack(size_t t, std::string *err)
     }
     bool ok;
     if (!tr.url.empty()) {
-        // public file (Internet Archive): https only, redirects to the data server stay on https
-        ok = audio.openStream(tr.url, platform.http(), err, false, tr.durationMs);
+        if (tr.url.rfind("ytmusic:", 0) == 0) {
+            const std::string id = tr.url.substr(8);
+            hub->loader.keepOnly(id, "");
+            ok = audio.openMemory(hub->loader.get(id), tr.durationMs);
+        } else ok = audio.openStream(tr.url, platform.http(), err, false, tr.durationMs);
     } else if (tr.remote) {
         subsonic::Client cl(platform.http(), server);
         ok = audio.openStream(cl.streamUrl(tr.path), platform.http(), err, false, tr.durationMs);
@@ -342,9 +331,8 @@ bool App::startTrack(size_t t, std::string *err)
     if (ok) {
         audio.play();
         trackStartMs_ = now_;   // record when playback started for the premature-advance guard
-        taste.notePlay(tr);
-        store.save("music_taste.json", taste.save());
-        errorStreak = 0;   // reset streak on success
+        hub->started(t);
+        if (tr.url.empty()) errorStreak = 0;   // an online song counts as good once it sounds
     } else {
         // Only mark LOCAL files as permanently dead: a missing file will not come back this session.
         // Remote URLs (HTTP streams, Subsonic) may fail due to network errors or expired signed
@@ -517,6 +505,12 @@ bool App::drainPendingSource(std::string *name, std::string *error)
     return true;
 }
 
+void App::openNowPlaying()
+{
+    if (queue.empty() || current().nowPlaying()) return;
+    push(makeNowPlaying(*this));
+}
+
 void App::togglePause()
 {
     if (audio.live() && audio.state() == PlayState::Error) { playStation(station); return; }
@@ -577,6 +571,9 @@ bool App::frame()
         while (platform.nextEvent(&ev)) { handleEvent(ev); dirty(); platform.setTyping(keyboard.active()); }
     }
     audio.tick();
+    hub->tick();
+    if (audio.waiting()) { if (now_ - lastDrawMs_ > 400) dirty(); }
+    else if (audio.state() == PlayState::Playing && audio.getPosition() > 3000) errorStreak = 0;
     if (remote->running()) serviceRemote();
     // Ready-made sources, one at a time, once the screen is up. Without internet they are tried again next time.
     if (!seeds_.empty() && !pendingSource_ && renderedOnce_) {
@@ -608,7 +605,14 @@ bool App::frame()
     if (st == PlayState::Error && lastAudioState_ != PlayState::Error && audio.live())
         toast(station.name + ": " + audio.lastError());
     else if (st == PlayState::Error && lastAudioState_ == PlayState::Playing && !audio.lastError().empty())
-        toast("Não foi possível tocar: " + audio.lastError());
+        toast("Não tocou: " + audio.lastError());
+    if (st == PlayState::Error && lastAudioState_ == PlayState::Playing && !audio.live() && errorStreak < kMaxAutoSkip - 1 && queue.remaining() > 0) {
+        errorStreak++;
+        queue.next(true);
+        std::string e;
+        startTrack(queue.current(), &e);
+        st = audio.state();
+    }
     // Only auto-advance if the track played for at least 500 ms. This prevents a network hiccup
     // that causes an instant Ended right after play() from silently skipping the whole queue.
     if (st == PlayState::Ended && lastAudioState_ == PlayState::Playing && !audio.live()
@@ -794,6 +798,7 @@ void App::handleInput(uint32_t p)
         if (p & (BtnRight | BtnCross)) { sidebarFocus_ = false; current().onEnter(); }
         return;
     }
+    if ((p & BtnTouchpad) && !queue.empty() && !current().fullscreen()) { openNowPlaying(); return; }
     if (current().handle(p)) return;
     if (p & BtnCircle) {
         if (!stack_.empty()) pop();
@@ -849,12 +854,10 @@ int App::drawNowPlaying(Canvas &c, int x, int y, int h)
 {
     size_t t = queue.current();
     const bool on = audio.state() == PlayState::Playing || audio.state() == PlayState::Paused;
-    if (!on || section_ == Section::Music || (!audio.live() && t >= music.tracks().size())) return 0;
+    if (!on || (!audio.live() && t >= music.tracks().size())) return 0;
     const std::string name = audio.live() ? station.name : music.tracks()[t].title, who = audio.live() ? "Ao vivo" : music.tracks()[t].artist;
     Rect art{x, y + 10, h - 20, h - 20};
-    const Image *img = audio.live() || music.tracks()[t].art.empty() ? nullptr : images.get(music.tracks()[t].art, art.w, art.h);
-    if (img) c.drawImage(*img, art.x, art.y, 10);
-    else drawGeneratedArt(c, fonts, art, 10, "al:" + (audio.live() ? name : music.tracks()[t].album), "", false);
+    drawCover(*this, c, art, 8, audio.live() ? "" : music.tracks()[t].art, name);
     int tx = art.right() + 16;
     drawIcon(c, audio.state() == PlayState::Paused ? Icon::Pause : Icon::Play, float(tx + 10), float(y + 27), 18, theme::now.Amber);
     fonts.bold->draw(c, tx + 28, y + 14, 21, fonts.bold->ellipsize(21, name, 300), theme::now.Moon);

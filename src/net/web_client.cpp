@@ -269,9 +269,8 @@ HttpResponse WebClient::get(const HttpRequest &req)
     return r;
 }
 
-std::unique_ptr<HttpStream> WebClient::openStream(const HttpRequest &req, std::string *error)
+static std::unique_ptr<HttpStream> onlyOk(std::unique_ptr<WebStream> s, std::string *error)
 {
-    std::unique_ptr<WebStream> s = open(req, error);
     if (!s) return nullptr;
     if (s->status() < 200 || s->status() >= 300) {
         if (error) *error = "servidor respondeu HTTP " + std::to_string(s->status());
@@ -279,5 +278,8 @@ std::unique_ptr<HttpStream> WebClient::openStream(const HttpRequest &req, std::s
     }
     return std::unique_ptr<HttpStream>(s.release());
 }
+
+std::unique_ptr<HttpStream> WebClient::openStream(const HttpRequest &req, std::string *error) { return onlyOk(open(req, error), error); }
+std::unique_ptr<HttpStream> WebClient::openStreamPost(const HttpRequest &req, const std::string &body, std::string *error) { return onlyOk(open(req, error, &body), error); }
 
 }  // namespace ml

@@ -57,7 +57,7 @@ static uint32_t buttonByName(const std::string &n)
         {"up", ml::BtnUp}, {"down", ml::BtnDown}, {"left", ml::BtnLeft}, {"right", ml::BtnRight},
         {"x", ml::BtnCross}, {"o", ml::BtnCircle}, {"square", ml::BtnSquare}, {"triangle", ml::BtnTriangle},
         {"l1", ml::BtnL1}, {"r1", ml::BtnR1}, {"l2", ml::BtnL2}, {"r2", ml::BtnR2}, {"options", ml::BtnOptions},
-        {"r3", ml::BtnR3},
+        {"r3", ml::BtnR3}, {"touch", ml::BtnTouchpad},
     };
     for (auto &m : map) if (n == m.n) return m.b;
     return 0;
@@ -76,6 +76,10 @@ int main(int argc, char **argv)
     std::string err;
     if (!app.init(&err)) { std::fprintf(stderr, "init failed: %s\n", err.c_str()); return 1; }
     if (const char *r = std::getenv("ML_RADIO_URL")) app.radio.servers = {r};   // local test directory
+    if (const char *y = std::getenv("ML_YT_URL")) {   // local copy of YouTube Music (tools/ps4/yt_falso.py)
+        app.hub->ytBase = app.hub->lyricsBase = app.hub->statsBase = y;
+        app.hub->loader.wwwBase = app.hub->loader.apiBase = app.hub->loader.musicBase = y;
+    }
     std::string outdir = argv[3];
     char *script = strdup(argv[4]);
     auto runFrames = [&](int n) { for (int i = 0; i < n; i++) { app.frame(); platform.sleepMs(16); } };

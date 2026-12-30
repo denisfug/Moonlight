@@ -7,7 +7,7 @@ project(MoonlightHB VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(ML_VERSION "02.01")
+set(ML_VERSION "02.10")
 
 set(ML_WARN -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Werror=return-type -Werror=uninitialized)
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>")
@@ -25,6 +25,13 @@ add_library(ml_webp STATIC ${ML_WEBP_SOURCES})
 target_include_directories(ml_webp PRIVATE third_party/libwebp PUBLIC third_party/libwebp/src)
 target_compile_options(ml_webp PRIVATE -w)
 
+# ---------------------------------------------------------------- FAAD2 2.11 (GPL-2.0-or-later): AAC, the sound YouTube Music sends
+file(GLOB ML_FAAD_SOURCES ${CMAKE_SOURCE_DIR}/third_party/faad2/libfaad/*.c)
+add_library(ml_faad STATIC ${ML_FAAD_SOURCES})
+target_include_directories(ml_faad PUBLIC third_party/faad2/include PRIVATE third_party/faad2/libfaad)
+target_compile_definitions(ml_faad PRIVATE PACKAGE_VERSION="2.11" APPLY_DRC HAVE_STDINT_H HAVE_INTTYPES_H HAVE_STRING_H HAVE_MEMCPY HAVE_LRINTF STDC_HEADERS)
+target_compile_options(ml_faad PRIVATE -w)
+
 # ---------------------------------------------------------------- portable core (no platform code)
 add_library(ml_core STATIC
     src/core/json.cpp
@@ -39,29 +46,21 @@ add_library(ml_core STATIC
     src/live/m3u.cpp
     src/music/music.cpp
     src/music/subsonic.cpp
-    src/music/archive.cpp
-    src/music/audius.cpp
-    src/music/jamendo.cpp
-    src/music/openverse.cpp
-    src/music/deezer.cpp
-    src/music/youtube.cpp
-    src/music/jiosaavn.cpp
-    src/music/ytmusic.cpp
-    src/music/ytauth.cpp
-    src/music/rank.cpp
-    src/music/taste.cpp
+    src/music/ytcatalog.cpp
+    src/music/vibe.cpp
     src/music/dsp.cpp
-    src/music/provider.cpp
     src/radio/radio.cpp
     src/player/player.cpp
     src/player/mp3_core.c
     src/player/nv12.cpp
+    src/player/m4a.cpp
+    src/music/ytaudio.cpp
     src/net/tls.cpp
     src/net/web_client.cpp
     src/net/range_reader.cpp
 )
 target_include_directories(ml_core PUBLIC src third_party)
-target_link_libraries(ml_core PUBLIC ml_mbedtls)
+target_link_libraries(ml_core PUBLIC ml_mbedtls PRIVATE ml_faad)
 target_compile_options(ml_core PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${ML_WARN}>")
 
 # ---------------------------------------------------------------- user interface (software renderer)
@@ -80,7 +79,8 @@ add_library(ml_ui STATIC
     src/app/catalog_loader.cpp
     src/app/updater.cpp
     src/app/multi_fetch.cpp
-    src/app/yt_post_fetch.cpp
+    src/app/music_hub.cpp
+    src/app/screens_song.cpp
     src/app/problem_log.cpp
     src/app/screens_browse.cpp
     src/app/screens_media.cpp
@@ -89,7 +89,6 @@ add_library(ml_ui STATIC
     src/app/screens_misc.cpp
     src/app/screens_diag.cpp
     src/app/screens_games.cpp
-    src/app/screens_tester.cpp
     src/app/screens_vipstore.cpp
     src/recommend/recommend.cpp
 )
@@ -183,7 +182,7 @@ else()
     endif()
 
     add_executable(moonlight_tests
-        tests/test_main.cpp tests/test_core.cpp tests/test_addons.cpp tests/test_free_cinema.cpp tests/test_music.cpp tests/test_radio.cpp tests/test_subsonic.cpp tests/test_archive.cpp tests/test_audius.cpp tests/test_deezer.cpp tests/test_jamendo.cpp tests/test_openverse.cpp tests/test_youtube.cpp tests/test_jiosaavn.cpp tests/test_ytmusic.cpp tests/test_ytauth.cpp tests/test_account.cpp tests/test_rank.cpp tests/test_ui.cpp tests/test_net.cpp tests/test_playback.cpp tests/test_recommend.cpp tests/test_audio_player.cpp tests/test_dsp.cpp tests/test_provider.cpp tests/test_effects.cpp tests/test_win_platform.cpp)
+        tests/test_main.cpp tests/test_core.cpp tests/test_addons.cpp tests/test_free_cinema.cpp tests/test_music.cpp tests/test_radio.cpp tests/test_subsonic.cpp tests/test_vibe.cpp tests/test_account.cpp tests/test_ui.cpp tests/test_net.cpp tests/test_playback.cpp tests/test_recommend.cpp tests/test_audio_player.cpp tests/test_dsp.cpp tests/test_effects.cpp tests/test_win_platform.cpp)
     target_include_directories(moonlight_tests PRIVATE tests)
     target_link_libraries(moonlight_tests PRIVATE ml_ui ml_host)
     enable_testing()

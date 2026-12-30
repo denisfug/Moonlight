@@ -169,7 +169,7 @@ public:
         if (p & BtnLeft) { if (r.sel == 0) return false; r.sel--; return true; }
         if (p & BtnRight) { if (r.sel + 1 < n) r.sel++; return true; }
         if ((p & BtnCross) && n > 0) {
-            if (r.kind == Row::Songs) app.playTracks(r.tracks, size_t(r.sel));
+            if (r.kind == Row::Songs) { app.hub->from = r.title; app.playTracks(r.tracks, size_t(r.sel)); app.openNowPlaying(); }
             else openTitle(r.items[size_t(r.sel)]);
             return true;
         }
@@ -351,9 +351,11 @@ private:
             songs.kind = Row::Songs;
             const auto &all = app.music.tracks();
             for (size_t i = 0; i < all.size() && songs.tracks.size() < 30; i++) if (!all[i].demo && all[i].url.empty()) songs.tracks.push_back(i);
-            if (songs.tracks.empty()) {
-                songs.title = "Em alta na música";
-                songs.tracks = app.musicHome.trending;
+            const auto again = app.hub->recent();
+            if (!again.empty()) {
+                songs.title = "Tocadas há pouco";
+                songs.tracks.clear();
+                for (const auto &x : again) { size_t t = app.hub->trackOf(x); if (t != size_t(-1)) songs.tracks.push_back(t); }
             }
             if (!songs.tracks.empty()) out.push_back(std::move(songs));
         }
@@ -655,7 +657,7 @@ private:
             Rect card{cx, cy, cs.w, cs.h};
             if (r.kind == Row::Songs) {
                 const music::Track &t = app.music.tracks()[r.tracks[size_t(k)]];
-                drawPosterCard(app, c, card, "al:" + t.album, t.title, t.artist, f, -1, t.art);
+                drawPosterCard(app, c, card, "al:" + t.album, t.title, t.artist, f, -1, ytcatalog::sized(t.art, 300));
             } else if (r.kind == Row::Continue) {
                 const LibraryItem &it = r.seen[size_t(k)];
                 std::string left = it.durationMs > it.positionMs ? "Faltam " + std::to_string((it.durationMs - it.positionMs) / 60000 + 1) + " min" : "";

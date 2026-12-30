@@ -6,6 +6,7 @@
 
 #include "player/mp3_core.h"
 #include "music/dsp.hpp"
+#include "player/m4a.hpp"
 
 namespace ml {
 
@@ -85,6 +86,117 @@ bool AudioPlayer::openExternal(std::unique_ptr<VideoEngine> engine, const std::s
     return true;
 }
 
+bool AudioPlayer::openMemory(std::shared_ptr<ytaudio::File> file, int64_t durationMs)
+{
+    stop();
+    data_.clear();
+    live_ = false;
+    remote_ = false;
+    lastError_.clear();
+    positionMs_ = 0;
+    seekTo_ = -1;
+    framesOut_ = 0;
+    durationMs_.store(durationMs);
+    file_ = std::move(file);
+    state_ = PlayState::Ready;
+    return true;
+}
+
+void AudioPlayer::emit(AudioOut &out, std::vector<float> &flt, std::vector<int16_t> &buf)
+{
+    const int block = out.framesPerBlock();
+    dsp_.processBuffer(flt.data(), block);
+    effects_.processBuffer(flt.data(), block);
+    for (size_t i = 0; i < buf.size(); ++i) buf[i] = static_cast<int16_t>(std::clamp(flt[i] * 32767.0f, -32768.0f, 32767.0f));
+    out.write(buf.data());
+    framesOut_ += static_cast<uint64_t>(block);
+}
+
+void AudioPlayer::runMemory(AudioOut &out)
+{
+    const std::shared_ptr<ytaudio::File> f = file_;
+    const size_t block = static_cast<size_t>(out.framesPerBlock());
+    M4aIndex index;
+    AacDecoder dec;
+    std::vector<float> pcm, flt(block * 2);
+    std::vector<int16_t> buf(block * 2);
+    std::string head, frame;
+    size_t next = 0, used = 0, parsed = 0;
+    int64_t baseMs = 0, sent = 0;
+    int bad = 0;
+    float ramp = 0;   // short fade in, so a start or a jump does not click
+    bool open = false;
+    dsp_.reset();
+    auto fail = [&](const std::string &e) { lastError_ = e; state_ = PlayState::Error; };
+    // The parser needs the file from the start; it is given again only when enough has arrived.
+    auto grow = [&]() -> bool {
+        const size_t have = f->size();
+        if (have == parsed || (!f->done() && have < parsed + std::max<size_t>(48 * 1024, parsed / 8))) return true;
+        parsed = have;
+        f->read(0, have, head);
+        if (!index.feed(head.data(), head.size())) { fail("o YouTube Music mandou um formato que o PS4 não lê"); return false; }
+        if (index.durationMs() > 0) durationMs_.store(index.durationMs());
+        if (!open && index.ready()) { open = dec.open(index.config()); if (!open) { fail("não deu para abrir o áudio"); return false; } }
+        return true;
+    };
+    while (!quit_.load()) {
+        const PlayState st = state_.load();
+        if (st == PlayState::Paused) { std::fill(buf.begin(), buf.end(), int16_t(0)); out.write(buf.data()); ramp = 0; continue; }
+        if (st != PlayState::Playing) break;
+        if (!grow()) break;
+        const double ms = open ? dec.frameMs() : 0;
+        const int64_t want = seekTo_.load();
+        if (want >= 0 && open && ms > 0) {
+            const size_t to = static_cast<size_t>(double(want) / ms);
+            if (to < index.frames().size() || f->done()) {
+                seekTo_.exchange(-1);
+                next = std::min(to, index.frames().size());
+                pcm.clear(); used = 0; sent = 0; ramp = 0;
+                dec.reset();
+                baseMs = want;
+            }
+        }
+        while (open && seekTo_.load() < 0 && pcm.size() - used < block * 2 && next < index.frames().size()) {
+            const M4aIndex::Frame fr = index.frames()[next];
+            if (!f->read(fr.pos, fr.size, frame)) break;   // listed, not here yet
+            next++;
+            if (used > 48000) { pcm.erase(pcm.begin(), pcm.begin() + static_cast<long>(used)); used = 0; }
+            if (dec.decode(frame.data(), frame.size(), pcm)) bad = 0;
+            else if (++bad > 50) { fail("o áudio desta música veio com defeito"); break; }
+        }
+        if (state_.load() != PlayState::Playing && state_.load() != PlayState::Paused) break;
+        const size_t left = pcm.size() - used;
+        const bool all = f->done() && open && next >= index.frames().size() && seekTo_.load() < 0;
+        if (left < block * 2 && !all) {
+            const std::string e = f->error();
+            if (!e.empty()) { fail(e); break; }
+            if (f->done() && !open) { fail("o YouTube Music mandou um arquivo vazio"); break; }
+            waiting_ = true;
+            std::fill(buf.begin(), buf.end(), int16_t(0));
+            out.write(buf.data());
+            continue;
+        }
+        waiting_ = false;
+        const float vol = float(volume_.load()) / 100.0f;
+        const size_t n = std::min(left, block * 2);
+        for (size_t i = 0; i < flt.size(); i++) {
+            if (!(i & 1) && ramp < 1) ramp += 1.0f / 960;
+            flt[i] = i < n ? pcm[used + i] * vol * std::min(1.0f, ramp) : 0.0f;
+        }
+        used += n;
+        emit(out, flt, buf);
+        sent += static_cast<int64_t>(n / 2);
+        if (seekTo_.load() < 0) positionMs_ = baseMs + sent * 1000 / 48000;
+        if (all && used >= pcm.size()) {
+            const int64_t d = durationMs_.load();
+            if (d > 0) positionMs_ = d;
+            state_ = PlayState::Ended;
+            break;
+        }
+    }
+    waiting_ = false;
+}
+
 void AudioPlayer::tick()
 {
     if (!ext_) return;
@@ -110,7 +222,7 @@ void AudioPlayer::play()
         return;
     }
     if (s == PlayState::Idle || s == PlayState::Error) return;
-    if (s == PlayState::Ended) { seekTo_ = 0; }
+    if (s == PlayState::Ended) { seekTo_ = 0; positionMs_ = 0; }
     state_ = PlayState::Playing;
     if (!threadRunning_.load()) {
         threadRunning_ = true;
@@ -130,6 +242,8 @@ void AudioPlayer::stop()
 {
     if (ext_) { ext_->stop(); ext_.reset(); }
     joinThread();
+    file_.reset();
+    waiting_ = false;
     if (state_.load() != PlayState::Idle && state_.load() != PlayState::Error) state_ = PlayState::Ready;
     // Do NOT reset positionMs_ here: the UI reads it on the next frame before open() sets the new
     // value, and seeing 0 makes the progress bar flash to the start between tracks.
@@ -183,6 +297,13 @@ void AudioPlayer::run()
     if (!out || !out->open() || !dec) {
         state_ = PlayState::Error;
         if (dec) pc_destroy(dec);
+        threadRunning_ = false;
+        return;
+    }
+    if (file_) {
+        runMemory(*out);
+        out->close();
+        pc_destroy(dec);
         threadRunning_ = false;
         return;
     }
@@ -268,19 +389,8 @@ void AudioPlayer::run()
         }
         pc_set_gain(dec, volume_.load() * 256 / 100);
         size_t got = pc_render(dec, buf.data(), static_cast<size_t>(block));
-        // DSP: int16 → float → chain (EQ, crossfeed, limiter, fade) → float → int16
-        {
-            const int n = block * 2;
-            for (int i = 0; i < n; ++i)
-                flt[i] = static_cast<float>(buf[i]) / 32767.0f;
-            dsp_.processBuffer(flt.data(), block);
-            effects_.processBuffer(flt.data(), block);
-            for (int i = 0; i < n; ++i)
-                buf[i] = static_cast<int16_t>(
-                    std::clamp(flt[i] * 32767.0f, -32768.0f, 32767.0f));
-        }
-        out->write(buf.data());
-        framesOut_ += static_cast<uint64_t>(block);
+        for (size_t i = 0; i < buf.size(); ++i) flt[i] = static_cast<float>(buf[i]) / 32767.0f;
+        emit(*out, flt, buf);
         framesAtBase += got;
         positionMs_ = baseMs + static_cast<int64_t>(framesAtBase * 1000 / 48000);
         if (got < static_cast<size_t>(block)) {   // end of stream

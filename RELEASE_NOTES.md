@@ -4,4 +4,4 @@
 - stats.fm no app: veja o que você mais ouve no Spotify, sem senha
 - Clipe mudo no fundo do player, só no Wi-Fi (dá para desligar em Estilo do player)
 - Filmes e séries: recomendados para você e "Porque você viu..."
-- PS4: corrigida a trava na logo
+- PS4: abre normalmente, com YouTube Music, recomendações, letra e player em tela cheia

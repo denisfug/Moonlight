@@ -13,15 +13,14 @@
 #include "library/library.hpp"
 #include "live/m3u.hpp"
 #include "music/music.hpp"
-#include "music/taste.hpp"
 #include "platform/platform.hpp"
 #include "player/player.hpp"
 #include "radio/radio.hpp"
+#include "app/music_hub.hpp"
 #include "app/problem_log.hpp"
 #include "app/remote.hpp"
 #include "app/updater.hpp"
 #include "music/subsonic.hpp"
-#include "music/ytauth.hpp"
 #include "storage/store.hpp"
 #include "ui/canvas.hpp"
 #include "ui/font.hpp"
@@ -51,6 +50,7 @@ public:
     virtual bool busy() const { return false; }
     virtual void draw(ui::Canvas &c, ui::Rect area) = 0;
     virtual Hints hints() const { return {{BtnCross, "Selecionar"}, {BtnCircle, "Voltar"}}; }
+    virtual bool nowPlaying() const { return false; }   // the full-screen music player
     virtual bool fullscreen() const { return false; }   // true: no sidebar/hint bar (video player)
     virtual std::string describe() const { return ""; }   // short machine-readable state (tests)
 
@@ -63,16 +63,6 @@ enum class Section { Home, Music, Radio, Movies, Series, Videos, Live, Library, 
 struct Settings {
     bool showDemo = true;     // made-up titles: tests and screenshots only
     bool remote = false;      // phone remote server (opt-in)
-    bool archive = true;      // music search also asks the Internet Archive (free/public-domain audio)
-    bool audius = true;       // music search and "em alta" also ask Audius (independent artists)
-    bool deezer = true;       // music search also asks Deezer (30s previews; covers + metadata)
-    bool jamendo = true;      // music search also asks Jamendo (Creative Commons, full-length MP3) first
-    std::string jamendoClientId;  // empty = Jamendo disabled; set via Configuracoes or settings.json
-    bool openverse = true;    // music search also asks Openverse (Wikimedia CC audio, full-length MP3)
-    bool youtube = true;      // music search also asks YouTube Data API v3 (metadata only — no audio stream)
-    std::string youtubeApiKey;  // empty = YouTube disabled; user must supply a key from console.cloud.google.com
-    bool jiosaavn = true;     // music search also asks JioSaavn (metadata + covers only; no stream)
-    bool ytmusic = false;     // music search also asks YouTube Music InnerTube (metadata only; no stream — off by default; no API key needed)
     int volume = 80;
     bool light = false;       // cream look; the default is the dark one, as on the Desktop
 };
@@ -96,14 +86,6 @@ public:
     SourceManager sources;
     music::MusicLibrary music;
     music::Queue queue;
-    music::Taste taste;        // what was played (local file only): recents + recommendations
-    // Shelves of the music home loaded from the network; kept here so leaving and re-entering the
-    // section does not ask again.
-    struct MusicHome {
-        std::vector<size_t> trending, forYou, moreOf;   // indices into music.tracks()
-        std::string forYouGenre, moreOfArtist;          // what forYou / moreOf were loaded for
-        bool trendingAsked = false;
-    } musicHome;
     AudioPlayer audio;
     radio::RadioBrowser radio;
     radio::Favorites radioFavorites;
@@ -111,7 +93,6 @@ public:
     subsonic::Config server;  // user's music server (Navidrome etc.)
     std::string serverStatus; // "" = not loaded yet
     Settings settings;
-    ytauth::Session ytSession;  // shared Google/YTMusic auth session (loaded on startup, saved by ytauth::saveSession)
     AccountManager account;    // Moonlight Account local (accountId/deviceId estáveis; ver src/account)
     ui::Fonts fonts;
     ProblemLog problems;
@@ -125,18 +106,11 @@ public:
         uint64_t introMaxDurationMs = 15000; // intro video: total safety timeout
     } tuning;
     std::string videoTestUrl = "https://raw.githubusercontent.com/denisfug/Moonlight/claude/updates/moonlight_teste.mp4";
-    std::string archiveBase = "https://archive.org";   // tests point it at a local fixture server
-    std::string audiusBase = "https://api.audius.co";  // idem
-    std::string deezerBase  = "https://api.deezer.com"; // idem
-    std::string jamendoBase = "https://api.jamendo.com"; // idem (tests override)
-    std::string openverseBase = "https://api.openverse.org"; // idem
-    std::string youtubeBase = "https://www.googleapis.com"; // idem
-    std::string jiosaavnBase = "https://www.jiosaavn.com";  // idem
-    std::string ytmusicBase  = "https://music.youtube.com"; // idem
     ui::ImageLoader images;
     ui::Keyboard keyboard;
     std::unique_ptr<RemoteControl> remote;
     std::unique_ptr<Updater> updater;
+    std::unique_ptr<MusicHub> hub;
 
     // navigation
     void goSection(Section s, bool focusContent);
@@ -197,6 +171,7 @@ public:
 
     // music helpers shared by screens
     void playTracks(const std::vector<size_t> &tracks, size_t start);
+    void openNowPlaying();     // full-screen player (once)
     void togglePause();
     void playStation(const radio::Station &s);
     // Opens the full-screen video player, or explains why video is not available here.
@@ -296,6 +271,15 @@ std::unique_ptr<Screen> makeHome(App &);
 std::unique_ptr<Screen> makeCatalog(App &, const std::string &type);
 std::unique_ptr<Screen> makeDetail(App &, const std::string &type, const std::string &id, const std::string &name);
 std::unique_ptr<Screen> makeMusic(App &);
+std::unique_ptr<Screen> makeNowPlaying(App &);
+// One page of songs: an artist, album or playlist of YouTube Music, a search, or songs already here.
+struct SongPage {
+    enum Kind { Artist, ArtistNamed, Collection, Search, Here, Mine } kind = Here;
+    std::string id, params;          // Artist / Collection
+    ytcatalog::Page page;            // Here: everything; others: what is known before the answer
+    size_t playlist = 0;             // Mine: index in hub->playlists
+};
+std::unique_ptr<Screen> makeSongPage(App &, SongPage);
 std::unique_ptr<Screen> makeVideos(App &);
 std::unique_ptr<Screen> makePlayer(App &, std::unique_ptr<VideoEngine> engine, const std::string &location, const PlayContext &ctx);
 std::unique_ptr<Screen> makeVideoTest(App &);   // step-by-step check of the system player
@@ -307,7 +291,6 @@ std::unique_ptr<Screen> makeSources(App &);
 std::unique_ptr<Screen> makeSettings(App &);
 std::unique_ptr<Screen> makeGames(App &);
 std::unique_ptr<Screen> makeSupport(App &);
-std::unique_ptr<Screen> makeTester(App &);  // light tester — interactive diagnostics (screens_tester.cpp)
 
 // shared drawing helpers (screens_browse.cpp)
 // badge: small label over the top left corner of the picture.
@@ -321,6 +304,8 @@ int drawPill(App &app, ui::Canvas &c, int x, int y, const std::string &label, ui
 int drawChip(App &app, ui::Canvas &c, int x, int y, const std::string &label, bool on, bool focused);
 std::string genreName(const std::string &g);      // Cinemeta writes them in English
 std::string backdropOf(const std::string &id);   // wide picture of a title, "" when there is none
+// Cover of a song or list; without a picture, a drawing of the app.
+void drawCover(App &app, ui::Canvas &c, ui::Rect r, int radius, const std::string &art, const std::string &seed);
 void drawSectionHeader(App &app, ui::Canvas &c, ui::Rect area, const std::string &title, const std::string &subtitle);
 
 }  // namespace ml

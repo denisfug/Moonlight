@@ -228,6 +228,7 @@ static const char *pillLabel(uint32_t b)
     case BtnL2: return "L2";
     case BtnR2: return "R2";
     case BtnOptions: return "OPTIONS";
+    case BtnTouchpad: return "TOUCH";
     case BtnR3: return "R3";
     case BtnL3: return "L3";
     case BtnL1 | BtnR1: return "L1/R1";

@@ -253,6 +253,26 @@ void Queue::set(std::vector<size_t> items, size_t startPos)
 
 size_t Queue::current() const { return order_.empty() ? size_t(-1) : order_[pos_]; }
 
+void Queue::append(const std::vector<size_t> &v)
+{
+    items_.insert(items_.end(), v.begin(), v.end());
+    order_.insert(order_.end(), v.begin(), v.end());
+}
+void Queue::insertNext(size_t item)
+{
+    items_.push_back(item);
+    order_.insert(order_.begin() + long(order_.empty() ? 0 : pos_ + 1), item);
+}
+void Queue::replaceUpcoming(const std::vector<size_t> &v)
+{
+    if (order_.empty()) return;
+    order_.resize(pos_ + 1);
+    order_.insert(order_.end(), v.begin(), v.end());
+    items_ = order_;
+    shuffle_ = false;
+}
+bool Queue::jump(size_t position) { if (position >= order_.size()) return false; pos_ = position; return true; }
+
 bool Queue::next(bool userAction)
 {
     if (order_.empty()) return false;

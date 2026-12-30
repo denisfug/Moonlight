@@ -17,6 +17,7 @@ struct PathServer {
     ml::host::HostSockets sockets;
     std::unique_ptr<ml::TcpListener> lis;
     std::map<std::string, std::string> files;   // path -> body (200); anything else is 404
+    std::map<std::string, std::string> anyPrefix;   // the same for every path that starts so
     std::map<std::string, int> status;          // path -> status to answer instead of 200
     int delayMs = 0;                            // wait before answering paths that contain delayPath
     std::string delayPath;
@@ -53,6 +54,7 @@ struct PathServer {
                     for (int waited = 0; waited < delayMs && !quit; waited += 10) usleep(10 * 1000);
                 }
                 std::string out;
+                for (const auto &a : anyPrefix) if (path.compare(0, a.first.size(), a.first) == 0) files[path] = a.second;
                 auto st = status.find(path);
                 auto f = files.find(path);
                 if (st != status.end()) out = "HTTP/1.1 " + std::to_string(st->second) + " X\r\nContent-Length: 0\r\n\r\n";

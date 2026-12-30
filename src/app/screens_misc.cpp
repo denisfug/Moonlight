@@ -9,7 +9,6 @@
 #include "app/demo_data.hpp"
 #include "app/updater.hpp"
 #include "app/multi_fetch.hpp"
-#include "music/ytauth.hpp"
 #include "qrcodegen/qrcodegen.h"
 #include "net/tls.hpp"
 #include "ui/theme.hpp"
@@ -532,8 +531,8 @@ public:
     explicit SettingsScreen(App &a) : Screen(a)
     {
         // Order on screen. The made-up content, the PS4's YouTube names without sound and the old panels are out.
-        if (a.desktop()) order_ = {25, 3, 11, 27, 12, 6, 13, 7, 8, 9, 10, 5, 20, 21, 17, 24, 26};
-        else order_ = {25, 3, 13, 20, 21, 6, 5, 8, 9, 10, 7, 14, 15, 16, 17, 26};
+        if (a.desktop()) order_ = {25, 3, 6, 13, 5, 7, 20, 21, 17, 24, 26};
+        else order_ = {25, 3, 13, 20, 21, 6, 5, 7, 14, 15, 16, 17, 26};
     }
     std::string title() const override { return "Ajustes"; }
 
@@ -557,18 +556,16 @@ public:
                 break;
             }
             case 6: configureServer(); break;
-            case 7: jamendoAction(); break;
-            case 8: app.settings.archive = !app.settings.archive; app.saveSettings(); break;
-            case 9: app.settings.audius = !app.settings.audius; app.saveSettings(); break;
-            case 10: app.settings.openverse = !app.settings.openverse; app.saveSettings(); break;
-            case 11: app.settings.ytmusic = !app.settings.ytmusic; app.saveSettings(); break;
-            case 12: googleAction(); break;
+            case 7: {
+                App *a = &app;
+                app.modal("Apagar histórico de música?", "As recomendações, as tocadas há pouco e a retrospectiva voltam para o zero.", {"Cancelar", "Apagar"}, [a](int k) { if (k == 1) { a->hub->clearHistory(); a->toast("Histórico apagado"); } });
+                break;
+            }
             case 13: toggleRemote(); break;
             case 14: updateAction(); break;
             case 15: testInternet(); break;
             case 16: app.push(makeVideoTest(app)); break;
             case 17: app.push(makeProblems(app)); break;
-            case 18: app.push(makeTester(app)); break;
             case 19: app.push(makeHome(app)); break;
             case 20: app.push(makeVideos(app)); break;
             case 21: app.push(makeLive(app)); break;
@@ -576,12 +573,11 @@ public:
             case 23: app.push(makeGames(app)); break;
             case 24: app.push(makeSupport(app)); break;
             case 25: app.push(makeSources(app)); break;
-            case 27: accountAction(); break;
             case 26:
                 app.modal("Sobre o Moonlight HB",
                           std::string("Versão ") + ML_VERSION + " (" + app.platform.name() + "). Música, filmes e séries. "
                           "Conteúdo apenas de fontes autorizadas; sem contorno de DRM. Letras: Outfit e Bricolage Grotesque (OFL). "
-                          "Música online: Jamendo (jamendo.com, CC), Internet Archive (archive.org), Audius (audius.co) e Openverse (openverse.org, Wikimedia). Decodificador MP3: minimp3 (CC0). Texto: stb_truetype (domínio público).");
+                          "Música: YouTube Music. Letras de música: LRCLIB. Decodificadores: minimp3 (CC0) e FAAD2 (GPL). Texto: stb_truetype (domínio público).");
                 break;
             }
             return true;
@@ -596,37 +592,6 @@ public:
         remoteDesc_ = app.remote->running() ? "Ligado. Abra para ver o QR code (" + app.remote->address() + "  PIN " + app.remote->pin() + ")"
                                              : "Use o celular (mesmo Wi-Fi) como controle e teclado. Desligado.";
         updateDesc_ = describeUpdate();
-        if (app.settings.jamendoClientId.empty())
-            jamendoDesc_ = std::string(app.settings.jamendo ? "Ligado" : "Desligado") +
-                           " - usa chave pública de demonstração. Abra para ligar/desligar ou informar seu client_id (devportal.jamendo.com).";
-        else
-            jamendoDesc_ = std::string(app.settings.jamendo ? "Ligado" : "Desligado") +
-                           " - client_id configurado. Abra para ligar/desligar ou trocar o client_id.";
-        {
-            ytauth::AuthState gs = ytauth::currentState(app.ytSession);
-            if (gs == ytauth::AuthState::kActive) {
-                googleDesc_ = "Conectado";
-                if (!app.ytSession.accountEmail.empty()) googleDesc_ += " como " + app.ytSession.accountEmail;
-                googleDesc_ += ". Abra para ver opções ou desconectar.";
-            } else if (gs == ytauth::AuthState::kExpired) {
-                googleDesc_ = "Token expirado. Abra para reconectar.";
-            } else if (deviceCodePending_) {
-                googleDesc_ = "Aguardando autorização em " + pendingDc_.verificationUrl +
-                              "  Código: " + pendingDc_.userCode + "  (atualizando...)";
-            } else {
-                googleDesc_ = "Não conectado. Abra para vincular sua conta Google e acessar biblioteca e curtidas do YouTube Music.";
-            }
-        }
-        {
-            const auto &acc = app.account.account();
-            accountDesc_ = "Dispositivo: " + (acc.deviceName.empty() ? "desconhecido" : acc.deviceName);
-            ytauth::AuthState gs = ytauth::currentState(app.ytSession);
-            if (gs == ytauth::AuthState::kActive && !app.ytSession.accountEmail.empty())
-                accountDesc_ += "  -  Google: " + app.ytSession.accountEmail;
-            else
-                accountDesc_ += "  -  Google: não vinculado";
-            accountDesc_ += "  (abra para ver detalhes)";
-        }
         size_t np = app.problems.entries().size();
         problemsDesc_ = np == 0 ? "Nada anotado. Quando algo não tocar, o nome, a capa e o motivo aparecem aqui."
                                 : std::to_string(np) + (np == 1 ? " anotado" : " anotados") + ". Nome, capa e motivo de cada um, para foto.";
@@ -638,12 +603,8 @@ public:
             {"Aparência clara", "Fundo creme, como no celular. Desligado: escuro, como no PC.", app.settings.light ? 1 : 0}, {"", "", -1},
             {"Procurar músicas de novo", "Olha de novo o HD e o pendrive (pasta Music).", -1},
             {"Servidor de música (Navidrome / Subsonic)", serverDesc_.c_str(), -1},
-            {"Música do Jamendo", jamendoDesc_.c_str(), app.settings.jamendo ? 1 : 0},
-            {"Música do Internet Archive", "A busca também procura álbuns livres em archive.org.", app.settings.archive ? 1 : 0},
-            {"Música do Audius", "Artistas independentes e as mais tocadas da semana.", app.settings.audius ? 1 : 0},
-            {"Música do Openverse", "Áudios livres da Wikimedia, completos.", app.settings.openverse ? 1 : 0},
-            {"YouTube Music", app.desktop() ? "Mostra resultados do YouTube Music na busca. A música abre no navegador." : "Mostra resultados do YouTube Music na busca (só nome e capa).", app.settings.ytmusic ? 1 : 0},
-            {"Conta Google (YouTube Music)", googleDesc_.c_str(), -1},
+            {"Apagar histórico de música", "Zera as recomendações, as tocadas há pouco e a retrospectiva.", -1},
+            {"", "", -1}, {"", "", -1}, {"", "", -1}, {"", "", -1}, {"", "", -1},
             {"Controle pelo celular", remoteDesc_.c_str(), app.remote->running() ? 1 : 0},
             {"Atualizar o Moonlight", updateDesc_.c_str(), -1},
             {"Testar internet", "Tenta iniciar a internet do PS4 e abrir um site seguro (HTTPS). Mostra o erro exato.", -1},
@@ -658,7 +619,6 @@ public:
             {"Apoie o Moonlight", "Informações sobre como apoiar o desenvolvimento do projeto.", -1},
             {"Fontes", "De onde vêm os filmes e séries. Ligue, desligue ou adicione por link.", -1},
             {"Sobre", "Versão, plataforma e licenças.", -1},
-            {"Minha Conta", accountDesc_.c_str(), -1},
         };
         // the list scrolls: 9 rows fit
         const int visible = 9;
@@ -690,24 +650,10 @@ private:
     static constexpr int kItems = 28;
     std::vector<int> order_;   // row -> item
     int sel_ = 0, first_ = 0;
-    std::string serverDesc_, newUrl_, newUser_, remoteDesc_, updateDesc_, problemsDesc_, jamendoDesc_, googleDesc_, accountDesc_;
+    std::string serverDesc_, newUrl_, newUser_, remoteDesc_, updateDesc_, problemsDesc_;
     std::string testHeader_, testResult_;
     std::atomic<bool> testBusy_{false}, testDone_{false};
     bool testOk_ = false;
-
-    // Device Flow state (Google OAuth2 — RFC 8628)
-    bool deviceCodePending_ = false;
-    ytauth::DeviceCode pendingDc_;
-    float devicePollTimer_ = 0.0f;
-    std::atomic<bool> devicePollDone_{false};
-    bool devicePollOk_ = false;
-    std::string devicePollError_;
-    // Renovacao silenciosa de token expirado (auditoria YouTube Music) - mesmo
-    // padrao do poll acima: so atomics/dados simples sao escritos na thread de
-    // fundo; App/UI so sao tocados no tick seguinte, na thread principal.
-    std::atomic<bool> refreshPending_{false};
-    std::atomic<bool> refreshDone_{false};
-    bool refreshOk_ = false;
 
     std::string describeUpdate()
     {
@@ -852,200 +798,11 @@ private:
             }
         }
 
-        // Device Flow polling: check every interval seconds until token arrives or expires
-        if (deviceCodePending_ && !devicePollDone_.load(std::memory_order_acquire)) {
-            devicePollTimer_ -= dt;
-            if (devicePollTimer_ <= 0.0f) {
-                devicePollTimer_ = float(pendingDc_.intervalSec > 0 ? pendingDc_.intervalSec : 5);
-                // Poll on background thread
-                HttpClient *hc = app.platform.http();
-                if (hc) {
-                    ytauth::DeviceCode dc = pendingDc_;
-                    auto *donePtr  = &devicePollDone_;
-                    auto *okPtr    = &devicePollOk_;
-                    auto *errPtr   = &devicePollError_;
-                    ytauth::Session *sess = &app.ytSession;
-                    JsonStore *store = &app.store;
-                    bool ok2 = MultiFetch::runDetached(app.platform, [hc, dc, donePtr, okPtr, errPtr, sess, store]() {
-                        std::string err;
-                        bool got = ytauth::pollDeviceToken(*hc, dc, *sess, err);
-                        if (got) {
-                            ytauth::saveSession(*store, *sess);
-                            *okPtr = true;
-                        } else {
-                            *errPtr = err;
-                            *okPtr = false;
-                        }
-                        donePtr->store(true, std::memory_order_release);
-                    });
-                    if (!ok2) { deviceCodePending_ = false; }
-                }
-            }
-        }
-
-        if (deviceCodePending_ && devicePollDone_.load(std::memory_order_acquire)) {
-            devicePollDone_.store(false, std::memory_order_relaxed);
-            if (devicePollOk_) {
-                deviceCodePending_ = false;
-                std::string msg = "Conta conectada!";
-                if (!app.ytSession.accountEmail.empty()) msg += " (" + app.ytSession.accountEmail + ")";
-                app.toast(msg);
-            } else if (!devicePollError_.empty()) {
-                // Real error (not authorization_pending) — abort
-                deviceCodePending_ = false;
-                app.toast("Falha ao conectar: " + devicePollError_);
-            }
-            // If error is empty, still pending — keep polling
-        }
-
-        // Completion of the silent refresh (see googleAction(), kExpired branch).
-        if (refreshDone_.load(std::memory_order_acquire)) {
-            refreshDone_.store(false, std::memory_order_relaxed);
-            refreshPending_.store(false, std::memory_order_release);
-            if (refreshOk_) {
-                app.toast("Sessão do YouTube renovada.");
-            } else {
-                // refresh_token realmente invalido/revogado — so agora faz
-                // sentido pedir para o usuario refazer a autorizacao do zero.
-                app.toast("Não foi possível renovar a sessão; toque para reconectar.");
-            }
-        }
     }
-    bool animating() const override { return testBusy_.load() || deviceCodePending_ || refreshPending_.load(std::memory_order_acquire); }
+    bool animating() const override { return testBusy_.load(); }
 
     // URL -> user -> password, then a ping before saving. The password is turned into a salted token
     // (Subsonic protocol) and discarded; it is never written to disk or logged.
-    // Jamendo needs a client_id (free, from devportal.jamendo.com). It is never shipped in the code:
-    // the user types it once and it is kept in settings.json.
-    void askJamendoClientId()
-    {
-        App *a = &app;
-        app.openKeyboard("Jamendo client_id (devportal.jamendo.com)", app.settings.jamendoClientId, false, [a](const std::string &id) {
-            std::string v;
-            for (char ch : id) if (ch != ' ') v += ch;
-            a->settings.jamendoClientId = v;
-            a->settings.jamendo = !v.empty();
-            a->saveSettings();
-            a->toast(v.empty() ? "Jamendo desligado (sem client_id)" : "Jamendo ligado");
-        });
-    }
-
-    void jamendoAction()
-    {
-        if (app.settings.jamendoClientId.empty()) { askJamendoClientId(); return; }
-        App *a = &app;
-        SettingsScreen *self = this;
-        app.modal("Música do Jamendo", "Faixas completas em Creative Commons, procuradas primeiro na busca de música.",
-                  {a->settings.jamendo ? "Desligar" : "Ligar", "Trocar client_id", "Fechar"}, [a, self](int ch) {
-            if (ch == 0) { a->settings.jamendo = !a->settings.jamendo; a->saveSettings(); }
-            else if (ch == 1) self->askJamendoClientId();
-        });
-    }
-
-    void accountAction()
-    {
-        // Mostra apenas estado real e local: id/dispositivo da Moonlight Account e o
-        // status (ja verdadeiro) da sessao Google existente. Sincronizacao entre
-        // dispositivos ainda nao existe e nao e simulada aqui.
-        const auto &acc = app.account.account();
-        ytauth::AuthState gs = ytauth::currentState(app.ytSession);
-        std::string info = "Dispositivo: " + (acc.deviceName.empty() ? "desconhecido" : acc.deviceName) + "\n";
-        info += "ID da conta (local): " + acc.accountId + "\n";
-        info += "Conta Google: ";
-        info += (gs == ytauth::AuthState::kActive && !app.ytSession.accountEmail.empty())
-                    ? app.ytSession.accountEmail
-                    : "não vinculada";
-        info += "\n\nSincronização entre dispositivos: ainda não disponível nesta versão.";
-        app.modal("Minha Conta", info, {"Fechar"}, [](int) {});
-    }
-
-    void googleAction()
-    {
-        ytauth::AuthState gs = ytauth::currentState(app.ytSession);
-        App *a = &app;
-        SettingsScreen *self = this;
-
-        if (gs == ytauth::AuthState::kActive) {
-            // Already connected — offer disconnect or info
-            std::string info = "Conectado como " + (app.ytSession.accountEmail.empty() ? "conta Google" : app.ytSession.accountEmail) + ".";
-            app.modal("Conta Google", info, {"Desconectar", "Fechar"}, [a](int ch) {
-                if (ch == 0) {
-                    ytauth::clearSession(a->store);
-                    a->ytSession = ytauth::Session{};
-                    a->toast("Conta desconectada.");
-                }
-            });
-            return;
-        }
-
-        if (gs == ytauth::AuthState::kExpired) {
-            // Auditoria YouTube Music (achado real): clicar em "reconectar" aqui
-            // sempre iniciava um Device Flow NOVO (abrir URL, digitar codigo de
-            // novo), mesmo quando so o access_token expirou e o refresh_token
-            // guardado ainda e valido - ytauth::refresh() existe e funciona
-            // (ja era chamado em screens_music.cpp na busca), so nunca era
-            // tentado aqui. Agora tenta renovar em silencio primeiro (so
-            // atomics escritos na thread de fundo, igual ao poll do device
-            // flow abaixo); so pede para refazer a autorizacao do zero se o
-            // refresh falhar de verdade (refresh_token revogado/expirado).
-            HttpClient *hc = app.platform.http();
-            if (!hc) { app.toast("Sem conexão de rede."); return; }
-            if (refreshPending_.load(std::memory_order_acquire)) return;   // já em andamento
-            refreshPending_.store(true, std::memory_order_release);
-            refreshDone_.store(false, std::memory_order_relaxed);
-            ytauth::Session *sess = &app.ytSession;
-            auto *donePtr = &refreshDone_;
-            auto *okPtr = &refreshOk_;
-            bool ok2 = MultiFetch::runDetached(app.platform, [hc, sess, donePtr, okPtr]() {
-                std::string err;
-                *okPtr = ytauth::refresh(*hc, *sess, err);
-                donePtr->store(true, std::memory_order_release);
-            });
-            if (!ok2) refreshPending_.store(false, std::memory_order_release);
-            return;
-        }
-
-        if (deviceCodePending_) {
-            // Show current code again
-            app.modal("Autorização pendente",
-                      std::string("Acesse ") + pendingDc_.verificationUrl + " e insira o código:\n\n" + pendingDc_.userCode +
-                      "\n\nAguardando confirmação...", {"Cancelar"}, [self](int) {
-                self->deviceCodePending_ = false;
-            });
-            return;
-        }
-
-        // Start Device Flow: request code on background thread, then show modal
-        HttpClient *hc = app.platform.http();
-        if (!hc) { app.toast("Sem conexão de rede."); return; }
-
-        // Request device code synchronously on a background thread
-        auto *doneFlag = &devicePollDone_;
-        ytauth::DeviceCode *dcOut = &pendingDc_;
-        bool *pending = &deviceCodePending_;
-        devicePollDone_.store(false, std::memory_order_relaxed);
-
-        bool started = MultiFetch::runDetached(app.platform, [hc, doneFlag, dcOut, pending, a, self]() {
-            *dcOut = ytauth::requestDeviceCode(*hc);
-            if (dcOut->error.empty()) {
-                *pending = true;
-                self->devicePollTimer_ = 0.0f; // poll immediately on first tick
-            }
-            doneFlag->store(true, std::memory_order_release);
-        });
-        if (!started) { app.toast("Não foi possível iniciar a autorização."); return; }
-
-        // Wait briefly for the code (it's fast — usually < 1s), then show modal via toast
-        // The update() loop will handle polling. Show instructions once code arrives.
-        // We use a small trick: schedule a check on the next draw cycle via a toast placeholder.
-        // The actual modal is shown as soon as pendingDc_ is populated (detected in update() next tick).
-        // For immediate feedback, show a "aguardando..." toast:
-        app.toast("Solicitando código de autorização...");
-        // The draw() loop will update googleDesc_ dynamically once deviceCodePending_ = true
-        (void)a;
-        (void)self;
-    }
-
     void configureServer()
     {
         App *a = &app;

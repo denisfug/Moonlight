@@ -47,6 +47,7 @@ public:
     HttpResponse get(const HttpRequest &req) override;
     HttpResponse post(const HttpRequest &req, const std::string &body) override;
     std::unique_ptr<HttpStream> openStream(const HttpRequest &req, std::string *error) override;
+    std::unique_ptr<HttpStream> openStreamPost(const HttpRequest &req, const std::string &body, std::string *error) override;
     bool supportsHttps() const override { return true; }
     std::string name() const override { return "moonlight-web"; }
 

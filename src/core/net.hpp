@@ -76,6 +76,12 @@ public:
         if (error) *error = "streaming nao suportado por " + name();
         return nullptr;
     }
+    // The same with a POST body.
+    virtual std::unique_ptr<HttpStream> openStreamPost(const HttpRequest &req, const std::string &body, std::string *error)
+    {
+        if (error) *error = "streaming nao suportado por " + name();
+        return nullptr;
+    }
     virtual bool supportsHttps() const = 0;
     virtual std::string name() const = 0;
 };

@@ -6,9 +6,11 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "platform/platform.hpp"
 #include "music/dsp.hpp"
+#include "music/ytaudio.hpp"
 
 namespace ml {
 
@@ -40,6 +42,9 @@ public:
     bool openStream(const std::string &url, HttpClient *http, std::string *error, bool live = true, int64_t durationMs = 0);
     // A file played by the platform's own engine (PC: FLAC, M4A, OGG...).
     bool openExternal(std::unique_ptr<VideoEngine> engine, const std::string &location, int64_t durationMs, std::string *error);
+    // A YouTube Music song arriving in memory. Can jump as soon as the point has arrived.
+    bool openMemory(std::shared_ptr<ytaudio::File> file, int64_t durationMs);
+    bool waiting() const { return waiting_.load(); }   // playing, but the sound has not arrived yet
     void tick();   // UI thread, once per frame: copies the external engine's position and state
     bool remote() const { return remote_; }
     bool live() const { return live_; }
@@ -72,6 +77,8 @@ private:
     Platform &platform_;
     std::string data_;
     bool live_ = false, remote_ = false;
+    std::shared_ptr<ytaudio::File> file_;
+    std::atomic<bool> waiting_{false};
     std::string streamUrl_, lastError_;
     HttpClient *http_ = nullptr;
     std::atomic<PlayState> state_{PlayState::Idle};
@@ -88,6 +95,8 @@ private:
 
     static void threadMain(void *self);
     void run();
+    void runMemory(AudioOut &out);
+    void emit(AudioOut &out, std::vector<float> &flt, std::vector<int16_t> &buf);   // DSP, then the speaker
     void joinThread();
 };
 
