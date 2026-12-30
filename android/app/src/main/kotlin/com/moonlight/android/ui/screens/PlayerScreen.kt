@@ -79,11 +79,6 @@ fun PlayerScreen(navController: NavController) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val page = maxHeight
             PlayerBackdrop(look, mood, p, Modifier.fillMaxSize())
-            if (clip != null && look.style != PlayerStyle.POSTER) {
-                ClipView(clip.video, s.isPlaying, Modifier.fillMaxSize())
-                // Mais fechado embaixo, onde ficam o nome e os botões.
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to p.base.copy(alpha = 0.30f), 0.45f to p.base.copy(alpha = 0.45f), 0.72f to p.base.copy(alpha = 0.88f), 1f to p.base.copy(alpha = 0.94f))))
-            }
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                 Hero(vm, s, look, p, page, scroll, clip,
                     onClose = { navController.popBackStack() }, onAdd = { adding = true },
@@ -110,7 +105,8 @@ private fun Hero(
 ) {
     val scope = rememberCoroutineScope()
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val poster = look.style == PlayerStyle.POSTER
+    // Com clipe, ele toma o lugar da capa e ocupa o topo da tela, como no Pôster.
+    val poster = look.style == PlayerStyle.POSTER || clip != null
     Box(Modifier.fillMaxWidth().heightIn(min = page)) {
         if (poster) Box(Modifier.fillMaxWidth().height(page * 0.62f)) {
             Cover(s.albumArtUri, s.title, Modifier.fillMaxSize(), LARGE)
@@ -131,7 +127,7 @@ private fun Hero(
                 TopButton(Icons.Filled.GraphicEq, "Equalizador e transição", look, p, onSound)
             }
             val coverMax = page * 0.42f
-            when (look.style) {
+            if (clip != null) Spacer(Modifier.height(page * 0.42f)) else when (look.style) {
                 PlayerStyle.POSTER -> Spacer(Modifier.height(page * 0.30f))
                 PlayerStyle.LYRICS -> Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     PlayerCover(s.albumArtUri, s.title, look.cover, s.isPlaying, Modifier.size(64.dp), CARD)

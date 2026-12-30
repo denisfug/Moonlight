@@ -61,7 +61,7 @@ object StatsFm {
         http.newCall(Request.Builder().url(url).header("User-Agent", "Moonlight/1.0 (+https://github.com/denisfug/Moonlight)").build()).execute().use { r ->
             when {
                 r.isSuccessful -> r.body?.string().orEmpty()
-                r.code == 404 -> throw IOException("não achei o usuário \"$user\" no stats.fm")
+                r.code == 404 -> throw IOException("não achei \"$user\" no stats.fm, ou o perfil esconde as mais ouvidas. Lá, em Privacidade, deixe as listas públicas")
                 r.code == 401 || r.code == 403 -> throw IOException("esse perfil está fechado. No stats.fm, deixe as estatísticas públicas em Privacidade")
                 else -> throw IOException("o stats.fm respondeu HTTP ${r.code}")
             }

@@ -252,7 +252,7 @@ if "[gosto]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
     for q in ("Tim Bernardes", "O Terno", "Rubel", "Marisa Monte", "Alee", "Matuê", "Liniker", "Coldplay", "Jorge e Mateus", "Djavan"):
         r = web("https://itunes.apple.com/search?" + urllib.parse.urlencode(dict(term=q, entity="musicVideo", country="BR", limit=25)))
         note("clipes", q, len(r.get("results", [])), sum(1 for x in r.get("results", []) if x.get("artistName") == q), r.get("erro"))
-    r = web("https://api.stats.fm/api/v1/users/saarine/top/tracks?range=lifetime&limit=2"); it = (r.get("items") or [{}])[0]
+    r = web("https://api.stats.fm/api/v1/users/martijn/top/tracks?range=lifetime&limit=2"); it = (r.get("items") or [{}])[0]
     note("stats.fm", list(r), list(it), list((it.get("track") or {})), r.get("erro"))
     adb("root"); time.sleep(4); adb("wait-for-device"); install(NEW); launch(); time.sleep(4); tap("Depois", tries=1); setup(); sh("am", "force-stop", PKG); time.sleep(1)
     now = int(time.time() * 1000); D = f"/data/data/{PKG}/databases/moonlight.db"; rows = []
@@ -263,16 +263,17 @@ if "[gosto]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
     open("/tmp/g.sql", "w").write("\n".join(rows)); adb("push", "/tmp/g.sql", "/data/local/tmp/g.sql")
     note("banco:", sh(f"sqlite3 {D} < /data/local/tmp/g.sql; sqlite3 {D} 'select count(*) from music_history_entry; select count(*) from library_item'")); sh(f"chown $(stat -c %u:%g /data/data/{PKG}) {D}*"); sh(f"restorecon -R /data/data/{PKG}/databases")
     for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): sh("settings", "put", "global", k, 1)
-    sh("svc", "wifi", "enable"); adb("logcat", "-c"); launch(); time.sleep(28); shot("1_musica"); note("musica:", texts(40))
+    sh("svc", "wifi", "enable"); adb("logcat", "-c"); launch(); time.sleep(25); shot("1_musica"); note("musica:", texts(40))
     tap("Para você"); time.sleep(4); shot("2_para_voce"); note("para voce:", texts(50)); swipe(1900, 500); swipe(1900, 500); swipe(1900, 500); time.sleep(1); shot("3_para_voce_fim"); note(texts(50))
     launch(); tap("Música", last=True); find("Feitas para você"); 
     for n in nodes():
         if (n.get("text") or "").startswith("Mix "): note("abrindo", n.get("text")); tap(n.get("text")); break
     time.sleep(3); shot("4_mix"); swipe(1900, 500); time.sleep(1); note("mix:", texts(40)); back()
-    launch(); tap("Música", last=True); swipe(600, 1900); swipe(600, 1900); tap("Aleatório"); time.sleep(16); shot("5_player_clipe"); note("player:", texts(12)); time.sleep(6); shot("6_player_clipe2"); swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("7_fila"); note("fila:", texts(40)); back()
+    launch(); tap("Música", last=True); swipe(600, 1900); swipe(600, 1900); tap("Aleatório"); time.sleep(9); shot("5_player_clipe"); note("player:", texts(12)); time.sleep(4); shot("6_player_clipe2"); swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("7_fila"); note("fila:", texts(40)); back()
     launch(); tap("Filmes", last=True); time.sleep(16); shot("8_filmes"); swipe(1700, 700); time.sleep(3); shot("9_filmes2"); note("filmes:", texts(50))
     launch(); tap("Conta", last=True); find("stats.fm"); tap("stats.fm"); time.sleep(2); f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
-    if f: x1, y1, x2, y2 = map(int, re.findall(r"\d+", f[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); sh("input", "text", "stats.fm/saarine"); back(); tap("Ligar"); time.sleep(8); shot("10_statsfm"); note("statsfm:", len(texts(60)))
+    if f: x1, y1, x2, y2 = map(int, re.findall(r"\d+", f[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); sh("input", "text", "stats.fm/martijn"); back(); tap("Ligar"); time.sleep(9); shot("10_statsfm"); note("statsfm linhas:", len(texts(60)))
+    launch(); tap("Música", last=True); tap("Para você"); tap("Outras"); time.sleep(20); swipe(1900, 400); swipe(1900, 400); swipe(1900, 400); time.sleep(1); shot("11_fontes"); note("fontes:", texts(60)[-10:])
     raw = adb("logcat", "-d"); i = raw.find("FATAL EXCEPTION"); note("CAIU" if i > 0 else "sem quedas", raw[i:i + 3000] if i > 0 else ""); note([l[31:300] for l in raw.splitlines() if re.search(r"Moonlight|ClipView", l)][:15])
     raise SystemExit
 

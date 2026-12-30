@@ -63,7 +63,7 @@ fun ForYouScreen(nav: NavController) {
             }
         }
         if (page.ready.isNotEmpty()) {
-            item { SectionTitle("Playlists prontas com seus artistas", side.padding(top = 10.dp)) }
+            item { SectionTitle("Com seus artistas", side.padding(top = 10.dp)) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(page.ready, key = { it.id }) { p -> DiscoverCard(p.title, p.subtitle.replace(" • ", " · "), p.cover, null) { nav.openCard(p.card()) } }
