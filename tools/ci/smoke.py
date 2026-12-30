@@ -264,6 +264,15 @@ if "[caos]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
         f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
         if f: x1, y1, x2, y2 = map(int, re.findall(r"\d+", f[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); time.sleep(1)
         else: note("sem campo de busca")
+    def song(tag):
+        launch(); tap("Buscar", last=True); time.sleep(2); tapfield(); sh("input", "text", "recomecar%stim%sbernardes"); sh("input", "keyevent", 66); time.sleep(9); adb("logcat", "-c")
+        if tap("Recomeçar", tries=3): time.sleep(20); shot("tocando_" + tag); busy_queue(); note(tag, "tempo:", [t for t in texts(40) if re.fullmatch(r"\d+:\d\d", t)])
+        note(tag, "erros:", [l[30:330] for l in adb("logcat", "-d").splitlines() if re.search(r"Playback error|Caused by|IOException|Moonlight", l)][:14])
+    if "[audio]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+        install("/tmp/ultima.apk"); clean(); song("antes"); install(NEW); clean(); song("nova")
+        swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("vibe"); note("vibe sozinha:", texts(40))
+        if tap("Seguir na vibe desta música", tries=2): time.sleep(8); shot("vibe2"); note("vibe pedida:", texts(40))
+        raise SystemExit
     # O que mudou nesta versão, primeiro
     install(NEW); clean(); adb("logcat", "-c")
     tap("Música", last=True); tap("Música", last=True); shot("musica"); note(texts(30))

@@ -92,7 +92,7 @@ class MoonlightPlaybackService : MediaSessionService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 retries = 0
                 mediaItem?.let { heard[it.mediaId] = Vibe.song(it.mediaMetadata.title?.toString().orEmpty()) }
-                if (player.isPlaying) keepQueueGoing()
+                if (player.playWhenReady) keepQueueGoing()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
