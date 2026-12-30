@@ -40,6 +40,9 @@ fun rememberClip(on: Boolean, title: String, artist: String): Clip? {
     }.value
 }
 
+/** Muitas prévias abrem em tela preta. */
+private const val START = 3_000L
+
 /** Vídeo mudo em repetição, cortado para preencher. Qualquer falha some com ele e a capa continua. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
@@ -47,6 +50,7 @@ fun ClipView(url: String, playing: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var shown by remember(url) { mutableStateOf(false) }
+    var started by remember(url) { mutableStateOf(false) }   // até a música tocar, fica a capa
     var front by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     val frame = remember(url) { AspectRatioFrameLayout(context).apply { resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM } }
     val player = remember(url) {
@@ -62,10 +66,10 @@ fun ClipView(url: String, playing: Boolean, modifier: Modifier = Modifier) {
             addListener(object : Player.Listener {
                 override fun onRenderedFirstFrame() { shown = true }
                 override fun onVideoSizeChanged(v: VideoSize) { if (v.height > 0) frame.setAspectRatio(v.width * v.pixelWidthHeightRatio / v.height) }
-                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) seekTo(0) }
+                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) seekTo(START) }
                 override fun onPlayerError(error: PlaybackException) { shown = false }
             })
-            setMediaItem(MediaItem.fromUri(url)); prepare()
+            setMediaItem(MediaItem.fromUri(url), START); prepare()
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
@@ -74,7 +78,7 @@ fun ClipView(url: String, playing: Boolean, modifier: Modifier = Modifier) {
         owner.lifecycle.addObserver(o)
         onDispose { owner.lifecycle.removeObserver(o) }
     }
-    LaunchedEffect(player, playing, front) { player.playWhenReady = playing && front }
-    val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(600), label = "clipe")
+    LaunchedEffect(player, playing, front) { player.playWhenReady = playing && front; if (playing) started = true }
+    val alpha by animateFloatAsState(if (shown && started) 1f else 0f, tween(600), label = "clipe")
     key(url) { AndroidView({ frame }, modifier.clipToBounds().graphicsLayer { this.alpha = alpha.coerceIn(0f, 1f) }) }
 }
