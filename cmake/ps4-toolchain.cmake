@@ -1,5 +1,5 @@
 # CMake toolchain for the PS4 (OpenOrbis). Usage:
-#   OO_PS4_TOOLCHAIN=/path/oosdk [GOLDHEN_SDK=/path/GoldHEN_Plugins_SDK] \
+#   OO_PS4_TOOLCHAIN=/path/oosdk \
 #   cmake -B build-ps4 -DCMAKE_TOOLCHAIN_FILE=cmake/ps4-toolchain.cmake && cmake --build build-ps4
 # Produces build-ps4/moonlight (ELF). tools/make_pkg.sh turns it into eboot.bin + fake PKG.
 set(CMAKE_SYSTEM_NAME Generic)
@@ -44,10 +44,5 @@ set(CMAKE_C_FLAGS_INIT "${ML_PS4_BASE} ${ML_PS4_SYS}")
 set(CMAKE_CXX_FLAGS_INIT "${ML_PS4_BASE} -nostdinc++ -isystem ${LIBCXX}/include/c++/v1 ${ML_PS4_SYS}")
 
 set(ML_PS4_LIBS "-lc++ -lc++abi -lm -lc -lkernel -lSceVideoOut -lSceAudioOut -lScePad -lSceUserService -lSceSysmodule -lSceSystemService -lSceAvPlayer -lSceImeDialog -lSceCommonDialog -lSceNet -lSceNetCtl -lSceRandom")
-set(ML_GOLDHEN "")
-if(DEFINED ENV{GOLDHEN_SDK} AND EXISTS "$ENV{GOLDHEN_SDK}/libGoldHEN_Hook.a")
-    set(ML_GOLDHEN "-L$ENV{GOLDHEN_SDK} -lGoldHEN_Hook")
-    set(ML_GOLDHEN_INCLUDE "$ENV{GOLDHEN_SDK}/include" CACHE PATH "" FORCE)
-endif()
 set(CMAKE_CXX_LINK_EXECUTABLE
-    "${ML_LLD} <OBJECTS> -o <TARGET> -m elf_x86_64 -pie --script ${ML_ROOT}/toolchain/link_ps4.x --eh-frame-hdr --allow-shlib-undefined -L${LIBCXX}/lib -L${OO}/lib --start-group <LINK_LIBRARIES> ${ML_GOLDHEN} ${ML_PS4_LIBS} --end-group ${OO}/lib/crt1.o")
+    "${ML_LLD} <OBJECTS> -o <TARGET> -m elf_x86_64 -pie --script ${ML_ROOT}/toolchain/link_ps4.x --eh-frame-hdr --allow-shlib-undefined -L${LIBCXX}/lib -L${OO}/lib --start-group <LINK_LIBRARIES> ${ML_PS4_LIBS} --end-group ${OO}/lib/crt1.o")

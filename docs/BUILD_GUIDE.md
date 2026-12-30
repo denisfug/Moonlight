@@ -26,12 +26,10 @@ Requisitos:
 - OpenOrbis PS4 Toolchain (`OO_PS4_TOOLCHAIN`), com `bin/linux/{create-fself,create-gp4,PkgTool.Core}`
   e `src/modules/{libc.prx,libSceFios2.prx,right.sprx}`.
 - clang/lld 18 (testado com Ubuntu clang 18.1.3).
-- GoldHEN Plugins SDK compilado (`GOLDHEN_SDK`, com `libGoldHEN_Hook.a`) — opcional; sem ele o app não lê pendrive.
 - Git + acesso ao GitHub (para baixar o LLVM uma vez).
 
 ```bash
 export OO_PS4_TOOLCHAIN=/caminho/oosdk
-export GOLDHEN_SDK=/caminho/GoldHEN_Plugins_SDK
 toolchain/build-libcxx.sh                       # uma vez: gera toolchain/libcxx
 cmake -B build-ps4 -DCMAKE_TOOLCHAIN_FILE=cmake/ps4-toolchain.cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build-ps4 -j

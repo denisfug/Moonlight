@@ -32,3 +32,5 @@ fontes Outfit e Bricolage Grotesque (OFL-1.1). O instalador do Windows inclui o 
 ## PS4 (`src/`)
 
 Mbed TLS (Apache-2.0), minimp3 (CC0), stb (domínio público), qrcodegen (MIT), libwebp (BSD-3-Clause), fontes Outfit e Bricolage Grotesque (OFL-1.1), compilado com o OpenOrbis.
+
+- **GoldHEN Plugins SDK** (MIT, © 2022 GoldHEN): trecho em `third_party/goldhen`, que dá acesso a `/data` e ao pendrive no PS4.

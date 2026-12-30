@@ -79,6 +79,7 @@ struct Settings {
 
 class App {
 public:
+    static const char *lastStep();   // where the start is now, for the console notice
     explicit App(Platform &p);
     ~App();
     bool init(std::string *error);   // fonts + data; false = fatal
@@ -274,7 +275,6 @@ private:
     void serviceRemote();
     // Start-up diagnostics (see setNetTrace): last risky step in <data>/startup.txt.
     void crumb(const std::string &step);
-    static const char *lastStep();   // where the start is now, for the console notice
     std::string crashedAt_;      // step the previous run stopped at ("" = closed normally)
     struct Seed { std::string url, mark; };
     std::vector<Seed> seeds_;    // sources still to add on the first start

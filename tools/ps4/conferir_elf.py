@@ -18,6 +18,7 @@ for f in re.split(r"\n(?=[0-9a-f]{8,} <)", dis):
 nm = subprocess.run([tool("nm"), elf], capture_output=True, text=True).stdout
 for name in ("floorf", "log", "exp", "sin", "cos", "pow", "round", "time", "strtod", "vfprintf"):
     if re.search(rf" [Ww] {name}$", nm, re.M) and name not in ("",): bad.append(f"{name} é uma versão provisória")
+if " sys_sdk_jailbreak" not in nm: bad.append("sem o acesso a /data e ao pendrive (GoldHEN)")
 if re.search(r"_GLOBAL__sub_I", nm): bad.append("tem construtor estático")
 und = [l.split()[-1] for l in subprocess.run([tool("nm"), "-u", elf], capture_output=True, text=True).stdout.splitlines()]
 libs = " ".join(und); odd = [u for u in und if not u.startswith(("sce", "_sce"))]
