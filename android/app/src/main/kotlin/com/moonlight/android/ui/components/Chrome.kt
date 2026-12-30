@@ -100,7 +100,9 @@ private fun TabRow(route: String?, glass: Boolean, onTab: (String) -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     var finger by remember { mutableFloatStateOf(0f) }
     fun spotNow() = if (dragging) finger else at.value
+    // A mola passa do ponto (1,03 ou -0,03). No tamanho é o charme; numa cor, o Android recusa e o app fecha.
     val grow by animateFloatAsState(if (dragging) 1f else 0f, spring(0.6f, 500f), label = "pilula")
+    val fade by remember { derivedStateOf { grow.coerceIn(0f, 1f) } }
     val open by rememberUpdatedState(onTab)
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(here, dragging) { if (here >= 0 && !dragging) at.animateTo(here.toFloat(), spring(0.72f, 420f)) }
@@ -122,7 +124,7 @@ private fun TabRow(route: String?, glass: Boolean, onTab: (String) -> Unit) {
             Modifier.offset { with(density) { IntOffset((cell * spotNow() + (cell - 46.dp) / 2).roundToPx(), 9.dp.roundToPx()) } }
                 .graphicsLayer { scaleX = 1f + 0.34f * grow; scaleY = 1f + 0.3f * grow }
                 .size(46.dp, 28.dp).clip(PillShape)
-                .background(Yellow.copy(alpha = if (glass) 1f - 0.35f * grow else 1f)).border(2.dp, OnColor, PillShape)
+                .background(Yellow.copy(alpha = if (glass) 1f - 0.35f * fade else 1f)).border(2.dp, OnColor, PillShape)
         )
         Row(Modifier.fillMaxSize()) {
             tabs.forEachIndexed { i, t ->

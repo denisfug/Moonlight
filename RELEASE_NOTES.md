@@ -1,3 +1,4 @@
+- Corrigido: o app fechava ao arrastar a barra de baixo com o visual de vidro
 - Aleatório novo: toca a lista inteira, espalha os artistas e deixa por último o que você acabou de ouvir
 - Depois da música que você escolheu vêm outras na mesma vibe, e não outras versões dela
 - No player, "Seguir na vibe desta música" troca o que vem a seguir

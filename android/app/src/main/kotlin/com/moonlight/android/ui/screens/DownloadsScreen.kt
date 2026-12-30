@@ -56,7 +56,15 @@ fun DownloadsScreen(navController: NavController) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         BackHeader("Baixados", { navController.popBackStack() })
-        val list = films ?: return@Column
+        films?.let { DownloadsBody(it, wifi, navController) { w -> wifi = w } }
+    }
+}
+
+@Composable
+private fun DownloadsBody(list: List<Film>, wifi: Boolean, navController: NavController, onWifi: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val used = list.sumOf { it.bytes }
         RetroCard(Modifier.fillMaxWidth(), fill = Yellow) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -73,7 +81,7 @@ fun DownloadsScreen(navController: NavController) {
         SectionTitle("Ajustes")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Baixar só no Wi-Fi", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Switch(wifi, { wifi = it; Films.setWifiOnly(context, it) })
+            Switch(wifi, { onWifi(it); Films.setWifiOnly(context, it) })
         }
         RetroButton("Economia de energia do celular", {
             runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }

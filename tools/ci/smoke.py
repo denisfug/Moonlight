@@ -255,10 +255,15 @@ if "[caos]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
         return bool(bad)
     def busy_queue():
         d = sh("dumpsys", "media_session"); m = re.search(PKG + r".*?(state=PlaybackState.*?)\n.*?(description=[^\n]*)", d, re.S); note("  sessao:", m.groups() if m else "-")
-    for apk, name in (("/tmp/ultima.apk", "antes"), (NEW, "nova")):
+    def clean():
+        for p in (PKG, "com.android.settings", "com.google.android.googlequicksearchbox"): sh("am", "force-stop", p)
+        sh("cmd", "statusbar", "collapse"); launch(); time.sleep(3)
+        for b in ("Depois", "Fechar"): tap(b, tries=1)
+        time.sleep(1)
+    for apk, name in ((NEW, "nova"),):
         if not os.path.exists(apk): continue
         for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): sh("settings", "put", "global", k, 1)
-        install(apk); setup(); adb("logcat", "-c"); launch(); tap("Depois", tries=2); launch()
+        install(apk); clean(); setup(); adb("logcat", "-c"); clean()
         for glass in ("Líquida", "Desfocada"):
             launch(); tap("Conta", last=True); find("Tema, barra e abertura"); tap("Tema, barra e abertura"); time.sleep(1); find(glass); tap(glass); back()
             tap("Música", last=True); find("Primeira Volta"); tap("Primeira Volta"); time.sleep(3)
@@ -276,12 +281,13 @@ if "[caos]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
             for i in range(40): sh("input", "swipe", 130 + 200 * (i % 5), 2230, 950 - 200 * (i % 4), 2230, 90 + 40 * (i % 5))
             for i in range(60): sh("input", "tap", 130 + 200 * ((i * 3) % 5), 2230)
             time.sleep(2); dead(f"{name} {glass} barra")
-        for seed in (7, 21, 99):
-            launch(); out = adb("shell", "monkey", "-p", PKG, "-s", str(seed), "--throttle", "60", "--pct-syskeys", "0", "--pct-appswitch", "0", "--pct-anyevent", "0", "--pct-touch", "45", "--pct-motion", "40", "--pct-nav", "0", "--pct-majornav", "0", "--pct-trackball", "0", "--pct-pinchzoom", "15", "--ignore-security-exceptions", "1500")
+        for seed in (7, 21, 99, 5, 1234):
+            clean(); out = adb("shell", "monkey", "-p", PKG, "-s", str(seed), "--throttle", "60", "--pct-syskeys", "0", "--pct-appswitch", "0", "--pct-anyevent", "0", "--pct-touch", "45", "--pct-motion", "40", "--pct-nav", "0", "--pct-majornav", "0", "--pct-trackball", "0", "--pct-pinchzoom", "15", "--ignore-security-exceptions", "1500")
             note(name, "macaco", seed, out.strip().splitlines()[-1:] , "CAIU" if dead(f"{name} macaco {seed}") else "ok")
     # O que mudou nesta versão
-    install(NEW); launch(); tap("Depois", tries=2); launch(); shot("musica"); note(texts(30))
-    if tap("Sua retrospectiva", tries=2): shot("retrospectiva"); note(texts(12)); back()
+    clean(); tap("Música", last=True); shot("musica"); note(texts(30))
+    if tap("Sua retrospectiva", tries=2): shot("retrospectiva"); note("recap:", texts(12)); dead("retrospectiva"); back()
+    tap("Conta", last=True); find("Baixados"); tap("Baixados"); time.sleep(2); shot("baixados"); dead("baixados"); back(); tap("Música", last=True)
     tap("Embaralhar"); time.sleep(4); swipe(1900, 500); swipe(1900, 700); shot("fila"); note("fila:", texts(40)); back()
     tap("Buscar", last=True); tap("Música, artista", tries=2); sh("input", "text", "recomecar%stim%sbernardes"); sh("input", "keyevent", 66); time.sleep(9); shot("busca"); note(texts(20))
     if tap("Recomeçar", tries=3): time.sleep(14); shot("tocando"); swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("vibe"); note("vibe:", texts(40)); busy_queue()

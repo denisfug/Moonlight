@@ -38,7 +38,6 @@ private fun times(n: Int) = if (n == 1) "1 vez" else "$n vezes"
 fun RecapScreen(navController: NavController) {
     val context = LocalContext.current
     val dao = remember { MoonlightDatabase.get(context).musicHistoryDao() }
-    val pbVm = playbackViewModel()
     val spans = remember { RecapSeason.now() }
     var pick by rememberSaveable { mutableIntStateOf(0) }
     val span = spans.getOrNull(pick)
@@ -49,13 +48,22 @@ fun RecapScreen(navController: NavController) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         BackHeader(if (span == null) "Retrospectiva" else "Retrospectiva de ${span.name}", { navController.popBackStack() })
-        if (span == null) { EmptyCard("Volta no fim do mês", "A retrospectiva aparece nos últimos dias de cada mês. Na virada do ano vem a do ano inteiro.", "Voltar", Icons.Filled.ArrowBack) { navController.popBackStack() }; return@Column }
+        if (span == null) { EmptyCard("Volta no fim do mês", "A retrospectiva aparece nos últimos dias de cada mês. Na virada do ano vem a do ano inteiro.", "Voltar", Icons.Filled.ArrowBack) { navController.popBackStack() } }
         if (spans.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { spans.forEachIndexed { i, s -> Choice(s.label, pick == i, Modifier.weight(1f)) { pick = i } } }
-        val r = recap ?: return@Column
+        // Sem "return@Column": sair do meio de um Column desmonta a árvore do Compose e fecha o app.
+        val r = recap
+        if (span != null && r != null) RecapBody(r, span.name, navController)
+    }
+}
+
+@Composable
+private fun RecapBody(r: Recap, name: String, navController: NavController) {
+    val context = LocalContext.current
+    val pbVm = playbackViewModel()
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (r.totals.plays == 0) {
             EmptyCard("Ainda não tem nada aqui", "Ouça algumas músicas e elas aparecem nesta tela.", "Buscar música", Icons.Filled.Search) { navController.navigate("search") }
-            return@Column
-        }
+        } else {
         RetroCard(Modifier.fillMaxWidth(), fill = Yellow) {
             Column(Modifier.padding(20.dp)) {
                 Text(time(r.totals.ms), style = MaterialTheme.typography.displaySmall, color = OnColor)
@@ -84,10 +92,11 @@ fun RecapScreen(navController: NavController) {
         Spacer(Modifier.height(4.dp))
         RetroButton("Compartilhar", {
             val text = buildString {
-                appendLine("Minha retrospectiva de ${span.name} no Moonlight"); appendLine("${time(r.totals.ms)} de música")
+                appendLine("Minha retrospectiva de $name no Moonlight"); appendLine("${time(r.totals.ms)} de música")
                 r.songs.take(5).forEachIndexed { i, t -> appendLine("${i + 1}. ${t.title}, ${t.artist}") }
             }
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
         }, Modifier.fillMaxWidth(), Icons.Filled.Share, Periwinkle)
+        }
     }
 }
