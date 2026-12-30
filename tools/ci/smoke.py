@@ -260,6 +260,20 @@ if "[caos]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
         sh("cmd", "statusbar", "collapse"); launch(); time.sleep(3)
         for b in ("Depois", "Fechar"): tap(b, tries=1)
         time.sleep(1)
+    def tapfield():
+        f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
+        if f: x1, y1, x2, y2 = map(int, re.findall(r"\d+", f[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); time.sleep(1)
+        else: note("sem campo de busca")
+    # O que mudou nesta versão, primeiro
+    install(NEW); clean(); adb("logcat", "-c")
+    tap("Música", last=True); tap("Música", last=True); shot("musica"); note(texts(30))
+    if tap("Sua retrospectiva", tries=2): shot("retrospectiva"); note("recap:", texts(12)); dead("retrospectiva"); back()
+    tap("Conta", last=True); find("Baixados"); tap("Baixados"); time.sleep(2); shot("baixados"); dead("baixados"); back(); tap("Música", last=True)
+    launch(); tap("Música", last=True); tap("Embaralhar"); time.sleep(4); swipe(1900, 500); swipe(1900, 700); shot("fila"); note("fila:", texts(40)); back(); time.sleep(1); shot("volta")
+    launch(); tap("Buscar", last=True); time.sleep(2); note("tela busca:", texts(12)); tapfield(); sh("input", "text", "recomecar%stim%sbernardes"); sh("input", "keyevent", 66); time.sleep(9); shot("busca"); note(texts(20))
+    if tap("Recomeçar", tries=3): time.sleep(14); shot("tocando"); swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("vibe"); note("vibe:", texts(40)); busy_queue()
+    sh("am", "crash", PKG); time.sleep(3); launch(); time.sleep(4); shot("aviso"); note("aviso:", texts(14)); note("fim", dead("fim"))
+    if "[rapido]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout: raise SystemExit
     for apk, name in ((NEW, "nova"),):
         if not os.path.exists(apk): continue
         for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): sh("settings", "put", "global", k, 1)
@@ -284,14 +298,7 @@ if "[caos]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
         for seed in (7, 21, 99, 5, 1234):
             clean(); out = adb("shell", "monkey", "-p", PKG, "-s", str(seed), "--throttle", "60", "--pct-syskeys", "0", "--pct-appswitch", "0", "--pct-anyevent", "0", "--pct-touch", "45", "--pct-motion", "40", "--pct-nav", "0", "--pct-majornav", "0", "--pct-trackball", "0", "--pct-pinchzoom", "15", "--ignore-security-exceptions", "1500")
             note(name, "macaco", seed, out.strip().splitlines()[-1:] , "CAIU" if dead(f"{name} macaco {seed}") else "ok")
-    # O que mudou nesta versão
-    clean(); tap("Música", last=True); shot("musica"); note(texts(30))
-    if tap("Sua retrospectiva", tries=2): shot("retrospectiva"); note("recap:", texts(12)); dead("retrospectiva"); back()
-    tap("Conta", last=True); find("Baixados"); tap("Baixados"); time.sleep(2); shot("baixados"); dead("baixados"); back(); tap("Música", last=True)
-    tap("Embaralhar"); time.sleep(4); swipe(1900, 500); swipe(1900, 700); shot("fila"); note("fila:", texts(40)); back()
-    tap("Buscar", last=True); tap("Música, artista", tries=2); sh("input", "text", "recomecar%stim%sbernardes"); sh("input", "keyevent", 66); time.sleep(9); shot("busca"); note(texts(20))
-    if tap("Recomeçar", tries=3): time.sleep(14); shot("tocando"); swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("vibe"); note("vibe:", texts(40)); busy_queue()
-    sh("am", "crash", PKG); time.sleep(3); launch(); time.sleep(4); shot("aviso"); note("aviso:", texts(14)); note("fim", dead("fim")); raise SystemExit
+    raise SystemExit
 
 if "[queda]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     # O que ficou registrado de uma queda na versão antiga aparece na nova; e a barra se acalma sozinha.
