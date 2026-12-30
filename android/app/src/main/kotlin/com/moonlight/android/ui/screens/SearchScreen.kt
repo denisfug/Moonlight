@@ -75,7 +75,9 @@ fun SearchScreen(navController: NavController) {
                 meta = if (t.durationMs > 0) formatMs(t.durationMs) else null,
                 modifier = Modifier,
                 onClick = {
-                    pbVm.playQueue(s.results.map { it.toMediaItem() }, i)
+                    // O resto da busca é a mesma música em outras versões: depois dela vêm as parecidas (o serviço acrescenta).
+                    pbVm.setShuffleEnabled(false)
+                    pbVm.playQueue(listOf(t.toMediaItem()))
                     navController.navigate("player")
                 }
             ) { IconButton(onClick = { adding = t }) { Icon(Icons.Filled.PlaylistAdd, "Adicionar à playlist") } }

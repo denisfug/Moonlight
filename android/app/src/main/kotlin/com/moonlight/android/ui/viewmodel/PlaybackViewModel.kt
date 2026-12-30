@@ -12,6 +12,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.moonlight.android.data.online.OnlineTrack
+import com.moonlight.android.data.online.Vibe
 import com.moonlight.android.service.MoonlightPlaybackService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -87,13 +88,19 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private var cleared = false
+    private var tries = 0
     private fun connectController() {
         val ctx = getApplication<Application>().applicationContext
         val token = SessionToken(ctx,
             ComponentName(ctx, MoonlightPlaybackService::class.java))
         controllerFuture = MediaController.Builder(ctx, token).buildAsync()
         controllerFuture!!.addListener({
-            controller = controllerFuture!!.get()
+            // Cancelada (app fechando) ou recusada pelo sistema: tentar de novo, nunca derrubar o app.
+            controller = runCatching { controllerFuture!!.get() }.getOrElse {
+                if (!cleared && tries++ < 3) viewModelScope.launch { delay(800); connectController() }
+                null
+            }
             controller?.addListener(playerListener)
             controller?.let { c ->
                 val m = c.mediaMetadata
@@ -232,6 +239,27 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private val _finding = MutableStateFlow(false)
+    val finding: StateFlow<Boolean> = _finding
+
+    /** Troca o que vem depois da atual por músicas na mesma vibe dela. */
+    fun playSimilar() {
+        val s = _state.value
+        if (_finding.value || !s.hasTrack || s.isRadio) return
+        _finding.value = true
+        viewModelScope.launch {
+            val list = Vibe.like(s.uri, s.title, s.artist, setOf(s.uri)).take(25)
+            _finding.value = false
+            val c = controller ?: return@launch
+            if (list.isEmpty()) { _state.value = _state.value.copy(error = "Não achei parecidas agora. Confira a internet."); return@launch }
+            if (c.currentMediaItem?.mediaId != s.uri) return@launch
+            c.shuffleModeEnabled = false
+            c.removeMediaItems(c.currentMediaItemIndex + 1, c.mediaItemCount)
+            c.addMediaItems(list.map { it.toMediaItem() })
+            queued = 0
+        }
+    }
+
     fun retry() = withController { it.prepare(); it.play() }
 
     private var hush = 0L
@@ -282,6 +310,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
 
     override fun onCleared() {
+        cleared = true
         controller?.removeListener(playerListener)
         MediaController.releaseFuture(controllerFuture ?: return)
     }

@@ -8,6 +8,7 @@ import com.moonlight.android.data.ListenBrainzApi
 import com.moonlight.android.data.MoonlightDatabase
 import com.moonlight.android.data.MusicHistoryEntry
 import com.moonlight.android.data.ScrobbleSettings
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,7 @@ class ListenLog(private val context: Context, private val player: Player, privat
     }
 
     private val dao = MoonlightDatabase.get(context).musicHistoryDao()
-    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> android.util.Log.w("Moonlight", "histórico", e) })
     private var now: Now? = null
 
     fun start() {

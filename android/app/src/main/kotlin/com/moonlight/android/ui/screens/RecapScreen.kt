@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.moonlight.android.data.MoonlightDatabase
+import com.moonlight.android.data.RecapSeason
 import com.moonlight.android.data.TopArtist
 import com.moonlight.android.data.TopSong
 import com.moonlight.android.data.Totals
@@ -24,16 +25,9 @@ import com.moonlight.android.ui.theme.Periwinkle
 import com.moonlight.android.ui.theme.Pink
 import com.moonlight.android.ui.theme.Yellow
 import com.moonlight.android.ui.viewmodel.playableItem
-import kotlinx.coroutines.launch
-import java.util.Calendar
 
 private class Recap(val totals: Totals, val songs: List<TopSong>, val artists: List<TopArtist>)
-private enum class Span(val label: String) { MONTH("Este mês"), YEAR("Este ano"), ALL("Sempre") }
-
-private fun Span.since(): Long = if (this == Span.ALL) 0 else Calendar.getInstance().apply {
-    if (this@since == Span.YEAR) set(Calendar.MONTH, 0)
-    set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
-}.timeInMillis
+private fun java.time.LocalDate.ms() = atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
 
 private fun time(ms: Long): String { val min = ms / 60_000; return if (min < 120) "$min min" else "${min / 60} horas" }
 private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
@@ -44,19 +38,19 @@ private fun times(n: Int) = if (n == 1) "1 vez" else "$n vezes"
 fun RecapScreen(navController: NavController) {
     val context = LocalContext.current
     val dao = remember { MoonlightDatabase.get(context).musicHistoryDao() }
-    val scope = rememberCoroutineScope()
     val pbVm = playbackViewModel()
-    var span by rememberSaveable { mutableStateOf(Span.YEAR) }
-    var turn by remember { mutableIntStateOf(0) }
-    var asking by remember { mutableStateOf(false) }
-    val recap by produceState<Recap?>(null, span, turn) { val s = span.since(); value = Recap(dao.totals(s), dao.topSongs(s), dao.topArtists(s)) }
+    val spans = remember { RecapSeason.now() }
+    var pick by rememberSaveable { mutableIntStateOf(0) }
+    val span = spans.getOrNull(pick)
+    val recap by produceState<Recap?>(null, span) { value = span?.let { s -> val a = s.from.ms(); val b = s.until.ms(); Recap(dao.totals(a, b), dao.topSongs(a, b), dao.topArtists(a, b)) } }
 
     Column(
         Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        BackHeader("Retrospectiva", { navController.popBackStack() })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Span.entries.forEach { s -> Choice(s.label, span == s, Modifier.weight(1f)) { span = s } } }
+        BackHeader(if (span == null) "Retrospectiva" else "Retrospectiva de ${span.name}", { navController.popBackStack() })
+        if (span == null) { EmptyCard("Volta no fim do mês", "A retrospectiva aparece nos últimos dias de cada mês. Na virada do ano vem a do ano inteiro.", "Voltar", Icons.Filled.ArrowBack) { navController.popBackStack() }; return@Column }
+        if (spans.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { spans.forEachIndexed { i, s -> Choice(s.label, pick == i, Modifier.weight(1f)) { pick = i } } }
         val r = recap ?: return@Column
         if (r.totals.plays == 0) {
             EmptyCard("Ainda não tem nada aqui", "Ouça algumas músicas e elas aparecem nesta tela.", "Buscar música", Icons.Filled.Search) { navController.navigate("search") }
@@ -90,16 +84,10 @@ fun RecapScreen(navController: NavController) {
         Spacer(Modifier.height(4.dp))
         RetroButton("Compartilhar", {
             val text = buildString {
-                appendLine("Minha retrospectiva no Moonlight (${span.label.lowercase()})"); appendLine("${time(r.totals.ms)} de música")
+                appendLine("Minha retrospectiva de ${span.name} no Moonlight"); appendLine("${time(r.totals.ms)} de música")
                 r.songs.take(5).forEachIndexed { i, t -> appendLine("${i + 1}. ${t.title}, ${t.artist}") }
             }
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
         }, Modifier.fillMaxWidth(), Icons.Filled.Share, Periwinkle)
-        TextButton({ asking = true }, Modifier.fillMaxWidth()) { Text("Apagar histórico") }
     }
-    if (asking) AlertDialog(
-        onDismissRequest = { asking = false }, title = { Text("Apagar o histórico?") }, text = { Text("A retrospectiva volta para o zero. Não dá para desfazer.") },
-        confirmButton = { TextButton({ asking = false; scope.launch { dao.clear(); turn++ } }) { Text("Apagar") } },
-        dismissButton = { TextButton({ asking = false }) { Text("Cancelar") } }
-    )
 }

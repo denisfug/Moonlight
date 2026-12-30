@@ -69,6 +69,15 @@ object OnlineMusic {
 
     private val locks = ConcurrentHashMap<String, Any>()
 
+    /** O código do YouTube é interpretado e desce muitos níveis: a pilha normal de uma thread estoura. */
+    private fun <T> roomy(work: () -> T): T {
+        var r: Result<T>? = null
+        val t = Thread(null, { r = runCatching(work) }, "youtube", 8L shl 20)
+        t.start()
+        try { t.join() } catch (e: InterruptedException) { throw java.io.InterruptedIOException("cancelado") }
+        return r!!.getOrThrow()
+    }
+
     /** Um pedido por faixa de cada vez: se o adiantado já está a caminho, quem chega espera por ele. */
     private fun link(match: Boolean, key: String): YtBridge.Audio = synchronized(locks.getOrPut(key) { Any() }) {
         val t0 = SystemClock.elapsedRealtime()
@@ -76,13 +85,16 @@ object OnlineMusic {
             YtBridge.searchSongs(key).firstOrNull()?.id ?: throw IOException("Não achei \"$key\" no YouTube Music")
         }
         audioCache[id]?.takeIf { System.currentTimeMillis() - it.at < TTL_MS }?.audio ?: run {
-            var a = YtBridge.audio(id)
             var tries = 1
-            while (!YtBridge.wholeFile(a) && tries < 5) {
-                tries++
-                YtBridge.newSession()
-                // Alterna os dois caminhos: recusado em um, costuma vir bom no outro.
-                a = if (tries % 2 == 0) runCatching { YtBridge.audioAgain(id) }.getOrElse { YtBridge.audio(id) } else YtBridge.audio(id)
+            val a = roomy {
+                var a = YtBridge.audio(id)
+                while (!YtBridge.wholeFile(a) && tries < 5) {
+                    tries++
+                    YtBridge.newSession()
+                    // Alterna os dois caminhos: recusado em um, costuma vir bom no outro.
+                    a = if (tries % 2 == 0) runCatching { YtBridge.audioAgain(id) }.getOrElse { YtBridge.audio(id) } else YtBridge.audio(id)
+                }
+                a
             }
             audioCache[id] = Cached(a, System.currentTimeMillis())
             Log.i("OnlineMusic", "link de $id em ${SystemClock.elapsedRealtime() - t0} ms, tentativas=$tries")
@@ -123,13 +135,14 @@ object OnlineMusic {
                 .build()
         } catch (e: IOException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Até estouro de pilha ou memória: um Error solto aqui o ExoPlayer repassa e o app fecha.
             throw IOException(friendly(e))
         }
     }
 }
 
-private fun friendly(e: Exception): String = when (e.javaClass.simpleName) {
+private fun friendly(e: Throwable): String = when (e.javaClass.simpleName) {
     "SignInConfirmNotBotException", "ReCaptchaException" ->
         "o YouTube bloqueou esta rede por um tempo. Troque entre Wi-Fi e dados móveis ou tente mais tarde."
     "GeographicRestrictionException" -> "esta música não está liberada no seu país."

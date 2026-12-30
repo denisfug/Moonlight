@@ -1,5 +1,5 @@
-- Barra de baixo refeita: arrastar o dedo nela não trava mais o app
-- O vidro da barra gasta bem menos memória e placa de vídeo
-- Se o app fechar sozinho, ele abre de novo com a barra lisa, e a aba Conta deixa copiar o motivo
-- Abrir o app com muitas músicas ficou mais leve
-- Biblioteca do Mochy agora entra por um arquivo seu, que fica só no seu celular
+- Aleatório novo: toca a lista inteira, espalha os artistas e deixa por último o que você acabou de ouvir
+- Depois da música que você escolheu vêm outras na mesma vibe, e não outras versões dela
+- No player, "Seguir na vibe desta música" troca o que vem a seguir
+- Retrospectiva só aparece no fim do mês, e na virada do ano vem a do ano inteiro
+- Se o app fechar sozinho, o motivo aparece na tela ao abrir de novo

@@ -23,10 +23,12 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.moonlight.android.R
 import com.moonlight.android.data.AppPrefs
 import com.moonlight.android.data.AudioFx
-import com.moonlight.android.data.online.MusicCatalog
+import com.moonlight.android.data.MoonlightDatabase
+import com.moonlight.android.data.online.Vibe
 import com.moonlight.android.data.online.OnlineMusic
 import com.moonlight.android.ui.viewmodel.toMediaItem
 import com.moonlight.android.ui.MainActivity
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,7 +46,8 @@ class MoonlightPlaybackService : MediaSessionService() {
     private lateinit var mediaSession: MediaSession
     private lateinit var fade: FadeEngine
     private lateinit var log: ListenLog
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // Um pedido que falha aqui nunca pode derrubar a música nem o app.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.w("Moonlight", "serviço", e) })
     private var retries = 0
     private var lastFail = 0L
     private var skipped = 0
@@ -55,6 +58,10 @@ class MoonlightPlaybackService : MediaSessionService() {
         AudioFx.attach(this, player.audioSessionId)
 
         scope.launch { OnlineMusic.warmUp() }
+        scope.launch {
+            val old = MoonlightDatabase.get(applicationContext).musicHistoryDao().since(System.currentTimeMillis() - 6 * 60 * 60 * 1000L)
+            old.forEach { heard.putIfAbsent(it.uri, Vibe.song(it.title)) }
+        }
         fade = FadeEngine(player, LoudnessReader(applicationContext, dataSource()), scope).also { it.start() }
         player.setShuffleOrder(QueueOrder())
         log = ListenLog(applicationContext, player, scope).also { it.start() }
@@ -82,7 +89,11 @@ class MoonlightPlaybackService : MediaSessionService() {
                 }
             }
 
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { retries = 0 }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                retries = 0
+                mediaItem?.let { heard[it.mediaId] = Vibe.song(it.mediaMetadata.title?.toString().orEmpty()) }
+                if (player.isPlaying) keepQueueGoing()
+            }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) { skipped = 0; keepQueueGoing(); prefetchNext() }
@@ -102,6 +113,12 @@ class MoonlightPlaybackService : MediaSessionService() {
             override fun setPlayWhenReady(playWhenReady: Boolean) { if (playWhenReady) play() else pause() }
             override fun getPlayWhenReady() = super.getPlayWhenReady() && !fade.hushing
             override fun isPlaying() = super.isPlaying() && !fade.hushing
+            override fun setMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) { super.setMediaItems(mediaItems, startIndex, startPositionMs); reshuffle() }
+            override fun setMediaItems(mediaItems: MutableList<MediaItem>, resetPosition: Boolean) { super.setMediaItems(mediaItems, resetPosition); reshuffle() }
+            override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) {
+                if (shuffleModeEnabled && !player.shuffleModeEnabled) reshuffle(true)
+                super.setShuffleModeEnabled(shuffleModeEnabled)
+            }
         }
         mediaSession = MediaSession.Builder(this, gentle)
             .setSessionActivity(open)
@@ -126,18 +143,47 @@ class MoonlightPlaybackService : MediaSessionService() {
         if (i != C.INDEX_UNSET) player.getMediaItemAt(i).mediaId.let { scope.launch { OnlineMusic.prefetch(it) } }
     }
 
-    /** Última música online da fila: acrescenta parecidas, para o som (e a transição) não acabar. */
-    private var radioFor: String? = null
+    /** O que tocou nas últimas horas: vai para o fim do aleatório e fica fora das parecidas. mediaId → nome limpo. */
+    private val heard = LinkedHashMap<String, String>()
+
+    /** Sorteia de novo a partir da atual. Nada fica para trás: todas as outras vêm depois. */
+    private fun reshuffle(force: Boolean = false) {
+        val n = player.mediaItemCount
+        if (n < 2 || !(force || player.shuffleModeEnabled)) return
+        val items = (0 until n).map { player.getMediaItemAt(it) }
+        player.setShuffleOrder(QueueOrder(QueueOrder.smart(items.map { it.mediaMetadata.artist?.toString().orEmpty() }, player.currentMediaItemIndex, { items[it].mediaId in heard })))
+    }
+
+    /** Quantas ainda vêm, contando no máximo até [max]. */
+    private fun left(max: Int): Int {
+        val t = player.currentTimeline
+        var i = player.currentMediaItemIndex
+        for (n in 0 until max) { i = if (t.isEmpty) C.INDEX_UNSET else t.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled); if (i == C.INDEX_UNSET) return n }
+        return max
+    }
+
+    /** Fila no fim: acrescenta músicas na mesma vibe da atual, para o som (e a transição) não acabar. */
+    private var looking = false
     private fun keepQueueGoing() {
-        val uri = player.currentMediaItem?.mediaId ?: return
-        if (player.hasNextMediaItem() || player.repeatMode != Player.REPEAT_MODE_OFF || !OnlineMusic.isOnline(uri) || radioFor == uri) return
-        val id = OnlineMusic.videoIdOf(uri) ?: return
-        radioFor = uri
+        val item = player.currentMediaItem ?: return
+        val m = item.mediaMetadata
+        val artist = m.artist?.toString().orEmpty()
+        if (looking || player.repeatMode != Player.REPEAT_MODE_OFF || player.isCurrentMediaItemLive || artist.startsWith("Ao vivo") || left(2) >= 2) return
+        looking = true
         scope.launch {
-            val more = runCatching { MusicCatalog.radio(id) }.getOrNull().orEmpty()
-            val have = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
-            if (player.currentMediaItem?.mediaId == uri)
-                player.addMediaItems(more.filter { it.uri !in have }.take(25).map { it.toMediaItem() })
+            try {
+                val have = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+                val more = Vibe.like(item.mediaId, m.title?.toString().orEmpty(), artist, have.map { it.mediaId }.toSet() + heard.keys,
+                    have.map { Vibe.song(it.mediaMetadata.title?.toString().orEmpty()) }.toSet() + heard.values).take(20)
+                if (more.isEmpty() || player.currentMediaItem?.mediaId != item.mediaId) return@launch
+                val t = player.currentTimeline
+                val order = generateSequence(t.getFirstWindowIndex(true)) { i -> t.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true) }.takeWhile { it != C.INDEX_UNSET }.toList()
+                val n = player.mediaItemCount
+                player.addMediaItems(more.map { it.toMediaItem() })
+                // No aleatório elas também entram no fim, da mais parecida para a menos.
+                if (order.size == n) player.setShuffleOrder(QueueOrder(order + (n until n + more.size)))
+                prefetchNext()
+            } finally { looking = false }
         }
     }
 

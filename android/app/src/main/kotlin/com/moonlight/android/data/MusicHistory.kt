@@ -30,7 +30,7 @@ data class TopArtist(val artist: String, val cover: String?, val plays: Int, val
 data class Totals(val plays: Int, val songs: Int, val artists: Int, val ms: Long)
 
 /** Conta como ouvida a partir de 30 segundos, a mesma régua dos outros serviços. Rádio ao vivo não é música nem artista. */
-private const val HEARD = "playedAt >= :since AND (listenedMs >= 30000 OR listenedMs = -1) AND artist NOT LIKE 'Ao vivo%'"
+private const val HEARD = "playedAt >= :since AND playedAt < :until AND (listenedMs >= 30000 OR listenedMs = -1) AND artist NOT LIKE 'Ao vivo%'"
 
 @Dao
 interface MusicHistoryDao {
@@ -41,13 +41,16 @@ interface MusicHistoryDao {
     suspend fun setListened(id: Long, ms: Long)
 
     @Query("SELECT title, artist, MAX(uri) AS uri, MAX(albumArtUri) AS cover, COUNT(*) AS plays, SUM(MAX(listenedMs, 0)) AS ms FROM music_history_entry WHERE $HEARD GROUP BY title, artist ORDER BY plays DESC, ms DESC LIMIT 10")
-    suspend fun topSongs(since: Long): List<TopSong>
+    suspend fun topSongs(since: Long, until: Long): List<TopSong>
 
     @Query("SELECT artist, MAX(albumArtUri) AS cover, COUNT(*) AS plays, SUM(MAX(listenedMs, 0)) AS ms FROM music_history_entry WHERE $HEARD AND artist != '' GROUP BY artist ORDER BY plays DESC, ms DESC LIMIT 5")
-    suspend fun topArtists(since: Long): List<TopArtist>
+    suspend fun topArtists(since: Long, until: Long): List<TopArtist>
 
     @Query("SELECT COUNT(*) AS plays, COUNT(DISTINCT title || artist) AS songs, COUNT(DISTINCT artist) AS artists, COALESCE(SUM(MAX(listenedMs, 0)), 0) AS ms FROM music_history_entry WHERE $HEARD")
-    suspend fun totals(since: Long): Totals
+    suspend fun totals(since: Long, until: Long): Totals
+
+    @Query("SELECT * FROM music_history_entry WHERE playedAt >= :since ORDER BY playedAt DESC LIMIT 300")
+    suspend fun since(since: Long): List<MusicHistoryEntry>
 
     @Query("SELECT * FROM music_history_entry ORDER BY playedAt")
     suspend fun all(): List<MusicHistoryEntry>

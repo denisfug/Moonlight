@@ -286,8 +286,19 @@ private fun Lyrics(s: PlaybackState, position: StateFlow<Long>, p: PlayerPalette
 @Composable
 private fun UpNext(vm: PlaybackViewModel, look: PlayerLook, p: PlayerPalette) {
     val next by vm.upNext.collectAsStateWithLifecycle()
-    if (next.isEmpty()) return
+    val s by vm.state.collectAsStateWithLifecycle()
+    val finding by vm.finding.collectAsStateWithLifecycle()
+    if (!s.hasTrack || s.isRadio) return
     PlayerPanel("A seguir", look, p) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(p.ink.copy(alpha = 0.12f)).clickable(enabled = !finding, onClick = vm::playSimilar).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (finding) CircularProgressIndicator(Modifier.size(20.dp), color = p.ink, strokeWidth = 3.dp) else Icon(Icons.Filled.AutoAwesome, null, Modifier.size(20.dp), tint = p.ink)
+            Spacer(Modifier.width(12.dp))
+            Text(if (finding) "Procurando..." else "Seguir na vibe desta música", style = MaterialTheme.typography.titleSmall, color = p.ink)
+        }
+        Spacer(Modifier.height(8.dp))
         next.take(6).forEach { item ->
             val m = item.mediaMetadata
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { vm.playFromQueue(item) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

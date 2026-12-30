@@ -244,6 +244,49 @@ if "[tela]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
     launch(); tap("Filmes", last=True); time.sleep(5); shot("64_continuar"); note("continuar:", texts(12))
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); web.kill(); raise SystemExit
 
+if "[caos]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    # Com as animações LIGADAS (o emulador vem com elas desligadas): dedo nervoso na barra, no player e em tudo.
+    adb("root"); time.sleep(4); adb("wait-for-device")
+    def dead(tag):
+        raw = adb("logcat", "-d"); bad = [l for l in raw.splitlines() if "FATAL EXCEPTION" in l or f"ANR in {PKG}" in l or ("Fatal signal" in l)]
+        adb("logcat", "-c")
+        if bad:
+            i = raw.find("FATAL EXCEPTION"); i = i if i > 0 else raw.find("Fatal signal"); note("CAIU", tag, bad[:2]); note(raw[i:i + 3500])
+        return bool(bad)
+    def busy_queue():
+        d = sh("dumpsys", "media_session"); m = re.search(PKG + r".*?(state=PlaybackState.*?)\n.*?(description=[^\n]*)", d, re.S); note("  sessao:", m.groups() if m else "-")
+    for apk, name in (("/tmp/ultima.apk", "antes"), (NEW, "nova")):
+        if not os.path.exists(apk): continue
+        for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): sh("settings", "put", "global", k, 1)
+        install(apk); setup(); adb("logcat", "-c"); launch(); tap("Depois", tries=2); launch()
+        for glass in ("Líquida", "Desfocada"):
+            launch(); tap("Conta", last=True); find("Tema, barra e abertura"); tap("Tema, barra e abertura"); time.sleep(1); find(glass); tap(glass); back()
+            tap("Música", last=True); find("Primeira Volta"); tap("Primeira Volta"); time.sleep(3)
+            for style in range(3):
+                tap("Estilo do player", tries=1); swipe(1500, 600)
+                for b in (("Fina", "Grossa", "Onda")[style],): tap(b, tries=1)
+                back(); w = [n for n in nodes() if n.get("content-desc") == "Posição da música"]
+                if w:
+                    x1, y1, x2, y2 = map(int, re.findall(r"\d+", w[0].get("bounds"))); y = (y1 + y2) // 2
+                    for i in range(14): sh("input", "swipe", x1 + 20 + (i * 137) % 700, y, x2 - 20 - (i * 91) % 700, y, 180)
+                    sh("input", "swipe", x1 + 20, y, x2 + 60, y, 300); sh("input", "swipe", x2 - 20, y, x1 - 40, y, 300)
+                else: note("sem barra de posicao")
+                dead(f"{name} {glass} posicao {style}")
+            back(); time.sleep(1)
+            for i in range(40): sh("input", "swipe", 130 + 200 * (i % 5), 2230, 950 - 200 * (i % 4), 2230, 90 + 40 * (i % 5))
+            for i in range(60): sh("input", "tap", 130 + 200 * ((i * 3) % 5), 2230)
+            time.sleep(2); dead(f"{name} {glass} barra")
+        for seed in (7, 21, 99):
+            launch(); out = adb("shell", "monkey", "-p", PKG, "-s", str(seed), "--throttle", "60", "--pct-syskeys", "0", "--pct-appswitch", "0", "--pct-anyevent", "0", "--pct-touch", "45", "--pct-motion", "40", "--pct-nav", "0", "--pct-majornav", "0", "--pct-trackball", "0", "--pct-pinchzoom", "15", "--ignore-security-exceptions", "1500")
+            note(name, "macaco", seed, out.strip().splitlines()[-1:] , "CAIU" if dead(f"{name} macaco {seed}") else "ok")
+    # O que mudou nesta versão
+    install(NEW); launch(); tap("Depois", tries=2); launch(); shot("musica"); note(texts(30))
+    if tap("Sua retrospectiva", tries=2): shot("retrospectiva"); note(texts(12)); back()
+    tap("Embaralhar"); time.sleep(4); swipe(1900, 500); swipe(1900, 700); shot("fila"); note("fila:", texts(40)); back()
+    tap("Buscar", last=True); tap("Música, artista", tries=2); sh("input", "text", "recomecar%stim%sbernardes"); sh("input", "keyevent", 66); time.sleep(9); shot("busca"); note(texts(20))
+    if tap("Recomeçar", tries=3): time.sleep(14); shot("tocando"); swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("vibe"); note("vibe:", texts(40)); busy_queue()
+    sh("am", "crash", PKG); time.sleep(3); launch(); time.sleep(4); shot("aviso"); note("aviso:", texts(14)); note("fim", dead("fim")); raise SystemExit
+
 if "[queda]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     # O que ficou registrado de uma queda na versão antiga aparece na nova; e a barra se acalma sozinha.
     adb("root"); time.sleep(4); adb("wait-for-device")

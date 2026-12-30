@@ -30,9 +30,11 @@ object Falls {
     private fun readExit(c: Context) {
         val seen = c.getSharedPreferences("falls", 0)
         val after = seen.getLong("at", 0)
-        val names = mapOf(ApplicationExitInfo.REASON_ANR to "parou de responder", ApplicationExitInfo.REASON_CRASH_NATIVE to "queda nativa", ApplicationExitInfo.REASON_CRASH to "queda")
+        val names = mapOf(ApplicationExitInfo.REASON_ANR to "parou de responder", ApplicationExitInfo.REASON_CRASH_NATIVE to "queda nativa", ApplicationExitInfo.REASON_CRASH to "queda", ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "o Android fechou por gasto demais")
         val x = c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 16)
-            .firstOrNull { it.timestamp > after && (it.reason in names || it.reason == ApplicationExitInfo.REASON_SIGNALED && it.status in setOf(4, 6, 7, 11)) } ?: return
+            .firstOrNull { it.timestamp > after && (it.reason in names || it.reason == ApplicationExitInfo.REASON_SIGNALED && it.status in setOf(4, 6, 7, 11) ||
+                // Fechado por falta de memória com a tela à vista. Em segundo plano é normal e não conta.
+                it.reason == ApplicationExitInfo.REASON_LOW_MEMORY && it.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) } ?: return
         seen.edit().putLong("at", x.timestamp).apply()
         // Sem anotação nenhuma, a queda veio de uma versão que ainda não anotava.
         val bar = seen.getLong("bar", 0)
@@ -47,11 +49,17 @@ object Falls {
             x.reason == ApplicationExitInfo.REASON_ANR -> raw.decodeToString().let { t -> t.substringAfter("\"main\"", t) }
             else -> Regex("[ -~]{6,}").findAll(String(raw, Charsets.ISO_8859_1)).joinToString("\n") { it.value }
         }
-        file(c).writeText(about(c) + "${names[x.reason] ?: "queda nativa"}: ${x.description}\nmemória ${x.pss / 1024} MB\n${detail.take(9_000)}")
+        file(c).writeText(about(c) + "${names[x.reason] ?: if (x.reason == ApplicationExitInfo.REASON_LOW_MEMORY) "faltou memória" else "queda nativa"}: ${x.description}\nmemória ${x.pss / 1024} MB\n${detail.take(9_000)}")
     }
 
     /** A barra foi trocada pela lisa por causa de uma queda. */
     fun calmed(c: Context) = c.getSharedPreferences("falls", 0).getBoolean("calm", false)
+
+    /** O bastante para caber num print: o erro e as primeiras linhas do próprio app. */
+    fun short(t: String): String {
+        val lines = t.lines()
+        return (lines.take(5) + lines.drop(5).filter { "moonlight" in it || it.startsWith("Caused by") }.take(8)).joinToString("\n") { it.trim().take(150) }
+    }
 
     fun last(c: Context): String? = runCatching { file(c).takeIf { it.exists() }?.readText() }.getOrNull()
     fun clear(c: Context) { file(c).delete(); c.getSharedPreferences("falls", 0).edit().remove("calm").apply() }

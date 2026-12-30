@@ -154,7 +154,7 @@ fun PlayerBar(shape: BarShape, position: StateFlow<Long>, durationMs: Long, play
                             val h = 4.dp.toPx()
                             drawLine(rest, Offset(0f, y), Offset(size.width, y), h, StrokeCap.Round)
                             drawLine(p.ink, Offset(0f, y), Offset(x, y), h, StrokeCap.Round)
-                            drawCircle(p.ink, 8.dp.toPx(), Offset(x.coerceIn(8.dp.toPx(), size.width - 8.dp.toPx()), y))
+                            drawCircle(p.ink, 8.dp.toPx(), Offset(x.coerceIn(8.dp.toPx(), maxOf(8.dp.toPx(), size.width - 8.dp.toPx())), y))
                         }
                         BarShape.THICK -> {
                             val h = (if (drag != null) 14.dp else 9.dp).toPx()

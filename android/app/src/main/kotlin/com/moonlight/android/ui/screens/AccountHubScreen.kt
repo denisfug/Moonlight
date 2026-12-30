@@ -102,10 +102,11 @@ fun AccountHubScreen(navController: NavController) {
                 if (fx.enabled) fx.auto?.let { "Ajustado para $it" } ?: "Equalizador ligado" else "Grave, agudo e ajuste para o seu fone",
                 Icons.Filled.GraphicEq, Yellow, go("sound")
             )
-            Line("Retrospectiva", "O que você mais ouviu", Icons.Filled.AutoAwesome, Yellow, go("recap"))
+            remember { com.moonlight.android.data.RecapSeason.now().firstOrNull() }?.let { Line("Retrospectiva de ${it.name}", "O que você mais ouviu", Icons.Filled.AutoAwesome, Yellow, go("recap")) }
             Line("Last.fm e ListenBrainz", "Registrar o que você ouve", Icons.Filled.Headset, Pink, go("scrobble"))
             Line("Mais fontes de música", "Audius, rádios ao vivo, Navidrome", Icons.Filled.Storefront, Periwinkle, go("sources"))
             Line("Biblioteca do Mochy", imported ?: "Trazer playlists de um arquivo", Icons.Filled.Download, Yellow) { runCatching { mochy.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } }
+            ForgetLine()
         }
         SectionTitle("Filmes e séries")
         Group {
@@ -115,7 +116,6 @@ fun AccountHubScreen(navController: NavController) {
             Line("Favoritos e histórico", "O que você salvou e já viu", Icons.Filled.VideoLibrary, Pink, go("library"))
         }
         SectionTitle("Aplicativo")
-        FallLine()
         BackupLines()
         Spacer(Modifier.height(4.dp))
         UpdateRow()
@@ -123,18 +123,18 @@ fun AccountHubScreen(navController: NavController) {
     }
 }
 
-/** Só aparece depois de o app fechar sozinho. O motivo fica no aparelho; a pessoa copia se quiser mandar. */
+/** Apaga o que o app anotou das músicas ouvidas (recentes e retrospectiva). */
 @Composable
-private fun FallLine() {
+private fun ForgetLine() {
     val context = LocalContext.current
-    var report by remember { mutableStateOf(com.moonlight.android.data.Falls.last(context)) }
-    val text = report ?: return
-    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
-    Group {
-        Line("O app fechou sozinho", if (com.moonlight.android.data.Falls.calmed(context)) "Toque e copie o motivo. A barra ficou lisa" else "Toque para copiar o motivo", Icons.Filled.BugReport, Pink) {
-            clip.setText(androidx.compose.ui.text.AnnotatedString(text)); com.moonlight.android.data.Falls.clear(context); report = null
-        }
-    }
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf(false) }
+    Line("Apagar histórico de músicas", "Zera as tocadas há pouco e a retrospectiva", Icons.Filled.DeleteOutline, Pink) { asking = true }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false }, title = { Text("Apagar o histórico?") }, text = { Text("A retrospectiva volta para o zero. Não dá para desfazer.") },
+        confirmButton = { TextButton({ asking = false; scope.launch { com.moonlight.android.data.MoonlightDatabase.get(context).musicHistoryDao().clear() } }) { Text("Apagar") } },
+        dismissButton = { TextButton({ asking = false }) { Text("Cancelar") } }
+    )
 }
 
 /** Guarda e traz de volta as playlists, para trocar de celular ou reinstalar sem perder nada. */

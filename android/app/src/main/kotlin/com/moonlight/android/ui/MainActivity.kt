@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     MoonlightApp()
                     UpdatePrompt()
+                    if (introOver) com.moonlight.android.ui.components.FallNotice()
                     Intro(playing = intro == true && !introOver) { introOver = true }
                 }
             }

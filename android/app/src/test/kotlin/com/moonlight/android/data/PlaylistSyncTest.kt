@@ -28,4 +28,30 @@ class PlaylistSyncTest {
         assertEquals((0 until 10).toList(), seen.sorted())
         assertEquals(9, o.cloneAndRemove(2, 3).length)
     }
+
+    @Test fun `aleatorio comeca na atual e toca todas`() {
+        val artists = List(60) { "Artista ${it % 6}" }
+        repeat(200) { n ->
+            val o = QueueOrder.smart(artists, n % 60, { it < 10 }, kotlin.random.Random(n))
+            assertEquals(n % 60, o.first()); assertEquals((0 until 60).toList(), o.sorted())
+            assertTrue("ouvidas no fim", o.drop(1).takeLast(9).all { it < 10 })
+            val fresh = o.dropLast(10)
+            assertTrue("seguidas demais", fresh.zipWithNext().count { (a, b) -> artists[a] == artists[b] } <= 12)
+            assertTrue(fresh.windowed(3).none { w -> w.map { artists[it] }.distinct().size == 1 })
+        }
+    }
+
+    @Test fun `parecidas sem repetir a musica nem o artista`() {
+        fun t(n: String, a: String) = com.moonlight.android.data.online.OnlineTrack(n, a, "youtube:$n$a", null)
+        val got = com.moonlight.android.data.online.Vibe.pick(listOf(
+            t("Recomeçar (Ao Vivo)", "Outra"), t("Tanto Faz", "Tim Bernardes"), t("Mistério", "Tim Bernardes"), t("Nu", "O Terno"), t("Nu - Remaster", "O Terno"),
+            t("Volta", "O Terno"), t("Melhor", "O Terno"), t("Atrás", "O Terno"), t("Ouvida", "Rubel")), "Recomeçar", "Tim Bernardes", emptySet(), setOf("ouvida")).map { it.title }
+        assertEquals(listOf("Nu", "Tanto Faz", "Volta", "Mistério", "Melhor"), got)
+    }
+
+    @Test fun `retrospectiva so no fim do mes e geral na virada`() {
+        fun at(y: Int, m: Int, d: Int) = RecapSeason.now(java.time.LocalDate.of(y, m, d)).map { it.name }
+        assertEquals(emptyList<String>(), at(2026, 11, 28)); assertEquals(listOf("novembro"), at(2026, 11, 29)); assertEquals(listOf("novembro"), at(2026, 12, 2)); assertEquals(emptyList<String>(), at(2026, 12, 3))
+        assertEquals(listOf("fevereiro"), at(2027, 2, 27)); assertEquals(listOf("2026", "dezembro"), at(2026, 12, 30)); assertEquals(listOf("2026", "dezembro"), at(2027, 1, 7)); assertEquals(emptyList<String>(), at(2027, 1, 8))
+    }
 }

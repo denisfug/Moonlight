@@ -27,6 +27,7 @@ import com.moonlight.android.data.TrackMeta
 import com.moonlight.android.ui.components.*
 import com.moonlight.android.ui.theme.Periwinkle
 import com.moonlight.android.ui.theme.Pink
+import com.moonlight.android.ui.theme.OnColor
 import com.moonlight.android.ui.theme.Yellow
 import com.moonlight.android.ui.viewmodel.LocalTrack
 import com.moonlight.android.ui.viewmodel.MusicViewModel
@@ -47,6 +48,7 @@ fun MusicScreen(navController: NavController) {
     // Limpar só esvazia esta fileira; a retrospectiva continua contando.
     val keep = remember { ctx.getSharedPreferences("recent", 0) }
     var since by remember { mutableStateOf(keep.getLong("since", 0)) }
+    val recap = remember { com.moonlight.android.data.RecapSeason.now().firstOrNull() }
     val recent = remember(played, since) { played.filter { it.playedAt > since } }
 
     var query by remember { mutableStateOf("") }
@@ -91,10 +93,22 @@ fun MusicScreen(navController: NavController) {
                     QuickChip("Tocar tudo", Icons.Filled.PlayArrow, Yellow) { playFrom(0) },
                     QuickChip("Embaralhar", Icons.Filled.Shuffle, Periwinkle) { if (shown.isNotEmpty()) playFrom(shown.indices.random(), true) },
                     QuickChip("Playlists", Icons.Filled.QueueMusic, Pink) { navController.navigate("playlists") },
-                    QuickChip("Retrospectiva", Icons.Filled.AutoAwesome, Yellow) { navController.navigate("recap") }
+                    QuickChip("Som", Icons.Filled.GraphicEq, Yellow) { navController.navigate("sound") }
                 ),
                 side.padding(vertical = 8.dp)
             )
+        }
+        if (query.isBlank() && recap != null) item {
+            RetroCard(side.padding(vertical = 6.dp).fillMaxWidth(), fill = Yellow, onClick = { navController.navigate("recap") }) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconDot(Icons.Filled.AutoAwesome, Pink)
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text("Sua retrospectiva de ${recap.name}", style = MaterialTheme.typography.titleMedium, color = OnColor)
+                        Text("Veja o que você mais ouviu", style = MaterialTheme.typography.bodyMedium, color = OnColor)
+                    }
+                }
+            }
         }
         if (query.isBlank() && recent.isNotEmpty()) {
             item { SectionTitle("Tocadas há pouco", side, "Limpar") { since = System.currentTimeMillis(); keep.edit().putLong("since", since).apply() } }
