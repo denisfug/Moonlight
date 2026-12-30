@@ -95,6 +95,9 @@ class MoonlightPlaybackService : MediaSessionService() {
                 if (player.playWhenReady) keepQueueGoing()
             }
 
+            // Já ao escolher: a fila aparece pronta enquanto a primeira ainda carrega.
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (playWhenReady) keepQueueGoing() }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) { skipped = 0; keepQueueGoing(); prefetchNext() }
             }
