@@ -107,6 +107,31 @@ class YouTubePlaylistsApi(
         }
     }
 
+    /**
+     * As curtidas que são música (categoria 10), das mais novas para as mais antigas. O resto
+     * das curtidas passa direto: não é lido nem guardado.
+     */
+    suspend fun likedMusic(): Result<List<YouTubePlaylistItem>> = withContext(Dispatchers.IO) {
+        try {
+            val all = mutableListOf<YouTubePlaylistItem>()
+            var next: String? = null
+            var pages = 0
+            do {
+                val url = "$baseUrl/youtube/v3/videos?part=snippet&myRating=like&maxResults=50" + (next?.let { "&pageToken=$it" } ?: "")
+                http.newCall(Request.Builder().url(url).header("Authorization", "Bearer $accessToken").build()).execute().use { r ->
+                    val body = r.body?.string().orEmpty()
+                    if (!r.isSuccessful) return@withContext Result.failure(parseApiError(r.code, body))
+                    val root = Json.parseToJsonElement(body).jsonObject
+                    all += likedIn(root)
+                    next = root["nextPageToken"]?.jsonPrimitive?.content
+                }
+            } while (next != null && ++pages < 12)
+            Result.success(all)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun items(playlistId: String): Result<List<YouTubePlaylistItem>> = withContext(Dispatchers.IO) {
         try {
             val all = mutableListOf<YouTubePlaylistItem>()
@@ -145,4 +170,17 @@ class YouTubePlaylistsApi(
             Result.failure(e)
         }
     }
+}
+
+/** Só o que é música. "Artista - Título (Clipe)" vira título e artista; canal "X - Topic" é o próprio artista. */
+internal fun likedIn(root: kotlinx.serialization.json.JsonObject): List<YouTubePlaylistItem> = root["items"]?.jsonArray.orEmpty().mapNotNull { e ->
+    val o = e.jsonObject; val s = o["snippet"]?.jsonObject ?: return@mapNotNull null
+    if (s["categoryId"]?.jsonPrimitive?.content != "10") return@mapNotNull null
+    val id = o["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
+    val title = s["title"]?.jsonPrimitive?.content.orEmpty()
+    val channel = s["channelTitle"]?.jsonPrimitive?.content.orEmpty()
+    val (name, artist) = if (channel.endsWith(" - Topic")) title to channel.removeSuffix(" - Topic")
+        else TrackMeta.clean(title, null).let { (t, a) -> if (TrackMeta.isUnknown(a)) t to channel.removeSuffix("VEVO") else t to a }
+    val thumb = s["thumbnails"]?.jsonObject?.let { it["high"] ?: it["medium"] ?: it["default"] }?.jsonObject?.get("url")?.jsonPrimitive?.content.orEmpty()
+    YouTubePlaylistItem(id, name, thumb, artist)
 }

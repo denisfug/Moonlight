@@ -48,6 +48,9 @@ fun MusicScreen(navController: NavController) {
     // Limpar só esvazia esta fileira; a retrospectiva continua contando.
     val keep = remember { ctx.getSharedPreferences("recent", 0) }
     var since by remember { mutableStateOf(keep.getLong("since", 0)) }
+    val mixing by pbVm.finding.collectAsStateWithLifecycle()
+    val forYou by com.moonlight.android.data.ForYou.page.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); com.moonlight.android.data.ForYou.load(ctx) }
     val recap = remember { com.moonlight.android.data.RecapSeason.now().firstOrNull() }
     val recent = remember(played, since) { played.filter { it.playedAt > since } }
 
@@ -91,9 +94,9 @@ fun MusicScreen(navController: NavController) {
             QuickChipsGrid(
                 listOf(
                     QuickChip("Tocar tudo", Icons.Filled.PlayArrow, Yellow) { playFrom(0) },
-                    QuickChip("Embaralhar", Icons.Filled.Shuffle, Periwinkle) { if (shown.isNotEmpty()) playFrom(shown.indices.random(), true) },
+                    QuickChip(if (mixing) "Escolhendo..." else "Aleatório", Icons.Filled.Shuffle, Periwinkle) { pbVm.smartShuffle(tracks) { ok -> navController.navigate(if (ok) "player" else "foryou") } },
                     QuickChip("Playlists", Icons.Filled.QueueMusic, Pink) { navController.navigate("playlists") },
-                    QuickChip("Som", Icons.Filled.GraphicEq, Yellow) { navController.navigate("sound") }
+                    QuickChip("Para você", Icons.Filled.AutoAwesome, Yellow) { navController.navigate("foryou") }
                 ),
                 side.padding(vertical = 8.dp)
             )
@@ -109,6 +112,10 @@ fun MusicScreen(navController: NavController) {
                     }
                 }
             }
+        }
+        if (query.isBlank() && forYou.mixes.isNotEmpty()) {
+            item { SectionTitle("Feitas para você", side, "Ver tudo") { navController.navigate("foryou") } }
+            item { MixRow(forYou.mixes, navController) }
         }
         if (query.isBlank() && recent.isNotEmpty()) {
             item { SectionTitle("Tocadas há pouco", side, "Limpar") { since = System.currentTimeMillis(); keep.edit().putLong("since", since).apply() } }

@@ -52,6 +52,9 @@ interface MusicHistoryDao {
     @Query("SELECT * FROM music_history_entry WHERE playedAt >= :since ORDER BY playedAt DESC LIMIT 300")
     suspend fun since(since: Long): List<MusicHistoryEntry>
 
+    @Query("SELECT * FROM music_history_entry WHERE playedAt >= :since ORDER BY playedAt DESC LIMIT 4000")
+    suspend fun plays(since: Long): List<MusicHistoryEntry>
+
     @Query("SELECT * FROM music_history_entry ORDER BY playedAt")
     suspend fun all(): List<MusicHistoryEntry>
 

@@ -260,6 +260,20 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Aleatório inteligente: nova sequência na vibe do gosto da pessoa. [local] cobre quem está sem internet. */
+    fun smartShuffle(local: List<LocalTrack>, onReady: (Boolean) -> Unit) {
+        if (_finding.value) return
+        _finding.value = true
+        viewModelScope.launch {
+            val spare = local.map { com.moonlight.android.data.Loved(it.title, it.artist, it.uri.toString(), it.albumArtUri?.toString()) }
+            val list = runCatching { com.moonlight.android.data.ForYou.shuffle(getApplication(), spare) }.getOrDefault(emptyList())
+            _finding.value = false
+            if (list.isNotEmpty()) { setShuffleEnabled(false); playQueue(list.map { it.toMediaItem() }) }
+            else if (local.isNotEmpty()) { setShuffleEnabled(true); playQueue(local.map { it.toMediaItem() }, local.indices.random()) }
+            onReady(list.isNotEmpty() || local.isNotEmpty())
+        }
+    }
+
     fun retry() = withController { it.prepare(); it.play() }
 
     private var hush = 0L

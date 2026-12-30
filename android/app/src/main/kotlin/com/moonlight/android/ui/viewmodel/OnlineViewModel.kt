@@ -157,6 +157,8 @@ class PrefsViewModel(app: Application) : AndroidViewModel(app) {
     val glass = prefs.glass.stateIn(viewModelScope, SharingStarted.Eagerly, com.moonlight.android.data.BarGlass.BLUR)
     val look = prefs.look.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerLook.of(PlayerStyle.RETRO))
     val intro: StateFlow<Boolean?> = prefs.intro.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val clip = prefs.clip.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    fun setClip(on: Boolean) { viewModelScope.launch { prefs.setClip(on) } }
     fun setIntro(on: Boolean) { viewModelScope.launch { prefs.setIntro(on) } }
     fun setTheme(m: ThemeMode) { viewModelScope.launch { prefs.setTheme(m) } }
     fun setAutoMix(on: Boolean) { viewModelScope.launch { prefs.setAutoMix(on) } }

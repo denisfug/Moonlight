@@ -134,6 +134,13 @@ fun CatalogScreen(navController: NavController, type: String) {
                         onClick = { id -> filteredContinuing.firstOrNull { it.id == id }?.let { navigateToLibraryItem(it) } }
                     )
                 }
+                if (searchQuery.isBlank()) state.picks.forEach { pick ->
+                    item(key = "dica/${pick.title}") {
+                        DiscoverShelf(pick.title, pick.items.map { m -> DiscoverShelfItem(m.id, m.name, m.poster, m.imdbRating.takeIf { it.isNotBlank() }?.let { "★ $it" }, m.genres.take(2).joinToString(", ")) }) { id ->
+                            pick.items.firstOrNull { it.id == id }?.let { navController.navigate("detail/0/$type/${navArg(it.id)}/${navArg(it.name)}/${navArg(it.poster)}") }
+                        }
+                    }
+                }
                 if (filteredFavorites.isNotEmpty()) item {
                     DiscoverShelf(
                         title = "Favoritos",
@@ -188,7 +195,7 @@ private fun ShelfRow(shelf: CatalogShelf, want: (CatalogShelf) -> Unit, onOpen: 
 private val POSTER_ROW = 262.dp
 
 /** Item mínimo exibido num DiscoverShelf (Continuar assistindo/Favoritos em Filmes/Séries). */
-private data class DiscoverShelfItem(val id: String, val name: String, val poster: String, val badge: String)
+private data class DiscoverShelfItem(val id: String, val name: String, val poster: String, val badge: String?, val note: String? = null)
 
 /**
  * Fileira "Continuar assistindo"/"Favoritos" no mesmo estilo de card com
@@ -206,7 +213,7 @@ private fun DiscoverShelf(title: String, items: List<DiscoverShelfItem>, onClick
             items(items, key = { it.id }) { item ->
                 DiscoverCard(
                     title = item.name,
-                    subtitle = title,
+                    subtitle = item.note ?: title,
                     coverUri = item.poster,
                     badge = item.badge,
                     aspect = 2f / 3f, width = 132.dp,

@@ -69,6 +69,8 @@ fun PlayerScreen(navController: NavController) {
         bars.isAppearanceLightStatusBars = !lightIcons
         onDispose { bars.isAppearanceLightStatusBars = !appDark }
     }
+    val clipOn by prefsViewModel().clip.collectAsStateWithLifecycle()
+    val clip = rememberClip(clipOn && !s.isRadio && look.style != PlayerStyle.LYRICS, s.title, s.artist)
     val scroll = rememberScrollState()
     var adding by remember { mutableStateOf(false) }
     if (adding) AddToPlaylistSheet(s.title, s.artist, s.uri, s.albumArtUri) { adding = false }
@@ -77,8 +79,13 @@ fun PlayerScreen(navController: NavController) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val page = maxHeight
             PlayerBackdrop(look, mood, p, Modifier.fillMaxSize())
+            if (clip != null && look.style != PlayerStyle.POSTER) {
+                ClipView(clip.video, s.isPlaying, Modifier.fillMaxSize())
+                // Mais fechado embaixo, onde ficam o nome e os botões.
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to p.base.copy(alpha = 0.30f), 0.45f to p.base.copy(alpha = 0.45f), 0.72f to p.base.copy(alpha = 0.88f), 1f to p.base.copy(alpha = 0.94f))))
+            }
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                Hero(vm, s, look, p, page, scroll,
+                Hero(vm, s, look, p, page, scroll, clip,
                     onClose = { navController.popBackStack() }, onAdd = { adding = true },
                     onStyle = { navController.navigate("playerstyle") }, onSound = { navController.navigate("sound") },
                     onArtist = { if (!TrackMeta.isUnknown(s.artist)) navController.openArtist(s.artist) })
@@ -87,6 +94,7 @@ fun PlayerScreen(navController: NavController) {
                         Lyrics(s, vm.position, p, 300.dp) { vm.seekTo(it) }
                     }
                     UpNext(vm, look, p)
+                    if (clip != null) ClipSource(clip, look, p)
                     AboutArtist(s.artist, look, p, navController)
                 }
                 Spacer(Modifier.navigationBarsPadding().height(28.dp))
@@ -97,7 +105,7 @@ fun PlayerScreen(navController: NavController) {
 
 @Composable
 private fun Hero(
-    vm: PlaybackViewModel, s: PlaybackState, look: PlayerLook, p: PlayerPalette, page: Dp, scroll: ScrollState,
+    vm: PlaybackViewModel, s: PlaybackState, look: PlayerLook, p: PlayerPalette, page: Dp, scroll: ScrollState, clip: com.moonlight.android.data.online.Clip?,
     onClose: () -> Unit, onAdd: () -> Unit, onStyle: () -> Unit, onSound: () -> Unit, onArtist: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -106,6 +114,7 @@ private fun Hero(
     Box(Modifier.fillMaxWidth().heightIn(min = page)) {
         if (poster) Box(Modifier.fillMaxWidth().height(page * 0.62f)) {
             Cover(s.albumArtUri, s.title, Modifier.fillMaxSize(), LARGE)
+            if (clip != null) ClipView(clip.video, s.isPlaying, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.3f to Color.Transparent, 0.6f to p.base.copy(alpha = 0.35f), 1f to p.base)))
         }
         // No pôster o fundo abaixo da imagem precisa da mesma cor em que ela termina.
@@ -283,6 +292,16 @@ private fun Lyrics(s: PlaybackState, position: StateFlow<Long>, p: PlayerPalette
     }
 }
 
+/** De onde vem o vídeo do fundo, com a página do clipe inteiro. */
+@Composable
+private fun ClipSource(clip: com.moonlight.android.data.online.Clip, look: PlayerLook, p: PlayerPalette) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    PlayerPanel("Clipe no fundo", look, p) {
+        Text("${clip.title}, ${clip.artist}", style = MaterialTheme.typography.titleSmall, color = p.ink)
+        TextButton({ runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(clip.page))) } }) { Text("Ver inteiro na Apple", color = p.ink) }
+    }
+}
+
 @Composable
 private fun UpNext(vm: PlaybackViewModel, look: PlayerLook, p: PlayerPalette) {
     val next by vm.upNext.collectAsStateWithLifecycle()
@@ -383,6 +402,14 @@ fun PlayerStyleScreen(nav: NavController) {
             if (look.style != PlayerStyle.POSTER) Options("Capa", CoverShape.entries, look.cover, { it.label }) { prefs.setLook(look.copy(cover = it)) }
             Options("Barra de progresso", BarShape.entries, look.bar, { it.label }) { prefs.setLook(look.copy(bar = it)) }
             Options("Fundo", BackdropKind.entries, look.backdrop, { it.label }) { prefs.setLook(look.copy(backdrop = it)) }
+            val clipOn by prefs.clip.collectAsStateWithLifecycle()
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Clipe no fundo", style = MaterialTheme.typography.titleMedium)
+                    Text("Vídeo mudo da música, só no Wi-Fi", style = MaterialTheme.typography.bodySmall, color = r.inkSoft)
+                }
+                Switch(clipOn, prefs::setClip)
+            }
             Spacer(Modifier.height(18.dp))
             if (s.hasTrack) RetroButton("Ver no player", {
                 if (!nav.popBackStack("player", false)) nav.navigate("player")

@@ -211,6 +211,9 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
         composable("series")   { CatalogScreen(navController, "series") }
         composable("library")  { LibraryScreen(navController) }
         composable("recap") { RecapScreen(navController) }
+        composable("foryou") { ForYouScreen(navController) }
+        composable("mix/{id}") { e -> MixScreen(navController, e.arguments?.getString("id").orEmpty()) }
+        composable("statsfm") { StatsFmScreen(navController) }
         composable("tv") { TvScreen(navController) }
         composable("downloads") { DownloadsScreen(navController) }
         composable("store") { StoreScreen(navController, startWithMusic = false) }

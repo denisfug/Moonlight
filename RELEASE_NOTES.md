@@ -1,6 +1,7 @@
-- Corrigido: o app fechava ao arrastar a barra de baixo com o visual de vidro
-- Aleatório novo: toca a lista inteira, espalha os artistas e deixa por último o que você acabou de ouvir
-- Depois da música que você escolheu vêm outras na mesma vibe, e não outras versões dela
-- No player, "Seguir na vibe desta música" troca o que vem a seguir
-- Retrospectiva só aparece no fim do mês, e na virada do ano vem a do ano inteiro
-- Se o app fechar sozinho, o motivo aparece na tela ao abrir de novo
+- Para você: sugestões do dia e playlists montadas do seu gosto, com "Mix" dos seus artistas
+- Aleatório inteligente: sorteia uma das suas músicas e segue na vibe dela
+- A próxima música agora segue a ordem de semelhança do YouTube Music, inclusive do mesmo artista
+- stats.fm no app: veja o que você mais ouve no Spotify, sem senha
+- Clipe mudo no fundo do player, só no Wi-Fi (dá para desligar em Estilo do player)
+- Filmes e séries: recomendados para você e "Porque você viu..."
+- PS4: corrigida a trava na logo

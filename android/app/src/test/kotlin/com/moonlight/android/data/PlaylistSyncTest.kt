@@ -41,12 +41,49 @@ class PlaylistSyncTest {
         }
     }
 
-    @Test fun `parecidas sem repetir a musica nem o artista`() {
-        fun t(n: String, a: String) = com.moonlight.android.data.online.OnlineTrack(n, a, "youtube:$n$a", null)
-        val got = com.moonlight.android.data.online.Vibe.pick(listOf(
-            t("Recomeçar (Ao Vivo)", "Outra"), t("Tanto Faz", "Tim Bernardes"), t("Mistério", "Tim Bernardes"), t("Nu", "O Terno"), t("Nu - Remaster", "O Terno"),
-            t("Volta", "O Terno"), t("Melhor", "O Terno"), t("Atrás", "O Terno"), t("Ouvida", "Rubel")), "Recomeçar", "Tim Bernardes", emptySet(), setOf("ouvida")).map { it.title }
-        assertEquals(listOf("Nu", "Tanto Faz", "Volta", "Mistério", "Melhor"), got)
+    private fun t(n: String, a: String) = com.moonlight.android.data.online.OnlineTrack(n, a, "youtube:$n$a", null)
+    private val vibe = com.moonlight.android.data.online.Vibe
+
+    @Test fun `parecidas na ordem do YouTube, sem outra versao da mesma`() {
+        val all = listOf(t("Recomeçar (Ao Vivo)", "Outra"), t("Tanto Faz", "Tim Bernardes"), t("Mistério", "Tim Bernardes"), t("Nu", "O Terno"), t("Nu - Remaster", "O Terno"), t("Ouvida", "Rubel"), t("Quando", "Rubel"))
+        assertEquals(listOf("Tanto Faz", "Mistério", "Nu", "Quando"), vibe.pick(all, "Recomeçar", emptySet(), setOf("ouvida")).map { it.title })
+        assertEquals("Quando", vibe.pick(all, "Recomeçar", emptySet(), emptySet(), mapOf("rubel" to 1.0)).map { it.title }.let { it[it.indexOf("Ouvida") + 1] })
+        assertEquals("Ouvida", vibe.pick(all, "Recomeçar", emptySet(), emptySet(), mapOf("rubel" to 1.0)).first().title)
+    }
+
+    @Test fun `gosto junta fontes e monta as playlists`() {
+        val loved = TasteMath.merge(listOf(Loved("Recomeçar", "Tim Bernardes", "ytmatch:x", null, 1.0), Loved("Recomeçar (Ao Vivo)", "Tim Bernardes", "youtube:abc", "capa", 1.0), Loved("Pulada", "Zé", "youtube:p", null, -0.5)) + List(12) { Loved("Boa $it", "Artista ${it % 4}", "youtube:b$it", null, 0.5) })
+        assertEquals("youtube:abc", loved.first().uri); assertEquals("capa", loved.first().cover); assertEquals(2.0, loved.first().weight, 0.001); assertTrue(loved.none { it.title == "Pulada" })
+        val seeds = TasteMath.seeds(loved, 4, kotlin.random.Random(1)); assertEquals(4, seeds.map { it.artist }.distinct().size)
+        val radio = listOf(t("Boa 1", "Artista 1")) + List(20) { t("Nova $it", if (it % 2 == 0) "Artista 1" else "Outro $it") }
+        val mixes = ForYou.mixes(loved, seeds.map { it to radio }, kotlin.random.Random(1))
+        val fresh = mixes.first { it.id == ForYou.NEW }; assertEquals(20, fresh.tunes.size); assertTrue(fresh.tunes.none { it.title.startsWith("Boa") })
+        assertEquals(mixes.size, mixes.map { it.id }.distinct().size); assertTrue(mixes.any { it.id == ForYou.LOVED })
+        val blend = TasteMath.blend(loved.first { it.artist == "Artista 1" }, radio, loved, kotlin.random.Random(1)); assertEquals("Artista 1", blend.first().artist); assertTrue(blend.count { it.title.startsWith("Boa") } >= 3)
+        assertEquals(emptyList<Mix>(), ForYou.mixes(emptyList(), emptyList(), kotlin.random.Random(1)))
+    }
+
+    @Test fun `curtidas so de musica e nomes certos`() {
+        fun v(id: String, cat: Int, title: String, ch: String) = """{"id":"$id","snippet":{"categoryId":"$cat","title":"$title","channelTitle":"$ch"}}"""
+        val root = kotlinx.serialization.json.Json.parseToJsonElement("""{"items":[${v("a", 10, "Tanto Faz", "Tim Bernardes - Topic")},${v("b", 10, "Rubel - Quando Bate Aquela Saudade (Clipe Oficial)", "RubelVEVO")},${v("c", 20, "Gameplay", "Fulano")}]}""") as kotlinx.serialization.json.JsonObject
+        assertEquals(listOf("Tanto Faz/Tim Bernardes", "Quando Bate Aquela Saudade/Rubel"), likedIn(root).map { "${it.title}/${it.artist}" })
+        assertEquals("fulano", com.moonlight.android.data.online.StatsFm.nameIn("https://stats.fm/user/fulano?x=1")); assertEquals("fulano", com.moonlight.android.data.online.StatsFm.nameIn(" @fulano "))
+    }
+
+    @Test fun `clipe da musica, do artista ou nenhum`() {
+        val c = { n: String, a: String -> com.moonlight.android.data.online.Clip(n, a, "https://v", "") }
+        val all = listOf(c("Outra", "Outro"), c("Volta", "O Terno"), c("Nu", "O Terno")); val clips = com.moonlight.android.data.online.Clips
+        assertEquals("Nu", clips.pick(all, "Nu (Ao Vivo)", "O Terno")?.title); assertEquals("O Terno", clips.pick(all, "Sem Clipe", "O Terno")?.artist); assertEquals(null, clips.pick(all, "Nu", "Fulano"))
+    }
+
+    @Test fun `filmes pelo que a pessoa viu`() {
+        fun m(id: String, r: String, vararg g: String) = com.moonlight.android.data.addon.Stremio.MetaPreview(id, "movie", id, "p", "", "", "", r, g.toList())
+        val ft = com.moonlight.android.data.addon.FilmTaste
+        val g = ft.genreScores(listOf(listOf("Sci-Fi", "Drama") to 2.0, listOf("Drama") to 1.0)); assertEquals(1.0, g["Drama"]!!.coerceAtLeast(g["Sci-Fi"]!!), 0.001)
+        val found = List(20) { m("scifi$it", "7.$it".take(3), "Sci-Fi", "Drama") } + List(20) { m("terror$it", "9.0", "Horror") }
+        val rows = ft.rows(found, g, "Interestelar" to listOf("Sci-Fi", "Drama"))
+        assertEquals(listOf("Recomendados para você", "Porque você viu Interestelar"), rows.map { it.title }); assertTrue(rows[0].items.take(15).all { it.id.startsWith("scifi") })
+        assertTrue(rows[1].items.none { a -> rows[0].items.take(6).any { it.id == a.id } })
     }
 
     @Test fun `retrospectiva so no fim do mes e geral na virada`() {

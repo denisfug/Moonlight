@@ -86,6 +86,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_item WHERE playlistId = :playlistId")
     suspend fun itemsNow(playlistId: Long): List<PlaylistItemEntity>
 
+    @Query("SELECT * FROM playlist_item ORDER BY addedAt DESC LIMIT 2000")
+    suspend fun allItems(): List<PlaylistItemEntity>
+
     @Query("UPDATE playlist SET source = :source WHERE id = :id")
     suspend fun setSource(id: Long, source: String)
 

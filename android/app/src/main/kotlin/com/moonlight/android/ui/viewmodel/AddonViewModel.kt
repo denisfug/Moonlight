@@ -101,7 +101,9 @@ data class CatalogUiState(
     val shelves: List<CatalogShelf> = emptyList(),
     /** Resultado da busca nos addons; nulo = sem busca. */
     val found: List<CatalogShelf>? = null,
-    val searching: Boolean = false
+    val searching: Boolean = false,
+    /** Recomendações pelo que a pessoa viu. */
+    val picks: List<com.moonlight.android.data.addon.FilmPick> = emptyList()
 )
 
 /**
@@ -137,7 +139,14 @@ class CatalogViewModel(application: Application, private val type: String) : And
         job = viewModelScope.launch {
             val list = manager.browsableCatalogs(type).map { (s, c) -> CatalogShelf("${s.id}/${c.id}", s, c) }.distinctBy { it.key }
             _state.value = _state.value.copy(loading = false, shelves = list)
+            recommend()
         }
+    }
+
+    private val taste = com.moonlight.android.data.addon.FilmTaste(manager, com.moonlight.android.data.MoonlightDatabase.get(application).libraryDao())
+    private suspend fun recommend() {
+        val found = try { taste.picks(type) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return }
+        _state.value = _state.value.copy(picks = found)
     }
 
     /** Chamado quando a prateleira entra na tela. */

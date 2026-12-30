@@ -65,6 +65,9 @@ object SpotifyParser {
         SpotifyTrack(title, artist, cover(t["album"].obj()), t.long("duration_ms") ?: 0).toOnline()
     }
 
+    /** A lista de mais ouvidas traz a música direto, sem o envelope das playlists. */
+    fun top(root: JsonObject): List<OnlineTrack> = tracks(JsonObject(mapOf("items" to JsonArray(root["items"].arr().map { JsonObject(mapOf("track" to it)) }))))
+
     private val NEXT_DATA = Regex("""<script id="__NEXT_DATA__"[^>]*>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
 
     /** Página pública "embed" de uma playlist ou álbum: dispensa login. */
@@ -128,7 +131,7 @@ class SpotifyRepository(context: Context) {
             .appendQueryParameter("client_id", clientId.trim())
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("redirect_uri", REDIRECT)
-            .appendQueryParameter("scope", "playlist-read-private playlist-read-collaborative user-library-read")
+            .appendQueryParameter("scope", "playlist-read-private playlist-read-collaborative user-library-read user-top-read")
             .appendQueryParameter("code_challenge_method", "S256")
             .appendQueryParameter("code_challenge", challenge)
             .appendQueryParameter("state", state)
@@ -174,6 +177,13 @@ class SpotifyRepository(context: Context) {
         val url = if (pl.id == LIKED) "$API/me/tracks?limit=50" else "$API/playlists/${pl.id}/items?limit=50"
         paged(url) { out += SpotifyParser.tracks(it) }
         return out
+    }
+
+    /** Mais ouvidas (4 semanas e 6 meses) e curtidas recentes, cada lista com o seu peso. */
+    suspend fun favorites(): List<Pair<List<OnlineTrack>, Double>> {
+        val top = listOf("short_term" to 2.4, "medium_term" to 1.8).map { (r, w) -> runCatching { SpotifyParser.top(get("$API/me/top/tracks?limit=50&time_range=$r")) }.getOrDefault(emptyList()) to w }
+        val liked = SpotifyParser.tracks(get("$API/me/tracks?limit=50"))
+        return top + (liked to 1.4)
     }
 
     suspend fun fromLink(link: String): OnlinePlaylist = withContext(Dispatchers.IO) {

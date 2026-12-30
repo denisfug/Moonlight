@@ -103,6 +103,7 @@ fun AccountHubScreen(navController: NavController) {
                 Icons.Filled.GraphicEq, Yellow, go("sound")
             )
             remember { com.moonlight.android.data.RecapSeason.now().firstOrNull() }?.let { Line("Retrospectiva de ${it.name}", "O que você mais ouviu", Icons.Filled.AutoAwesome, Yellow, go("recap")) }
+            Line("stats.fm", "O que você mais ouve no Spotify", Icons.Filled.BarChart, Yellow, go("statsfm"))
             Line("Last.fm e ListenBrainz", "Registrar o que você ouve", Icons.Filled.Headset, Pink, go("scrobble"))
             Line("Mais fontes de música", "Audius, rádios ao vivo, Navidrome", Icons.Filled.Storefront, Periwinkle, go("sources"))
             Line("Biblioteca do Mochy", imported ?: "Trazer playlists de um arquivo", Icons.Filled.Download, Yellow) { runCatching { mochy.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } }

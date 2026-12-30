@@ -62,6 +62,7 @@ class MoonlightPlaybackService : MediaSessionService() {
             val old = MoonlightDatabase.get(applicationContext).musicHistoryDao().since(System.currentTimeMillis() - 6 * 60 * 60 * 1000L)
             old.forEach { heard.putIfAbsent(it.uri, Vibe.song(it.title)) }
         }
+        scope.launch { com.moonlight.android.data.Taste.loved(applicationContext) }
         fade = FadeEngine(player, LoudnessReader(applicationContext, dataSource()), scope).also { it.start() }
         player.setShuffleOrder(QueueOrder())
         log = ListenLog(applicationContext, player, scope).also { it.start() }
