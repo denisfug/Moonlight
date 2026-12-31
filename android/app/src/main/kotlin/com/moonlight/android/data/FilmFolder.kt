@@ -106,7 +106,7 @@ object FilmFolder {
         val sources = DefaultMediaSourceFactory(c).setDataSourceFactory(offline)
         val failure = suspendCancellableCoroutine<Exception?> { done ->
             val t = Transformer.Builder(c)
-                .setAssetLoaderFactory(ExoPlayerAssetLoader.Factory(c, DefaultDecoderFactory(c), Clock.DEFAULT, sources))
+                .setAssetLoaderFactory(ExoPlayerAssetLoader.Factory(c, DefaultDecoderFactory(c), false, Clock.DEFAULT, sources))
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) { if (done.isActive) done.resume(null) }
                     override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) { if (done.isActive) done.resume(exportException) }
