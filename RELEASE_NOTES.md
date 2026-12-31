@@ -1,7 +1,3 @@
-- Para você: sugestões do dia e playlists montadas do seu gosto, com "Mix" dos seus artistas
-- Aleatório inteligente: sorteia uma das suas músicas e segue na vibe dela
-- A próxima música agora segue a ordem de semelhança do YouTube Music, inclusive do mesmo artista
-- stats.fm no app: veja o que você mais ouve no Spotify, sem senha
-- Clipe mudo no fundo do player, só no Wi-Fi (dá para desligar em Estilo do player)
-- Filmes e séries: recomendados para você e "Porque você viu..."
-- PS4: abre normalmente, com YouTube Music, recomendações, letra e player em tela cheia
+- Filmes e episódios baixados agora vão para a pasta Downloads/Moonlight do celular
+- O que já estava baixado é movido para lá quando você abre o app
+- Eles aparecem no app Arquivos e só saem quando você apagar

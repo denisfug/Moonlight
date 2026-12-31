@@ -8,9 +8,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
+import android.util.Log
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -32,6 +35,7 @@ import com.moonlight.android.data.addon.AddonSourceManager
 import com.moonlight.android.data.addon.Stremio
 import com.moonlight.android.service.FilmService
 import com.moonlight.android.ui.components.videoMime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -40,6 +44,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -62,13 +68,16 @@ data class SavedFilm(
     val key: String get() = "$itemId|$videoId"
 }
 
-data class Film(val saved: SavedFilm, val url: String, val state: State, val percent: Int, val bytes: Long, val total: Long) {
+data class Film(val saved: SavedFilm, val url: String, val state: State, val percent: Int, val bytes: Long, val total: Long, val file: String? = null, val appOnly: Boolean = false) {
+    /** Já está em Downloads/Moonlight. */
+    val inFolder: Boolean get() = file != null
     enum class State { WAITING, DOWNLOADING, READY, FAILED }
 }
 
 /**
  * Filmes baixados. O arquivo entra num cache que o player também lê, então dá para
- * assistir enquanto baixa. Teto de 3 GB, e o app apaga sozinho o que já foi visto.
+ * assistir enquanto baixa. Completo, ele vai para Downloads/Moonlight e sai do cache.
+ * O teto de 3 GB e a limpeza automática valem só para o que ainda está no cache.
  */
 @OptIn(UnstableApi::class)
 object Films {
@@ -98,6 +107,11 @@ object Films {
         val m = DownloadManager(app, DefaultDownloadIndex(db), factory)
         m.maxParallelDownloads = 1
         m.requirements = wanted(app)
+        m.addListener(object : DownloadManager.Listener {
+            override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) {
+                if (download.state == Download.STATE_COMPLETED) FilmFolder.schedule(app)
+            }
+        })
         Box(cache, m).also { box = it }
     }
 
@@ -131,7 +145,14 @@ object Films {
         }.filter { it.state != Download.STATE_REMOVING }
     }
 
-    suspend fun list(context: Context): List<Film> = downloads(context).mapNotNull { d ->
+    suspend fun list(context: Context): List<Film> {
+        val kept = withContext(Dispatchers.IO) { FilmFolder.list(context) }
+        val done = kept.mapTo(HashSet()) { it.saved.key }
+        return waiting(context).filter { it.saved.key !in done } + kept.map { Film(it.saved, it.link, Film.State.READY, 100, it.bytes, it.bytes, it.uri) }
+    }
+
+    /** O que está no cache do app: baixando, ou baixado e ainda não copiado para a pasta. */
+    private suspend fun waiting(context: Context): List<Film> = downloads(context).mapNotNull { d ->
         val s = read(d.request) ?: return@mapNotNull null
         val state = when (d.state) {
             Download.STATE_COMPLETED -> Film.State.READY
@@ -139,7 +160,7 @@ object Films {
             Download.STATE_DOWNLOADING -> Film.State.DOWNLOADING
             else -> Film.State.WAITING
         }
-        Film(s, d.request.uri.toString(), state, d.percentDownloaded.toInt().coerceIn(0, 100), d.bytesDownloaded, d.contentLength)
+        Film(s, d.request.uri.toString(), state, d.percentDownloaded.toInt().coerceIn(0, 100), d.bytesDownloaded, d.contentLength, appOnly = !FilmFolder.works || FilmFolder.stuck(context, s.key))
     }
 
     fun watch(context: Context): Flow<List<Film>> = flow {
@@ -148,7 +169,7 @@ object Films {
             emit(now)
             // Lista de m3u8 não diz o tamanho antes: se passar do teto no caminho, para ali.
             val over = now.filter { it.state == Film.State.DOWNLOADING && it.total <= 0 }
-            if (over.isNotEmpty() && now.sumOf { it.bytes } > LIMIT) over.forEach { remove(context, it.saved.key) }
+            if (over.isNotEmpty() && now.filter { !it.inFolder }.sumOf { it.bytes } > LIMIT) over.forEach { remove(context, it.saved.key) }
             delay(if (now.any { it.state == Film.State.DOWNLOADING }) 1000 else 2500)
         }
     }.distinctUntilChanged()
@@ -157,13 +178,42 @@ object Films {
         withContext(Dispatchers.Main) { manager(context) }.downloadIndex.getDownload(key)?.request
     }
 
+    // ---- pasta Downloads/Moonlight ----
+    private val moving = Mutex()
+
+    /** Passa para a pasta tudo que terminou de baixar. */
+    suspend fun publish(context: Context) {
+        if (!FilmFolder.works) return
+        val app = context.applicationContext
+        moving.withLock {
+            val offline = CacheDataSource.Factory().setCache(withContext(Dispatchers.Main) { box(app) }.cache).setUpstreamDataSourceFactory(null).setCacheWriteDataSinkFactory(null)
+            downloads(app).filter { it.state == Download.STATE_COMPLETED }.forEach { d ->
+                val s = read(d.request) ?: return@forEach
+                val hls = Util.inferContentTypeForUriAndMimeType(d.request.uri, d.request.mimeType) == C.CONTENT_TYPE_HLS
+                val there = withContext(Dispatchers.IO) { FilmFolder.list(app) }.any { it.saved.key == s.key }
+                if (!there) {
+                    if (FilmFolder.stuck(app, s.key)) return@forEach
+                    // Por um momento existem duas cópias (três, no caso do m3u8).
+                    if (app.noBackupFilesDir.usableSpace < d.bytesDownloaded * (if (hls) 2 else 1) + SPARE) return@forEach
+                    val kept = try { FilmFolder.save(app, s, d.request.toMediaItem(), d.request.uri.toString(), hls, offline) }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { Log.w("Filmes", "não foi para a pasta", e); FilmFolder.setStuck(app, s.key, true); return@forEach }
+                    // Apagado pela pessoa durante a cópia.
+                    if (downloads(app).none { it.request.id == s.key }) { FilmFolder.delete(app, kept); return@forEach }
+                }
+                while (playing == s.key) delay(2000)
+                withContext(Dispatchers.Main) { manager(app).removeDownload(s.key) }
+            }
+        }
+    }
+
     // ---- baixar e apagar ----
     /** Nulo = começou. Senão, o motivo em palavras. */
     suspend fun add(context: Context, film: SavedFilm, s: Stremio.Stream): String? {
         val app = context.applicationContext
         val size = withContext(Dispatchers.IO) { size(s) }
         clean(app)
-        var have = list(app).filter { it.saved.key != film.key }
+        var have = list(app).filter { it.saved.key != film.key && !it.inFolder }
         if (size > LIMIT) return "Este arquivo tem ${gb(size)} e o limite é 3 GB. Escolha uma opção mais leve."
         if (!fits(have, size)) {
             // Já visto sai primeiro, sem perguntar. O que ainda não foi visto só a pessoa apaga.
@@ -176,6 +226,7 @@ object Films {
         if ("dash" in mime) return "Este link só toca pela internet. Escolha outra opção."
         val r = if ("mpegurl" in mime) hls(app, film, s) ?: return "Este link não deixa baixar. Escolha outra opção."
         else DownloadRequest.Builder(film.key, Uri.parse(s.url)).setData(data(film)).build()
+        FilmFolder.setStuck(app, film.key, false)
         DownloadService.sendAddDownload(app, FilmService::class.java, r, false)
         return null
     }
@@ -207,7 +258,10 @@ object Films {
         request(context, key)?.let { DownloadService.sendAddDownload(context.applicationContext, FilmService::class.java, it, false) }
     }
 
-    suspend fun remove(context: Context, key: String) = withContext(Dispatchers.Main) { manager(context).removeDownload(key) }
+    suspend fun remove(context: Context, key: String) {
+        withContext(Dispatchers.IO) { FilmFolder.list(context).filter { it.saved.key == key }.forEach { FilmFolder.delete(context, it) } }
+        withContext(Dispatchers.Main) { manager(context).removeDownload(key) }
+    }
 
     /** Continua o que parou quando o app foi fechado. Só com o app na tela: o Android não deixa de outro jeito. */
     suspend fun resume(context: Context) {
@@ -251,7 +305,7 @@ object Films {
 class CleanJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         CoroutineScope(Dispatchers.Main).launch {
-            runCatching { Films.clean(applicationContext); delay(5000) }      // o arquivo sai em outra linha de execução
+            runCatching { Films.publish(applicationContext); Films.clean(applicationContext); delay(5000) }      // o arquivo sai em outra linha de execução
             jobFinished(params, false)
         }
         return true

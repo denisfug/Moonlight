@@ -79,7 +79,7 @@ fun TvScreen(navController: NavController) {
             }
             else -> on.forEachIndexed { i, c ->
                 ChannelRow(c, listOf(Yellow, Pink, Periwinkle)[i % 3], Icons.Filled.LiveTv) {
-                    PlayTarget.saved = null
+                    PlayTarget.saved = null; PlayTarget.file = null
                     PlayTarget.stream = stream(c)
                     navController.navigate("videoplayer/tv/${navArg(c.name)}/0/0/-/${navArg(c.name)}/${navArg("")}")
                 }

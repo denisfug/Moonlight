@@ -446,6 +446,40 @@ if "[arrastar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_o
     launch(); tap("Conta", last=True); time.sleep(1); swipe(1500, 900); tap("Som") or tap("Equalizador"); time.sleep(2); shot("09_som"); note("som:", texts(30)); tap("Ajustar para mim"); time.sleep(4); shot("10_auto"); note("auto:", texts(8)); tap("Escolher meu fone na lista"); time.sleep(6); tap("Marca e modelo do fone"); sh("input", "text", "akg%sk371"); time.sleep(2); shot("11_lista"); sh("input", "keyevent", 4); tap("AKG K371"); time.sleep(4); shot("12_fone"); note("fone:", texts(8)); swipe(1800, 500); shot("13_onda"); tap("Barras"); time.sleep(1); shot("14_barras")
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); raise SystemExit
 
+if "[pasta]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    # Baixado tem de virar arquivo comum em Downloads/Moonlight, tocar de lá e sair do cache.
+    adb("root"); time.sleep(4); adb("wait-for-device"); install(NEW); adb("logcat", "-c"); launch(); tap("Depois", tries=2)
+    def folder(): return sh("ls -la /sdcard/Download/Moonlight").strip(), "cache:", sh(f"du -sk /data/data/{PKG}/no_backup/filmes").split()[:1]
+    sh("svc", "wifi", "enable")
+    sh("am", "start", "-a", "android.intent.action.VIEW", "-d", "stremio://raw.githubusercontent.com/denisfug/Moonlight/moonlight-v34-entertainment/tools/ci/addon/manifest.json", PKG); time.sleep(3); tap("Adicionar"); time.sleep(8)
+    for i, kind in enumerate(("Teste HLS", "Teste MP4")):
+        launch(); tap("Filmes", last=True); time.sleep(5); tap("Buscar em Filmes"); sh("input", "text", "night%sof%sthe%sliving%sdead"); sh("input", "keyevent", 66); time.sleep(12)
+        hit = [n for n in nodes() if (n.get("text") or "").lower() == "night of the living dead" and "EditText" not in n.get("class")]
+        if not hit: note("SEM FILME", texts(20)); shot(f"x{i}"); break
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, y1 - 200); time.sleep(8)
+        tap("Baixar"); time.sleep(12); note("opcoes:", texts(14)); shot(f"{i}1_opcoes")
+        for _ in range(6):
+            if tap(kind, tries=1): break
+            swipe(1800, 1200)
+        time.sleep(1); sh("input", "keyevent", 3); time.sleep(30)      # termina com o app fora da tela
+        note(kind, folder()); launch(); tap("Baixados"); time.sleep(3); shot(f"{i}2_baixados"); note("baixados:", texts(12))
+        f = sh("ls /sdcard/Download/Moonlight").strip().split("\n")[0]; adb("pull", "/sdcard/Download/Moonlight/" + f, "/tmp/f.mp4")
+        note("ffprobe:", subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration,format_name:stream=codec_name,nb_frames", "-of", "csv=p=0", "/tmp/f.mp4"], capture_output=True, text=True))
+        note("decodifica:", subprocess.run(["ffmpeg", "-v", "error", "-i", "/tmp/f.mp4", "-f", "null", "-"], capture_output=True, text=True).stderr[:600] or "limpo")
+        sh("svc", "wifi", "disable"); sh("svc", "data", "disable"); time.sleep(3)
+        hit = [n for n in nodes() if (n.get("content-desc") or "").startswith("Assistir")]
+        if hit: x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2)
+        time.sleep(9); shot(f"{i}3_sem_internet"); note("tocando:", texts(8)); back(); time.sleep(1); back()
+        sh("svc", "wifi", "enable"); sh("svc", "data", "enable"); time.sleep(8); launch(); tap("Baixados"); time.sleep(2)
+        if i == 0:
+            hit = [n for n in nodes() if (n.get("content-desc") or "").startswith("Apagar")]
+            if hit: x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2)
+            time.sleep(4); note("apagado no app:", folder(), texts(8))
+        else:
+            tap("Abrir a pasta Downloads"); time.sleep(4); shot("14_arquivos"); note("arquivos:", texts(12))
+            sh("content", "delete", "--uri", "content://media/external/downloads", "--where", "\"relative_path='Download/Moonlight/'\""); launch(); tap("Baixados"); time.sleep(3); note("apagado por fora:", folder(), texts(8))
+    raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); note("\n".join(l[-300:] for l in raw.splitlines() if " Filmes" in l or "Transformer" in l)[:3000]); raise SystemExit
+
 if "[baixar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     adb("root"); time.sleep(4); adb("wait-for-device"); install(NEW); sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS"); adb("logcat", "-c"); launch(); tap("Depois", tries=2)
     def disk(): return sh(f"du -sm /data/data/{PKG}/no_backup/filmes").split()[:1]

@@ -78,7 +78,8 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             // Um download interrompido continua quando o app volta para a tela.
-            LaunchedEffect(Unit) { runCatching { com.moonlight.android.data.Films.clean(applicationContext); com.moonlight.android.data.Films.resume(applicationContext) }; runCatching { com.moonlight.android.data.PlaylistSync.all(applicationContext) } }
+            LaunchedEffect(Unit) { runCatching { com.moonlight.android.data.Films.resume(applicationContext); com.moonlight.android.data.Films.publish(applicationContext); com.moonlight.android.data.Films.clean(applicationContext) } }
+            LaunchedEffect(Unit) { runCatching { com.moonlight.android.data.PlaylistSync.all(applicationContext) } }
             val intro by prefs.intro.collectAsStateWithLifecycle()
             var introOver by rememberSaveable { mutableStateOf(!coldStart) }
             if (mode != null && intro != null) MoonlightTheme(dark) {

@@ -102,6 +102,8 @@ object PlayTarget {
     var stream: com.moonlight.android.data.addon.Stremio.Stream? = null
     /** Preenchido quando o vídeo está baixado, inteiro ou em parte. */
     var saved: androidx.media3.exoplayer.offline.DownloadRequest? = null
+    /** Arquivo da pasta Downloads/Moonlight. */
+    var file: String? = null
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -135,6 +137,7 @@ fun VideoPlayerScreen(
 
     var failed by remember { mutableStateOf(false) }
     val saved = remember { PlayTarget.saved }
+    val file = remember { PlayTarget.file }
     DisposableEffect(saved) {
         com.moonlight.android.data.Films.playing = saved?.id
         onDispose { com.moonlight.android.data.Films.playing = null }
@@ -149,7 +152,7 @@ fun VideoPlayerScreen(
                 if (saved != null) com.moonlight.android.data.Films.reader(context, target?.requestHeaders.orEmpty())
                 else androidx.media3.datasource.DefaultDataSource.Factory(context, http))
         ExoPlayer.Builder(context).setMediaSourceFactory(sources).build().apply {
-            setMediaItem(saved?.toMediaItem() ?: MediaItem.fromUri(target?.url ?: streamUrl))
+            setMediaItem(saved?.toMediaItem() ?: MediaItem.fromUri(file ?: target?.url ?: streamUrl))
             addListener(object : androidx.media3.common.Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) { failed = true }
             })

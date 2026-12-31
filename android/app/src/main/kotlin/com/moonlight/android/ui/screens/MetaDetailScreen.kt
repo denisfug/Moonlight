@@ -28,6 +28,7 @@ import com.moonlight.android.ui.components.RetroButton
 import com.moonlight.android.ui.viewmodel.Picking
 import android.widget.Toast
 import com.moonlight.android.data.Film
+import com.moonlight.android.data.FilmFolder
 import com.moonlight.android.data.Films
 import com.moonlight.android.data.SavedFilm
 import com.moonlight.android.ui.theme.Periwinkle
@@ -81,11 +82,11 @@ fun MetaDetailScreen(
                 scope.launch {
                     val film = SavedFilm(type, itemId, p.season, p.episode, p.title, p.poster, s.requestHeaders)
                     val why = runCatching { Films.add(application, film, s) }.getOrElse { "Não consegui baixar este link. Escolha outra opção." }
-                    Toast.makeText(application, why ?: "Baixando. Já dá para assistir.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(application, why ?: if (FilmFolder.works) "Baixando. Depois vai para Downloads/Moonlight." else "Baixando. Já dá para assistir.", Toast.LENGTH_LONG).show()
                 }
                 return@StreamPicker
             }
-            PlayTarget.saved = null
+            PlayTarget.saved = null; PlayTarget.file = null
             PlayTarget.stream = s
             navController.navigate("videoplayer/$type/${navArg(itemId)}/${p.season}/${p.episode}/-/${navArg(p.title)}/${navArg(p.poster)}")
         }, onSources = { vm.closePicker(); navController.navigate("store") })

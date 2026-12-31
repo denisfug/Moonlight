@@ -25,4 +25,13 @@ class FilmsTest {
         assertEquals("597 MB", Films.gb(597L * 1024 * 1024)); assertEquals("1,5 GB", Films.gb(gb * 3 / 2))
         assertEquals("s1e2", SavedFilm("series", "a", 1, 2, "", "").videoId)
     }
+
+    @Test fun `nome e tipo do arquivo que vai para a pasta`() {
+        assertEquals("Fulano O filme 2", FilmFolder.fileName(SavedFilm("movie", "x", 0, 0, " Fulano: O filme/2? ", "")))
+        assertEquals("Serie T01E04", FilmFolder.fileName(SavedFilm("series", "x", 1, 4, "Serie", "")))
+        assertEquals("Video", FilmFolder.fileName(SavedFilm("movie", "x", 0, 0, "???", "")))
+        assertEquals("mp4", FilmFolder.kind(byteArrayOf(0, 0, 0, 24) + "ftypisom".toByteArray(), "https://x/a").first)
+        assertEquals("mkv", FilmFolder.kind(byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte()), "https://x/a.mp4").first)
+        assertEquals("ts", FilmFolder.kind(byteArrayOf(0x47, 0x40), "https://x/a").first)
+    }
 }

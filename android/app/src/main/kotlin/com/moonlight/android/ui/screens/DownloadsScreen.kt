@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.moonlight.android.data.Film
+import com.moonlight.android.data.FilmFolder
 import com.moonlight.android.data.Films
 import com.moonlight.android.data.addon.Stremio
 import com.moonlight.android.ui.components.*
@@ -40,7 +41,8 @@ fun rememberFilms(): State<List<Film>?> {
 suspend fun playSaved(context: android.content.Context, navController: NavController, f: Film) {
     val s = f.saved
     PlayTarget.stream = Stremio.Stream(Stremio.StreamKind.URL, f.url, s.name, "", emptyList(), "", s.headers)
-    PlayTarget.saved = Films.request(context, s.key)
+    PlayTarget.file = f.file
+    PlayTarget.saved = if (f.inFolder) null else Films.request(context, s.key)
     navController.navigate("videoplayer/${s.type}/${navArg(s.itemId)}/${s.season}/${s.episode}/-/${navArg(s.name)}/${navArg(s.poster)}")
 }
 
@@ -68,11 +70,19 @@ private fun DownloadsBody(list: List<Film>, wifi: Boolean, navController: NavCon
         val used = list.sumOf { it.bytes }
         RetroCard(Modifier.fillMaxWidth(), fill = Yellow) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("${Films.gb(used)} de 3 GB", style = MaterialTheme.typography.titleLarge, color = OnColor)
-                LinearProgressIndicator({ (used.toFloat() / Films.LIMIT).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), color = OnColor, trackColor = OnColor.copy(alpha = 0.2f))
-                Text("Apaga sozinho 1 dia depois que você termina, ou com 7 dias parado.", style = MaterialTheme.typography.bodyMedium, color = OnColor)
+                if (FilmFolder.works) {
+                    Text("Pasta Downloads/Moonlight", style = MaterialTheme.typography.titleLarge, color = OnColor)
+                    Text("${Films.gb(used)} em vídeos. Terminou de baixar, o arquivo vai para lá e só sai quando você apagar.", style = MaterialTheme.typography.bodyMedium, color = OnColor)
+                } else {
+                    Text("${Films.gb(used)} de 3 GB", style = MaterialTheme.typography.titleLarge, color = OnColor)
+                    LinearProgressIndicator({ (used.toFloat() / Films.LIMIT).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), color = OnColor, trackColor = OnColor.copy(alpha = 0.2f))
+                    Text("Apaga sozinho 1 dia depois que você termina, ou com 7 dias parado.", style = MaterialTheme.typography.bodyMedium, color = OnColor)
+                }
             }
         }
+        if (FilmFolder.works && list.any { it.inFolder }) RetroButton("Abrir a pasta Downloads", {
+            runCatching { context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }
+        }, Modifier.fillMaxWidth(), Icons.Filled.Folder, Periwinkle)
         if (list.isEmpty()) Text("Nenhum filme baixado. Abra um filme e toque em Baixar.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 8.dp))
         list.forEach { f ->
             FilmCard(f, waitingWifi = wifi, onPlay = { scope.launch { playSaved(context, navController, f) } },
@@ -98,7 +108,7 @@ private fun FilmCard(f: Film, waitingWifi: Boolean, onPlay: () -> Unit, onRetry:
             Text(f.saved.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 when (f.state) {
-                    Film.State.READY -> "Pronto, ${Films.gb(f.bytes)}"
+                    Film.State.READY -> Films.gb(f.bytes) + when { f.inFolder -> ", na pasta Moonlight"; f.appOnly && FilmFolder.works -> ". Este só toca aqui no app"; f.appOnly -> ", pronto"; else -> ". Copiando para a pasta..." }
                     Film.State.DOWNLOADING -> "Baixando ${f.percent}%" + if (f.total > 0) " de ${Films.gb(f.total)}" else ""
                     Film.State.WAITING -> if (waitingWifi) "Na fila ou esperando o Wi-Fi" else "Na fila"
                     Film.State.FAILED -> "O link parou de responder"
