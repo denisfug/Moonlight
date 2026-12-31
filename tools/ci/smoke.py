@@ -448,7 +448,7 @@ if "[arrastar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_o
 
 if "[pasta]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     # Baixado tem de virar arquivo comum em Downloads/Moonlight, tocar de lá e sair do cache.
-    adb("root"); time.sleep(4); adb("wait-for-device"); install(NEW); adb("logcat", "-c"); launch(); tap("Depois", tries=2)
+    adb("root"); time.sleep(4); adb("wait-for-device"); install(NEW); adb("logcat", "-G", "8M"); adb("logcat", "-c"); launch(); tap("Depois", tries=2)
     def folder(): return sh("ls -la /sdcard/Download/Moonlight").strip(), "cache:", sh(f"du -sk /data/data/{PKG}/no_backup/filmes").split()[:1]
     sh("svc", "wifi", "enable")
     sh("am", "start", "-a", "android.intent.action.VIEW", "-d", "stremio://raw.githubusercontent.com/denisfug/Moonlight/moonlight-v34-entertainment/tools/ci/addon/manifest.json", PKG); time.sleep(3); tap("Adicionar"); time.sleep(8); note("addon:", texts(14)); shot("00_addon")
@@ -462,7 +462,7 @@ if "[pasta]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
             if tap("Opção " + kind, tries=1): break
             swipe(1800, 1200)
         time.sleep(7); sh("input", "keyevent", 3); time.sleep(25)      # termina com o app fora da tela
-        note(kind, folder()); launch(); tap("Filmes", last=True); time.sleep(3); tap("Baixados"); time.sleep(3); shot(f"{i}2_baixados"); note("baixados:", texts(12))
+        note(kind, folder()); note("QUEDA", adb("logcat", "-d", "-b", "crash")[:5000]); note("saidas", sh("dumpsys", "activity", "exit-info", PKG)[:1200]); note("\n".join(l[-260:] for l in adb("logcat", "-d").splitlines() if re.search(r"Filmes|Transformer|ExoPlayerAsset|MPEG4Writer|FolderJob|lowmemory|has died|Killing", l))[-4000:]); launch(); tap("Filmes", last=True); time.sleep(3); tap("Baixados"); time.sleep(3); shot(f"{i}2_baixados"); note("baixados:", texts(12))
         f = sh("ls /sdcard/Download/Moonlight").strip().split("\n")[0]; adb("pull", "/sdcard/Download/Moonlight/" + f, "/tmp/f.mp4")
         note("ffprobe:", subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration,format_name:stream=codec_name,nb_frames", "-of", "csv=p=0", "/tmp/f.mp4"], capture_output=True, text=True))
         note("decodifica:", subprocess.run(["ffmpeg", "-v", "error", "-i", "/tmp/f.mp4", "-f", "null", "-"], capture_output=True, text=True).stderr[:600] or "limpo")
