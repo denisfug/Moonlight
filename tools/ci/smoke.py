@@ -461,7 +461,7 @@ if "[pasta]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
         for _ in range(6):
             if tap("Opção " + kind, tries=1): break
             swipe(1800, 1200)
-        time.sleep(1); sh("input", "keyevent", 3); time.sleep(30)      # termina com o app fora da tela
+        time.sleep(7); sh("input", "keyevent", 3); time.sleep(25)      # termina com o app fora da tela
         note(kind, folder()); launch(); tap("Filmes", last=True); time.sleep(3); tap("Baixados"); time.sleep(3); shot(f"{i}2_baixados"); note("baixados:", texts(12))
         f = sh("ls /sdcard/Download/Moonlight").strip().split("\n")[0]; adb("pull", "/sdcard/Download/Moonlight/" + f, "/tmp/f.mp4")
         note("ffprobe:", subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration,format_name:stream=codec_name,nb_frames", "-of", "csv=p=0", "/tmp/f.mp4"], capture_output=True, text=True))
@@ -469,7 +469,7 @@ if "[pasta]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
         sh("svc", "wifi", "disable"); sh("svc", "data", "disable"); time.sleep(3)
         hit = [n for n in nodes() if (n.get("content-desc") or "").startswith("Assistir")]
         if hit: x1, y1, x2, y2 = map(int, re.findall(r"\d+", hit[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2)
-        time.sleep(9); shot(f"{i}3_sem_internet"); note("tocando:", texts(8)); back(); time.sleep(1); back()
+        time.sleep(9); shot(f"{i}3_sem_internet"); note("tocando:", texts(8))
         sh("svc", "wifi", "enable"); sh("svc", "data", "enable"); time.sleep(8); launch(); tap("Filmes", last=True); time.sleep(3); tap("Baixados"); time.sleep(2)
         if i == 0:
             hit = [n for n in nodes() if (n.get("content-desc") or "").startswith("Apagar")]
