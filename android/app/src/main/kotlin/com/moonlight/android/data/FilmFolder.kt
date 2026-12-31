@@ -13,28 +13,24 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
-import androidx.media3.common.util.Clock
+import androidx.media3.common.util.UriUtil
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceInputStream
 import androidx.media3.datasource.DataSpec
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.transformer.Composition
-import androidx.media3.transformer.DefaultDecoderFactory
-import androidx.media3.transformer.ExoPlayerAssetLoader
-import androidx.media3.transformer.ExportException
-import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.Transformer
+import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
 import java.io.InputStream
-import kotlin.coroutines.resume
+import java.io.SequenceInputStream
+import java.util.Collections
 
 /** Um filme que já virou arquivo comum. [link] é o endereço de origem, que a TV usa. */
 @Serializable
@@ -73,10 +69,39 @@ object FilmFolder {
             val kind = open(offline, link).use { s -> val b = ByteArray(12); var n = 0; while (n < 12) { val r = s.read(b, n, 12 - n); if (r < 0) break; n += r }; kind(b, link) }
             open(offline, link).use { write(c, saved, link, kind, it) }
         } else {
-            // Um m3u8 são centenas de pedaços: junta num mp4 só, sem mexer na imagem.
-            val whole = File(c.noBackupFilesDir, "juntando.mp4")
-            try { join(c, item, offline, whole); whole.inputStream().use { write(c, saved, link, "mp4" to "video/mp4", it) } } finally { whole.delete() }
+            // Um m3u8 são centenas de pedaços. Emendados na ordem, já são um vídeo inteiro: não precisa converter.
+            val (kind, parts) = parts(offline, item)
+            SequenceInputStream(Collections.enumeration(parts).let { e -> object : java.util.Enumeration<InputStream> {
+                override fun hasMoreElements() = e.hasMoreElements()
+                override fun nextElement(): InputStream = DataSourceInputStream(offline.createDataSource(), e.nextElement())
+            } }).use { write(c, saved, link, kind, it) }
         }
+    }
+
+    private fun playlist(f: DataSource.Factory, uri: Uri, parser: HlsPlaylistParser): Pair<Uri, HlsPlaylist> {
+        val src = f.createDataSource()
+        return DataSourceInputStream(src, DataSpec(uri)).use { it.open(); val real = src.uri ?: uri; real to parser.parse(real, it) }
+    }
+
+    /** Os pedaços na ordem de tocar. Som separado da imagem ou pedaço cifrado não dá para emendar: o filme fica no app. */
+    private fun parts(f: DataSource.Factory, item: MediaItem): Pair<Pair<String, String>, List<DataSpec>> {
+        val conf = item.localConfiguration ?: error("sem endereço")
+        var (base, list) = playlist(f, conf.uri, HlsPlaylistParser())
+        if (list is HlsMultivariantPlaylist) {
+            val all = list as HlsMultivariantPlaylist
+            val got = if (conf.streamKeys.isEmpty()) all else all.copy(conf.streamKeys)
+            check(got.audios.none { it.url != null }) { "som separado" }
+            val next = playlist(f, got.variants.first().url, HlsPlaylistParser(all, null)); base = next.first; list = next.second
+        }
+        val media = list as HlsMediaPlaylist
+        check(media.segments.isNotEmpty() && media.segments.none { it.fullSegmentEncryptionKeyUri != null }) { "pedaços cifrados" }
+        fun spec(s: HlsMediaPlaylist.SegmentBase) = DataSpec(UriUtil.resolveToUri(base.toString(), s.url), s.byteRangeOffset, s.byteRangeLength)
+        val out = ArrayList<DataSpec>(); var init: HlsMediaPlaylist.Segment? = null
+        media.segments.forEach { s ->
+            s.initializationSegment?.let { if (it != init) { out += spec(it); init = it } }
+            out += spec(s)
+        }
+        return (if (init != null) "mp4" to "video/mp4" else "ts" to "video/mp2ts") to out
     }
 
     private fun open(f: DataSource.Factory, link: String): InputStream = DataSourceInputStream(f.createDataSource(), DataSpec(Uri.parse(link)))
@@ -100,21 +125,6 @@ object FilmFolder {
             prefs(c).edit().remove("meio").putString("f:" + saved.key, json.encodeToString(Kept.serializer(), kept)).commit()
             return kept
         } catch (e: Exception) { runCatching { r.delete(uri, null, null) }; prefs(c).edit().remove("meio").apply(); throw e }
-    }
-
-    private suspend fun join(c: Context, item: MediaItem, offline: DataSource.Factory, out: File) = withContext(Dispatchers.Main) {
-        val sources = DefaultMediaSourceFactory(c).setDataSourceFactory(offline)
-        val failure = suspendCancellableCoroutine<Exception?> { done ->
-            val t = Transformer.Builder(c)
-                .setAssetLoaderFactory(ExoPlayerAssetLoader.Factory(c, DefaultDecoderFactory(c), false, Clock.DEFAULT, sources))
-                .addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) { if (done.isActive) done.resume(null) }
-                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) { if (done.isActive) done.resume(exportException) }
-                }).build()
-            t.start(item, out.path)
-            done.invokeOnCancellation { t.cancel() }
-        }
-        failure?.let { throw it }
     }
 
     /** Nome que qualquer celular, PC ou pendrive aceita. */

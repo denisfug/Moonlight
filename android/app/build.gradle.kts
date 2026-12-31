@@ -140,7 +140,6 @@ dependencies {
     // Media3 / ExoPlayer
     implementation("androidx.media3:media3-exoplayer:1.3.0")
     implementation("androidx.media3:media3-exoplayer-hls:1.3.0")
-    implementation("androidx.media3:media3-transformer:1.3.0")   // junta os pedaços do m3u8 num mp4
     implementation("androidx.media3:media3-session:1.3.0")
     implementation("androidx.media3:media3-ui:1.3.0")
     implementation("androidx.media3:media3-cast:1.3.0")   // vídeo na TV (Chromecast)

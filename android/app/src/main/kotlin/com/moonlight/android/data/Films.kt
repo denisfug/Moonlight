@@ -193,8 +193,8 @@ object Films {
                 val there = withContext(Dispatchers.IO) { FilmFolder.list(app) }.any { it.saved.key == s.key }
                 if (!there) {
                     if (FilmFolder.stuck(app, s.key)) return@forEach
-                    // Por um momento existem duas cópias (três, no caso do m3u8).
-                    if (app.noBackupFilesDir.usableSpace < d.bytesDownloaded * (if (hls) 2 else 1) + SPARE) return@forEach
+                    // Por um momento existem duas cópias.
+                    if (app.noBackupFilesDir.usableSpace < d.bytesDownloaded + SPARE) return@forEach
                     val kept = try { FilmFolder.save(app, s, d.request.toMediaItem(), d.request.uri.toString(), hls, offline) }
                     catch (e: CancellationException) { throw e }
                     catch (e: Exception) { Log.w("Filmes", "não foi para a pasta", e); FilmFolder.setStuck(app, s.key, true); return@forEach }
