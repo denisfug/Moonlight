@@ -446,6 +446,21 @@ if "[arrastar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_o
     launch(); tap("Conta", last=True); time.sleep(1); swipe(1500, 900); tap("Som") or tap("Equalizador"); time.sleep(2); shot("09_som"); note("som:", texts(30)); tap("Ajustar para mim"); time.sleep(4); shot("10_auto"); note("auto:", texts(8)); tap("Escolher meu fone na lista"); time.sleep(6); tap("Marca e modelo do fone"); sh("input", "text", "akg%sk371"); time.sleep(2); shot("11_lista"); sh("input", "keyevent", 4); tap("AKG K371"); time.sleep(4); shot("12_fone"); note("fone:", texts(8)); swipe(1800, 500); shot("13_onda"); tap("Barras"); time.sleep(1); shot("14_barras")
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); raise SystemExit
 
+if "[retro]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    import urllib.parse
+    adb("root"); time.sleep(4); adb("wait-for-device"); install(NEW); adb("logcat", "-c"); launch(); tap("Depois", tries=1); note("vazia:", tap("Sua retrospectiva", tries=2), texts(6)); shot("0_vazia")
+    import datetime
+    base = int(datetime.datetime(2026, 12, 20, 21).timestamp() * 1000); D = f"/data/data/{PKG}/databases/moonlight.db"; rows = []
+    for i, (t, a, n, c) in enumerate([("Recomeçar", "Tim Bernardes", 41, "tt0816692"), ("Quando Bate Aquela Saudade", "Rubel", 30, "tt1375666"), ("Volta e Meia", "O Terno", 22, "tt0133093"), ("Ainda Bem", "Marisa Monte", 15, "tt0068646"), ("Baby 95", "Liniker", 9, "tt0110912"), ("Oceano", "Djavan", 4, "tt0111161")]):
+        for k in range(n): rows.append(f"INSERT INTO music_history_entry(title,artist,uri,albumArtUri,playedAt,listenedMs) VALUES('{t}','{a}','ytmatch:{urllib.parse.quote(t + ' ' + a)}','https://images.metahub.space/poster/medium/{c}/img',{base - (i + k * 7) * 3600000},215000);")
+    sh("am", "force-stop", PKG); time.sleep(1); open("/tmp/r.sql", "w").write("\n".join(rows)); adb("push", "/tmp/r.sql", "/data/local/tmp/r.sql"); note("banco", sh(f"sqlite3 {D} < /data/local/tmp/r.sql"), sh("sqlite3", D, "'select count(*) from music_history_entry'")); sh(f"chown $(stat -c %u:%g {D}) {D}*; restorecon {D}*")
+    launch(); shot("1_musica"); tap("Sua retrospectiva"); time.sleep(3)
+    for i in range(8):
+        shot(f"p{i}"); note(f"p{i}", texts(14))
+        if i < 7: sh("input", "swipe", 950, 1900, 150, 1900, 200) if i % 2 else sh("input", "tap", 900, 2150)
+        time.sleep(3)
+    tap("Compartilhar"); time.sleep(4); shot("9_compartilhar"); note("compartilhar:", texts(10)); raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); raise SystemExit
+
 if "[travar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     # Som vindo de uma internet ruim: conexão que cai, link que vence no meio e 12 s sem rede.
     import http.server, threading

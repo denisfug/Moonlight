@@ -46,6 +46,9 @@ interface MusicHistoryDao {
     @Query("SELECT artist, MAX(albumArtUri) AS cover, COUNT(*) AS plays, SUM(MAX(listenedMs, 0)) AS ms FROM music_history_entry WHERE $HEARD AND artist != '' GROUP BY artist ORDER BY plays DESC, ms DESC LIMIT 5")
     suspend fun topArtists(since: Long, until: Long): List<TopArtist>
 
+    @Query("SELECT playedAt FROM music_history_entry WHERE $HEARD")
+    suspend fun heardAt(since: Long, until: Long): List<Long>
+
     @Query("SELECT COUNT(*) AS plays, COUNT(DISTINCT title || artist) AS songs, COUNT(DISTINCT artist) AS artists, COALESCE(SUM(MAX(listenedMs, 0)), 0) AS ms FROM music_history_entry WHERE $HEARD")
     suspend fun totals(since: Long, until: Long): Totals
 

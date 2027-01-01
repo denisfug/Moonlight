@@ -1,3 +1,4 @@
 - Música online não para mais quando a conexão oscila ou o link vence: o app resolve enquanto ela toca
 - Mais folga de som para não picotar com outros apps abertos
 - O clipe do player só baixa depois que a música está garantida
+- Retrospectiva só no fim do ano, em páginas para arrastar e com uma imagem para compartilhar

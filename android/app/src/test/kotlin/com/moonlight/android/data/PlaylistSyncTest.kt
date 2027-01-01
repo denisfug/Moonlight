@@ -86,9 +86,10 @@ class PlaylistSyncTest {
         assertTrue(rows[1].items.none { a -> rows[0].items.take(6).any { it.id == a.id } })
     }
 
-    @Test fun `retrospectiva so no fim do mes e geral na virada`() {
-        fun at(y: Int, m: Int, d: Int) = RecapSeason.now(java.time.LocalDate.of(y, m, d)).map { it.name }
-        assertEquals(emptyList<String>(), at(2026, 11, 28)); assertEquals(listOf("novembro"), at(2026, 11, 29)); assertEquals(listOf("novembro"), at(2026, 12, 2)); assertEquals(emptyList<String>(), at(2026, 12, 3))
-        assertEquals(listOf("fevereiro"), at(2027, 2, 27)); assertEquals(listOf("2026", "dezembro"), at(2026, 12, 30)); assertEquals(listOf("2026", "dezembro"), at(2027, 1, 7)); assertEquals(emptyList<String>(), at(2027, 1, 8))
+    @Test fun `retrospectiva so no fim do ano`() {
+        fun at(y: Int, m: Int, d: Int) = RecapSeason.now(java.time.LocalDate.of(y, m, d))?.name
+        assertEquals(null, at(2026, 11, 30)); assertEquals(null, at(2026, 12, 14)); assertEquals("2026", at(2026, 12, 15)); assertEquals("2026", at(2027, 1, 7)); assertEquals(null, at(2027, 1, 8)); assertEquals(null, at(2027, 6, 30))
+        val z = java.time.ZoneId.of("America/Sao_Paulo"); fun t(m: Int, d: Int, h: Int) = java.time.LocalDateTime.of(2026, m, d, h, 0).atZone(z).toInstant().toEpochMilli()
+        assertEquals(RecapRhythm("Dezembro", 3, "À noite", 2, 3), RecapRhythm.of(listOf(t(11, 2, 9), t(12, 1, 20), t(12, 1, 22), t(12, 5, 2)), z)); assertEquals(null, RecapRhythm.of(emptyList(), z))
     }
 }

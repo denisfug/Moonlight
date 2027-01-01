@@ -102,7 +102,7 @@ fun AccountHubScreen(navController: NavController) {
                 if (fx.enabled) fx.auto?.let { "Ajustado para $it" } ?: "Equalizador ligado" else "Grave, agudo e ajuste para o seu fone",
                 Icons.Filled.GraphicEq, Yellow, go("sound")
             )
-            remember { com.moonlight.android.data.RecapSeason.now().firstOrNull() }?.let { Line("Retrospectiva de ${it.name}", "O que você mais ouviu", Icons.Filled.AutoAwesome, Yellow, go("recap")) }
+            remember { com.moonlight.android.data.RecapSeason.now() }?.let { Line("Retrospectiva de ${it.name}", "O que você mais ouviu", Icons.Filled.AutoAwesome, Yellow, go("recap")) }
             Line("stats.fm", "O que você mais ouve no Spotify", Icons.Filled.BarChart, Yellow, go("statsfm"))
             Line("Last.fm e ListenBrainz", "Registrar o que você ouve", Icons.Filled.Headset, Pink, go("scrobble"))
             Line("Mais fontes de música", "Audius, rádios ao vivo, Navidrome", Icons.Filled.Storefront, Periwinkle, go("sources"))

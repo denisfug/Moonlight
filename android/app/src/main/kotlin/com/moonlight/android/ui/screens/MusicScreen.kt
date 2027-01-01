@@ -51,7 +51,7 @@ fun MusicScreen(navController: NavController) {
     val mixing by pbVm.finding.collectAsStateWithLifecycle()
     val forYou by com.moonlight.android.data.ForYou.page.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); com.moonlight.android.data.ForYou.load(ctx) }
-    val recap = remember { com.moonlight.android.data.RecapSeason.now().firstOrNull() }
+    val recap = remember { com.moonlight.android.data.RecapSeason.now() }
     val recent = remember(played, since) { played.filter { it.playedAt > since } }
 
     var query by remember { mutableStateOf("") }
