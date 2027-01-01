@@ -37,6 +37,16 @@ jobs:
             sed -i 's#<application#<application android:usesCleartextTraffic="true"#' android/app/src/main/AndroidManifest.xml
             (cd android && ./gradlew assembleRelease --no-daemon -q) && python3 tools/ci/profiles.py android/app/build/outputs/apk/release/app-release.apk /tmp/dm
           fi
+      - name: Musica com internet ruim (antes e depois)
+        run: |
+          # [travar]: só nestas compilações o som vem de um servidor local que derruba e recusa. O APK entregue é o limpo.
+          if git log -1 --format=%B | grep -q '\[travar\]'; then
+            M=android/app/src/main; O=$M/kotlin/com/moonlight/android
+            ruim() { sed -i 's#<application#<application android:usesCleartextTraffic="true"#' $M/AndroidManifest.xml; sed -i 's#val t0 = SystemClock.elapsedRealtime()#audioCache[key]?.let { return it.audio }; if (true) return YtBridge.Audio("http://10.0.2.2:8000/a" + System.nanoTime() + ".m4a", "x", false).also { audioCache[key] = Cached(it, System.currentTimeMillis()) }; val t0 = SystemClock.elapsedRealtime()#' $O/data/online/OnlineMusic.kt; (cd android && ./gradlew assembleRelease --no-daemon -q); }
+            ruim; cp android/app/build/outputs/apk/release/app-release.apk /tmp/depois.apk
+            git checkout -q -- android; git fetch -q --unshallow; git checkout -q f4f1611 -- android/app/src/main; rm -f $O/data/online/SteadySource.kt
+            ruim; cp android/app/build/outputs/apk/release/app-release.apk /tmp/antes.apk; git reset -q --hard
+          fi
       - name: Musicas de teste
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg

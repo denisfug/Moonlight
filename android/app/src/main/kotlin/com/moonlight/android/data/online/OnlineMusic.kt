@@ -5,7 +5,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.ResolvingDataSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -114,10 +113,8 @@ object OnlineMusic {
 
     /** Roda na thread de carregamento do ExoPlayer, por isso pode bloquear. */
     @androidx.annotation.OptIn(UnstableApi::class)
-    val resolver = ResolvingDataSource.Resolver { spec: DataSpec ->
-        val uri = spec.uri
-        if (uri.scheme != YT && uri.scheme != MATCH) return@Resolver spec
-        try {
+    fun request(uri: Uri): DataSpec.Builder {
+        return try {
             val key = uri.schemeSpecificPart
             val audio = link(uri.scheme == MATCH, key)
             val headers = buildMap {
@@ -127,12 +124,11 @@ object OnlineMusic {
                     put("Referer", "https://www.youtube.com")
                 }
             }
-            spec.buildUpon()
+            DataSpec.Builder()
                 .setUri(audio.url)
                 .setHttpMethod(DataSpec.HTTP_METHOD_POST)
                 .setHttpBody(byteArrayOf(0x78, 0))
                 .setHttpRequestHeaders(headers)
-                .build()
         } catch (e: IOException) {
             throw e
         } catch (e: Throwable) {

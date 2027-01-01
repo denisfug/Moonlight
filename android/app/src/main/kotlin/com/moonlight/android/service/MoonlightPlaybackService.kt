@@ -1,6 +1,7 @@
 package com.moonlight.android.service
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.media3.common.AudioAttributes
@@ -11,9 +12,12 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
@@ -26,6 +30,7 @@ import com.moonlight.android.data.AudioFx
 import com.moonlight.android.data.MoonlightDatabase
 import com.moonlight.android.data.online.Vibe
 import com.moonlight.android.data.online.OnlineMusic
+import com.moonlight.android.data.online.SteadySource
 import com.moonlight.android.ui.viewmodel.toMediaItem
 import com.moonlight.android.ui.MainActivity
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -88,6 +93,10 @@ class MoonlightPlaybackService : MediaSessionService() {
                     player.prepare()
                     player.play()
                 }
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_BUFFERING && player.currentPosition > 1000) Log.w("OnlineMusic", "esperando som em ${player.currentPosition} ms")
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -191,16 +200,22 @@ class MoonlightPlaybackService : MediaSessionService() {
         }
     }
 
-    private fun dataSource() = ResolvingDataSource.Factory(
-        DefaultDataSource.Factory(this, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)), OnlineMusic.resolver
-    )
+    private fun dataSource() = DefaultDataSource.Factory(this, SteadySource.Factory(DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)))
+
+    /** Um segundo ou mais de som já entregue ao aparelho: com outros apps pesando o processador, não picota. */
+    private fun renderers() = object : DefaultRenderersFactory(this) {
+        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
+            DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioTrackBufferSizeProvider(DefaultAudioTrackBufferSizeProvider.Builder().setMinPcmBufferDurationUs(1_000_000).setMaxPcmBufferDurationUs(2_000_000).build()).build()
+    }
 
     private fun buildPlayer(): ExoPlayer {
-        return ExoPlayer.Builder(this)
+        return ExoPlayer.Builder(this, renderers())
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource()))
             // Começa com meio segundo carregado (o padrão espera 2,5 s) e guarda até
             // 4 min à frente: a música inteira desce e a próxima já entra na fila.
-            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(60_000, 240_000, 500, 1_500).build())
+            // Se faltar no meio, junta 5 s antes de voltar, para não parar de novo logo depois.
+            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(60_000, 240_000, 500, 5_000).build())
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)

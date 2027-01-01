@@ -446,6 +446,44 @@ if "[arrastar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_o
     launch(); tap("Conta", last=True); time.sleep(1); swipe(1500, 900); tap("Som") or tap("Equalizador"); time.sleep(2); shot("09_som"); note("som:", texts(30)); tap("Ajustar para mim"); time.sleep(4); shot("10_auto"); note("auto:", texts(8)); tap("Escolher meu fone na lista"); time.sleep(6); tap("Marca e modelo do fone"); sh("input", "text", "akg%sk371"); time.sleep(2); shot("11_lista"); sh("input", "keyevent", 4); tap("AKG K371"); time.sleep(4); shot("12_fone"); note("fone:", texts(8)); swipe(1800, 500); shot("13_onda"); tap("Barras"); time.sleep(1); shot("14_barras")
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); raise SystemExit
 
+if "[travar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    # Som vindo de uma internet ruim: conexão que cai, link que vence no meio e 12 s sem rede.
+    import http.server, threading
+    subprocess.run("ffmpeg -loglevel error -y -f lavfi -i sine=440:duration=240 -c:a aac -b:a 128k -movflags +faststart /tmp/som.m4a", shell=True)
+    DATA = open("/tmp/som.m4a", "rb").read(); used, t0, hits = {}, [time.time()], []
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        def log_message(self, *a): pass
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length") or 0)); r = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range") or "bytes=0-"); a = int(r[1]); b = min(int(r[2] or len(DATA)), len(DATA) - 1)
+            out = 40 < time.time() - t0[0] < 52
+            code = 403 if used.get(self.path, 0) > 700_000 else 206; hits.append((round(time.time() - t0[0], 1), code, a, out)); self.close_connection = True
+            if out: return
+            self.send_response(code); self.send_header("Connection", "close")
+            if code == 403: self.send_header("Content-Length", "0"); self.end_headers(); return
+            self.send_header("Content-Type", "audio/mp4"); self.send_header("Content-Length", str(b - a + 1)); self.send_header("Content-Range", f"bytes {a}-{b}/{len(DATA)}"); self.end_headers()
+            sent = 0
+            try:
+                while a <= b and sent < 300_000 and not 40 < time.time() - t0[0] < 52:
+                    k = DATA[a:min(b + 1, a + 7500)]; self.wfile.write(k); a += len(k); sent += len(k); used[self.path] = used.get(self.path, 0) + len(k); time.sleep(.25)      # 30 KB/s
+            except OSError: pass
+    srv = http.server.ThreadingHTTPServer(("0.0.0.0", 8000), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    for tag in ("antes", "depois"):
+        if not os.path.exists(f"/tmp/{tag}.apk"): note("SEM", tag); continue
+        install(f"/tmp/{tag}.apk"); adb("logcat", "-c"); launch(); tap("Depois", tries=2); tap("Buscar", last=True); time.sleep(2)
+        f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
+        if f: x1, y1, x2, y2 = map(int, re.findall(r"\d+", f[0].get("bounds"))); sh("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2); time.sleep(1)
+        sh("input", "text", "recomecar%stim%sbernardes"); sh("input", "keyevent", 66); time.sleep(9); used.clear(); hits.clear(); t0[0] = time.time(); tap("Recomeçar"); time.sleep(8); shot(tag); sh("input", "keyevent", 3)
+        bad, seen = 0, []
+        for _ in range(170):
+            m = re.search(PKG + r".*?state=PlaybackState \{state=(?:\w+\()?(\d+)", sh("dumpsys", "media_session"), re.S); st = m[1] if m else "-"
+            if st != "3": bad += 1
+            if not seen or seen[-1][1] != st: seen.append((round(time.time() - t0[0]), st))
+            time.sleep(1)
+        note(tag, "amostras sem tocar:", bad, "de 170", seen); note("  pedidos:", hits[:40]); raw = adb("logcat", "-d")
+        note("\n".join(l[19:230] for l in raw.splitlines() if "OnlineMusic" in l or "FATAL" in l)[:3000])
+    raise SystemExit
+
 if "[pasta]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     # Baixado tem de virar arquivo comum em Downloads/Moonlight, tocar de lá e sair do cache.
     adb("root"); time.sleep(4); adb("wait-for-device"); install(NEW); adb("logcat", "-G", "8M"); adb("logcat", "-c"); launch(); tap("Depois", tries=2)

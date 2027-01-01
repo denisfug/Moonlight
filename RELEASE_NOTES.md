@@ -1,3 +1,3 @@
-- Filmes e episódios baixados agora vão para a pasta Downloads/Moonlight do celular
-- O que já estava baixado é movido para lá quando você abre o app
-- Eles aparecem no app Arquivos e só saem quando você apagar
+- Música online não para mais quando a conexão oscila ou o link vence: o app resolve enquanto ela toca
+- Mais folga de som para não picotar com outros apps abertos
+- O clipe do player só baixa depois que a música está garantida

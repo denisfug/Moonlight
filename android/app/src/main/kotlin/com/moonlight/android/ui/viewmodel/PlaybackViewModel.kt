@@ -297,6 +297,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         controller?.seekTo(positionMs)
     }
 
+    /** Quanto da música já está guardado à frente; o fim da faixa conta como folga. */
+    fun ahead(): Long { val c = controller ?: return 0; return if (c.duration > 0 && c.bufferedPosition >= c.duration - 1500) Long.MAX_VALUE else c.totalBufferedDuration }
+
     fun seekForward()  { controller?.seekForward() }
     fun seekBack()     { controller?.seekBack() }
     fun skipNext()     { controller?.seekToNextMediaItem() }

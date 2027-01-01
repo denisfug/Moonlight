@@ -28,7 +28,7 @@ import kotlinx.coroutines.delay
 
 /** Clipe da música que está tocando. Só procura com o player aberto, e só no Wi-Fi. */
 @Composable
-fun rememberClip(on: Boolean, title: String, artist: String): Clip? {
+fun rememberClip(on: Boolean, title: String, artist: String, ahead: () -> Long): Clip? {
     val context = LocalContext.current
     return produceState<Clip?>(null, on, title, artist) {
         value = null
@@ -36,6 +36,8 @@ fun rememberClip(on: Boolean, title: String, artist: String): Clip? {
         delay(900)   // quem está pulando faixas não gasta busca
         val net = context.getSystemService(ConnectivityManager::class.java)
         if (net == null || net.isActiveNetworkMetered) return@produceState
+        // O vídeo só começa a baixar quando a música já tem folga: ela vem primeiro.
+        while (ahead() < 20_000) delay(700)
         value = Clips.find(title, artist)
     }.value
 }

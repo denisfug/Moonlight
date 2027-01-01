@@ -63,7 +63,7 @@ fun PlayerScreen(navController: NavController) {
     // Relógio e bateria claros sobre player escuro, e o contrário.
     val window = activity().window
     val clipOn by prefsViewModel().clip.collectAsStateWithLifecycle()
-    val clip = rememberClip(clipOn && !s.isRadio && look.style != PlayerStyle.LYRICS, s.title, s.artist)
+    val clip = rememberClip(clipOn && !s.isRadio && look.style != PlayerStyle.LYRICS, s.title, s.artist, vm::ahead)
     // Sobre o clipe, que costuma ser escuro, relógio claro.
     val lightIcons = clip != null || p.ink.luminance() > 0.5f
     val appDark = LocalRetro.current.dark
