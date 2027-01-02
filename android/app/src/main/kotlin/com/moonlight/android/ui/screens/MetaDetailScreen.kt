@@ -97,7 +97,7 @@ fun MetaDetailScreen(
             TopAppBar(
                 title = { Text(state.meta?.preview?.name ?: fallbackName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.Filled.ArrowBack, "Voltar") }
+                    if (!com.moonlight.android.ui.components.LocalTv.current) IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.Filled.ArrowBack, "Voltar") }
                 },
                 actions = {
                     IconButton(onClick = { vm.toggleFavorite() }) {

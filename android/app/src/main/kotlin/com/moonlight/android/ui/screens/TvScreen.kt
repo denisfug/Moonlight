@@ -85,6 +85,8 @@ fun TvScreen(navController: NavController) {
                 }
             }
         }
+        // Televisão não tem navegador para abrir o site delas.
+        if (!com.moonlight.android.ui.components.LocalTv.current) {
         SectionTitle("Abre na emissora")
         Text("Essas são de graça, mas só passam no app ou site delas. Algumas pedem cadastro.", style = MaterialTheme.typography.bodyMedium, color = LocalRetro.current.inkSoft)
         outside.forEachIndexed { i, c ->
@@ -92,6 +94,7 @@ fun TvScreen(navController: NavController) {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.url))) }
                     .onFailure { Toast.makeText(context, "Não achei um app para abrir este site", Toast.LENGTH_SHORT).show() }
             }
+        }
         }
     }
 }

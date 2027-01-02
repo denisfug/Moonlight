@@ -287,6 +287,8 @@ fun TrackRow(
     modifier: Modifier = Modifier, meta: String? = null, onClick: () -> Unit,
     /** Endereço da música: com ele, segurar o dedo abre o menu. */
     uri: String? = null, removeLabel: String = "", onRemove: (() -> Unit)? = null,
+    /** Na TV o botão do fim da linha some, porque segurar OK já oferece o mesmo; verdadeiro = mostrar assim mesmo. */
+    keepTrailing: Boolean = false,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
     val r = LocalRetro.current
@@ -305,7 +307,7 @@ fun TrackRow(
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            CompositionLocalProvider(LocalContentColor provides ink) { trailing() }
+            if (keepTrailing || !LocalTv.current) CompositionLocalProvider(LocalContentColor provides ink) { trailing() }
         }
     }
 }

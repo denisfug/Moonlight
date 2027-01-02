@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -72,6 +73,9 @@ fun SongMenuHost(nav: NavController, content: @Composable () -> Unit) {
     /** Fecha com a animação e só depois age: abrir outra folha por cima desta pisca. */
     fun then(act: suspend () -> Unit) { scope.launch { sheet.hide(); held = null; try { act() } catch (e: CancellationException) { throw e } catch (e: Exception) { say(e.message ?: "Não deu certo") } } }
 
+    val tv = LocalTv.current
+    val first = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (tv) LaunchedEffect(h) { repeat(10) { kotlinx.coroutines.delay(120); if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect } }
     ModalBottomSheet({ held = null }, sheetState = sheet, containerColor = LocalRetro.current.paper) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
             Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -85,18 +89,18 @@ fun SongMenuHost(nav: NavController, content: @Composable () -> Unit) {
             val card = h.card
             if (card != null) {
                 suspend fun tracks(): List<OnlineTrack> = MusicCatalog.collection(card.id, card.params).tracks.ifEmpty { error("Esta lista está vazia") }
-                Option("Tocar", Icons.Filled.PlayArrow, Yellow) { then { val t = tracks(); vm.setShuffleEnabled(false); vm.playQueue(t.map { it.toMediaItem() }); nav.navigate("player") } }
+                Option("Tocar", Icons.Filled.PlayArrow, Yellow, modifier = Modifier.focusRequester(first)) { then { val t = tracks(); vm.setShuffleEnabled(false); vm.playQueue(t.map { it.toMediaItem() }); nav.navigate("player") } }
                 Option("Pôr na fila", Icons.Filled.QueueMusic, Periwinkle) { then { val t = tracks(); t.forEach { vm.enqueue(it.toMediaItem()) }; say(if (t.size == 1) "Entrou na fila" else "${t.size} músicas na fila") } }
                 Option("Salvar nas playlists", Icons.Filled.PlaylistAdd, Pink) { then { online.saveCollection(h.title, tracks()); say("Salva em Playlists") } }
-                Option("Compartilhar", Icons.Filled.Share, Periwinkle) { then { share(context, h.title, "https://music.youtube.com/" + if (card.id.startsWith("VL")) "playlist?list=" + card.id.drop(2) else "browse/" + card.id) } }
+                if (!tv) Option("Compartilhar", Icons.Filled.Share, Periwinkle) { then { share(context, h.title, "https://music.youtube.com/" + if (card.id.startsWith("VL")) "playlist?list=" + card.id.drop(2) else "browse/" + card.id) } }
             } else {
                 val item = playableItem(h.uri, h.title, h.artist, h.cover)
-                Option("Pôr na fila", Icons.Filled.QueueMusic, Periwinkle) { vm.enqueue(item); say("Entrou na fila"); then { } }
+                Option("Pôr na fila", Icons.Filled.QueueMusic, Periwinkle, modifier = Modifier.focusRequester(first)) { vm.enqueue(item); say("Entrou na fila"); then { } }
                 Option("Adicionar à playlist", Icons.Filled.PlaylistAdd, Yellow) { then { adding = h } }
                 Option("Tocar parecidas", Icons.Filled.Radio, Pink) { then { vm.setShuffleEnabled(false); vm.playQueue(listOf(item)); nav.navigate("player") { launchSingleTop = true }; vm.playSimilar() } }
                 if (!TrackMeta.isUnknown(h.artist)) Option("Ir para o artista", Icons.Filled.Person, Periwinkle) { then { nav.openArtist(h.artist) } }
                 Option("Ouvir no Spotify", Icons.Filled.OpenInNew, Yellow, "Abre o app do Spotify. Lá aparece que você está ouvindo") { then { vm.pause(); if (!spotify(context, h.title, h.artist)) say("O Spotify não está instalado") } }
-                Option("Compartilhar", Icons.Filled.Share, Pink) { then { share(context, listOf(h.title, h.artist).filter { it.isNotBlank() }.joinToString(", "), OnlineMusic.idFor(h.uri)?.let { "https://music.youtube.com/watch?v=$it" }) } }
+                if (!tv) Option("Compartilhar", Icons.Filled.Share, Pink) { then { share(context, listOf(h.title, h.artist).filter { it.isNotBlank() }.joinToString(", "), OnlineMusic.idFor(h.uri)?.let { "https://music.youtube.com/watch?v=$it" }) } }
             }
             h.onRemove?.let { rm -> Option(h.removeLabel, Icons.Filled.RemoveCircleOutline, Periwinkle) { then { rm() } } }
         }
@@ -104,8 +108,8 @@ fun SongMenuHost(nav: NavController, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Option(label: String, icon: ImageVector, color: Color, note: String? = null, onClick: () -> Unit) =
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Option(label: String, icon: ImageVector, color: Color, note: String? = null, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Row(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(color).border(2.dp, OnColor, RoundedCornerShape(20.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(21.dp), tint = OnColor) }
         Column(Modifier.padding(start = 16.dp)) {
             Text(label, style = MaterialTheme.typography.titleMedium)

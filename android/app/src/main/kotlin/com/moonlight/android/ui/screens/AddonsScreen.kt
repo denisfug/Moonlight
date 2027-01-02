@@ -38,7 +38,7 @@ fun AddonsScreen(navController: NavController) {
 
     Scaffold(topBar = {
         TopAppBar(title = { Text("Fontes de catálogo") }, navigationIcon = {
-            IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.Filled.ArrowBack, "Voltar") }
+            if (!com.moonlight.android.ui.components.LocalTv.current) IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.Filled.ArrowBack, "Voltar") }
         })
     }) { padding ->
         LazyColumn(Modifier.padding(padding).imePadding(), contentPadding = PaddingValues(bottom = 32.dp)) {

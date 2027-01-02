@@ -60,6 +60,8 @@ fun Modifier.tvHold(onHold: () -> Unit): Modifier = composed {
     onPreviewKeyEvent { e ->
         val n = e.nativeKeyEvent
         val ok = n.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || n.keyCode == android.view.KeyEvent.KEYCODE_ENTER
+        // O soltar da vez anterior pode ter ido para o menu que abriu: cada aperto começa do zero.
+        if (ok && n.action == android.view.KeyEvent.ACTION_DOWN && n.repeatCount == 0) held = false
         when {
             n.keyCode == android.view.KeyEvent.KEYCODE_MENU && n.action == android.view.KeyEvent.ACTION_UP -> { onHold(); true }
             ok && n.action == android.view.KeyEvent.ACTION_DOWN && n.repeatCount > 0 -> { if (!held && n.isLongPress) { held = true; onHold() }; true }
@@ -136,6 +138,6 @@ fun TvFocus(screen: Any?, watch: Boolean, modifier: Modifier, rail: @Composable 
         rail()
         Box(Modifier.weight(1f).fillMaxHeight().onFocusChanged { inside = it.hasFocus }.focusRequester(here).focusGroup()) { content() }
     }
-    LaunchedEffect(screen, watch) { if (watch) { delay(200); repeat(25) { if (inside) return@LaunchedEffect; runCatching { here.requestFocus() }; delay(200) } } }
+    LaunchedEffect(screen, watch) { if (watch) { delay(200); repeat(40) { if (inside) return@LaunchedEffect; runCatching { here.requestFocus() }; delay(200) } } }
     LaunchedEffect(watch) { while (watch) { delay(220); if (!any) runCatching { here.requestFocus() } } }
 }
