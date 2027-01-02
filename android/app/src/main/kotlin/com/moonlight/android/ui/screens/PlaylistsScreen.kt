@@ -42,7 +42,7 @@ fun PlaylistsScreen(navController: NavController) {
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Excluir \"$plName\"?") },
-            text = { Text("A playlist some deste aparelho. As músicas não são apagadas.") },
+            text = { Text("A playlist some deste aparelho. No YouTube ela continua como está.") },
             confirmButton = { TextButton(onClick = { vm.delete(id); deleteTarget = null }) { Text("Excluir") } },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancelar") } }
         )
@@ -158,6 +158,16 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
         pbVm.playQueue(items.map { playableItem(it.uri, it.title, it.artist, it.albumArtUri) }, index)
         navController.navigate("player")
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val writes = remember { com.moonlight.android.data.GoogleAuth.writes(context) }
+    var exporting by remember { mutableStateOf(false) }
+    if (exporting) AlertDialog(
+        onDismissRequest = { exporting = false },
+        title = { Text("Levar para o YouTube?") },
+        text = { Text("Cria uma playlist privada com este nome na sua conta. Depois, o que mudar aqui muda lá, e o que mudar lá muda aqui.") },
+        confirmButton = { TextButton({ exporting = false; vm.export(playlistId) }) { Text("Criar") } },
+        dismissButton = { TextButton({ exporting = false }) { Text("Cancelar") } }
+    )
     if (editing && pl != null) PlaylistDialog("Editar playlist", pl.name, pl.about, { editing = false }) { n, a -> vm.edit(playlistId, n, a); editing = false }
 
     val message by vm.lastMessage.collectAsStateWithLifecycle()
@@ -176,12 +186,13 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalChromeHeight.current)) {
         item {
             CollectionHeader(
-                pl?.name ?: "Playlist", (if (items.size == 1) "1 música" else "${items.size} músicas") + if (pl?.source.isNullOrBlank()) "" else ", acompanha o YouTube", coverList(pl?.covers), items.isNotEmpty(),
+                pl?.name ?: "Playlist", (if (items.size == 1) "1 música" else "${items.size} músicas") + if (pl?.source.isNullOrBlank()) "" else if (writes && pl?.source?.startsWith("ytme:") == true) ", igual no YouTube" else ", acompanha o YouTube", coverList(pl?.covers), items.isNotEmpty(),
                 onPlay = { play(0) }, onShuffle = { play(items.indices.random(), true) }, about = pl?.about.orEmpty(),
                 top = {
                     RoundIconButton(Icons.Filled.ArrowBack, "Voltar", { navController.popBackStack() })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (items.isNotEmpty()) RoundIconButton(if (arranging) Icons.Filled.Check else Icons.Filled.SwapVert, if (arranging) "Pronto" else "Organizar", { arranging = !arranging })
+                        if (writes && pl != null && pl.source.isBlank() && items.isNotEmpty()) RoundIconButton(Icons.Filled.CloudUpload, "Levar para o YouTube", { exporting = true })
                         RoundIconButton(Icons.Filled.Edit, "Editar nome e descrição", { editing = true })
                     }
                 }

@@ -3,18 +3,25 @@ package com.moonlight.android.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 /**
- * Leitura das PRÓPRIAS playlists do usuário via YouTube Data API v3,
+ * As PRÓPRIAS playlists do usuário via YouTube Data API v3,
  * autenticada com o access token obtido em GoogleAuth.fetchAccessToken().
  *
- * Endpoints oficiais, somente leitura:
+ * Escrever (add, remove, create) só funciona se a pessoa ligou "Mudar também no YouTube".
+ *
+ * Endpoints oficiais:
  *   GET /youtube/v3/playlists?part=snippet&mine=true
  *   GET /youtube/v3/playlistItems?part=snippet&playlistId=<id>
  *
@@ -159,7 +166,8 @@ class YouTubePlaylistsApi(
                     val thumbs = snippet["thumbnails"]?.jsonObject
                     val thumb = (thumbs?.get("high") ?: thumbs?.get("medium") ?: thumbs?.get("default"))
                         ?.jsonObject?.get("url")?.jsonPrimitive?.content ?: ""
-                    YouTubePlaylistItem(videoId, title, thumb, snippet["videoOwnerChannelTitle"]?.jsonPrimitive?.content.orEmpty().removeSuffix(" - Topic"))
+                    val (name, artist) = named(title, snippet["videoOwnerChannelTitle"]?.jsonPrimitive?.content.orEmpty())
+                    YouTubePlaylistItem(videoId, name, thumb, artist)
                 }
                 all += result
                 pageToken = root["nextPageToken"]?.jsonPrimitive?.content
@@ -170,7 +178,43 @@ class YouTubePlaylistsApi(
             Result.failure(e)
         }
     }
+
+    // ---- escrita ----
+    private fun call(method: String, path: String, body: String? = null): String {
+        val b = Request.Builder().url("$baseUrl/youtube/v3/$path").header("Authorization", "Bearer $accessToken")
+            .method(method, body?.toRequestBody("application/json; charset=utf-8".toMediaType()))
+        http.newCall(b.build()).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw parseApiError(r.code, text)
+            return text
+        }
+    }
+
+    suspend fun add(playlistId: String, videoId: String) = withContext(Dispatchers.IO) {
+        call("POST", "playlistItems?part=snippet", buildJsonObject {
+            putJsonObject("snippet") { put("playlistId", playlistId); putJsonObject("resourceId") { put("kind", "youtube#video"); put("videoId", videoId) } }
+        }.toString()); Unit
+    }
+
+    /** Tira a música, com as repetições dela. Já não estar lá conta como feito. */
+    suspend fun remove(playlistId: String, videoId: String) = withContext(Dispatchers.IO) {
+        val found = Json.parseToJsonElement(call("GET", "playlistItems?part=id&maxResults=50&playlistId=$playlistId&videoId=$videoId")).jsonObject["items"]?.jsonArray.orEmpty()
+        found.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.content }.forEach { call("DELETE", "playlistItems?id=" + java.net.URLEncoder.encode(it, "UTF-8")) }
+    }
+
+    /** Cria uma playlist privada e devolve o ID. */
+    suspend fun create(name: String, about: String): String = withContext(Dispatchers.IO) {
+        val made = call("POST", "playlists?part=snippet,status", buildJsonObject {
+            putJsonObject("snippet") { put("title", name); put("description", about) }; putJsonObject("status") { put("privacyStatus", "private") }
+        }.toString())
+        Json.parseToJsonElement(made).jsonObject["id"]!!.jsonPrimitive.content
+    }
 }
+
+/** Título e artista de verdade: "Artista - Título (Clipe)" se separa; canal "X - Topic" é o próprio artista. */
+internal fun named(title: String, channel: String): Pair<String, String> =
+    if (channel.endsWith(" - Topic")) title to channel.removeSuffix(" - Topic")
+    else TrackMeta.clean(title, null).let { (t, a) -> if (TrackMeta.isUnknown(a)) t to channel.removeSuffix("VEVO") else t to a }
 
 /** Só o que é música. "Artista - Título (Clipe)" vira título e artista; canal "X - Topic" é o próprio artista. */
 internal fun likedIn(root: kotlinx.serialization.json.JsonObject): List<YouTubePlaylistItem> = root["items"]?.jsonArray.orEmpty().mapNotNull { e ->
@@ -179,8 +223,7 @@ internal fun likedIn(root: kotlinx.serialization.json.JsonObject): List<YouTubeP
     val id = o["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
     val title = s["title"]?.jsonPrimitive?.content.orEmpty()
     val channel = s["channelTitle"]?.jsonPrimitive?.content.orEmpty()
-    val (name, artist) = if (channel.endsWith(" - Topic")) title to channel.removeSuffix(" - Topic")
-        else TrackMeta.clean(title, null).let { (t, a) -> if (TrackMeta.isUnknown(a)) t to channel.removeSuffix("VEVO") else t to a }
+    val (name, artist) = named(title, channel)
     val thumb = s["thumbnails"]?.jsonObject?.let { it["high"] ?: it["medium"] ?: it["default"] }?.jsonObject?.get("url")?.jsonPrimitive?.content.orEmpty()
     YouTubePlaylistItem(id, name, thumb, artist)
 }

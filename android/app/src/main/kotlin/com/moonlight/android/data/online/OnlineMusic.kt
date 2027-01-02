@@ -66,6 +66,12 @@ object OnlineMusic {
         return if (u.scheme == MATCH) matchCache[u.schemeSpecificPart] else u.schemeSpecificPart
     }
 
+    /** ID no YouTube da faixa, procurando se ela veio do Spotify. Nulo = arquivo do aparelho. */
+    suspend fun idFor(uri: String): String? = if (!isOnline(uri)) null else withContext(Dispatchers.IO) {
+        val u = Uri.parse(uri)
+        if (u.scheme == YT) u.schemeSpecificPart else matchCache[u.schemeSpecificPart] ?: YtBridge.searchSongs(u.schemeSpecificPart).firstOrNull()?.id?.also { matchCache[u.schemeSpecificPart] = it }
+    }
+
     private val locks = ConcurrentHashMap<String, Any>()
 
     /** O código do YouTube é interpretado e desce muitos níveis: a pilha normal de uma thread estoura. */

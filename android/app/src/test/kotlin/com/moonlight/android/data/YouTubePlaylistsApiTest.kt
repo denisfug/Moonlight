@@ -144,4 +144,32 @@ class YouTubePlaylistsApiTest {
         assertEquals("abc123", list[0].videoId)
         assertEquals("youtube:abc123", list[0].metadataRef)
     }
+
+    @Test
+    fun `adiciona e tira a musica certa`() = runTest {
+        repeat(1) { server.enqueue(MockResponse().setBody("{}")) }
+        api().add("PL1", "abc"); val a = server.takeRequest()
+        assertEquals("POST", a.method); assertEquals("/youtube/v3/playlistItems?part=snippet", a.path)
+        assertEquals("{\"snippet\":{\"playlistId\":\"PL1\",\"resourceId\":{\"kind\":\"youtube#video\",\"videoId\":\"abc\"}}}", a.body.readUtf8())
+        server.enqueue(MockResponse().setBody("""{"items":[{"id":"UE=1"},{"id":"UE2"}]}""")); repeat(2) { server.enqueue(MockResponse().setResponseCode(204)) }
+        api().remove("PL1", "abc"); assertTrue(server.takeRequest().path!!.contains("playlistId=PL1&videoId=abc"))
+        val d = server.takeRequest(); assertEquals("DELETE", d.method); assertEquals("/youtube/v3/playlistItems?id=UE%3D1", d.path); assertEquals("/youtube/v3/playlistItems?id=UE2", server.takeRequest().path)
+        server.enqueue(MockResponse().setBody("""{"items":[]}""")); api().remove("PL1", "zzz"); assertEquals("GET", server.takeRequest().method)
+    }
+
+    @Test
+    fun `cria playlist privada e avisa o limite do dia`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"id":"PLnova"}""")); assertEquals("PLnova", api().create("Minha \"lista\"", "")); assertTrue(server.takeRequest().body.readUtf8().contains("private"))
+        server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":{"message":"x","errors":[{"reason":"quotaExceeded"}]}}"""))
+        try { api().add("a", "b"); org.junit.Assert.fail() } catch (e: YouTubeApiException) { assertTrue(e.message!!.contains("quota")) }
+    }
+
+    @Test
+    fun `artista aparece mesmo quando o canal nao e dele`() {
+        assertEquals("Recomeçar" to "Tim Bernardes", named("Recomeçar", "Tim Bernardes - Topic")); assertEquals("Yellow" to "Coldplay", named("Coldplay - Yellow (Official Video)", "Gravadora")); assertEquals("Yellow" to "Coldplay", named("Yellow", "ColdplayVEVO"))
+        fun i(t: String, a: String, s: Boolean = true) = PlaylistItemEntity(id = 1, playlistId = 1, title = t, artist = a, uri = "youtube:x", synced = s)
+        val r = listOf(PlaylistSync.Track("youtube:x", "Yellow", "Coldplay", null))
+        assertEquals("Coldplay", PlaylistSync.named(listOf(i("Yellow", "")), r).single().artist); assertEquals("Yellow", PlaylistSync.named(listOf(i("Coldplay - Yellow", "Gravadora")), r).single().title)
+        assertTrue(PlaylistSync.named(listOf(i("Yellow", "Coldplay")), r).isEmpty())
+    }
 }

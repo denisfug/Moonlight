@@ -43,16 +43,26 @@ class PlaylistViewModel(application: Application) : AndroidViewModel(application
     fun addTrack(playlistId: Long, playlistName: String, title: String, artist: String, uri: String, albumArtUri: String?) {
         viewModelScope.launch {
             val added = repo.addTrack(playlistId, title, artist, uri, albumArtUri)
+            if (added) com.moonlight.android.data.PlaylistSync.push(getApplication(), playlistId)
             _lastMessage.value = if (added) "Adicionado a \"$playlistName\"" else "Já está em \"$playlistName\""
         }
     }
 
     fun removeItem(item: PlaylistItemEntity) {
-        viewModelScope.launch { repo.removeItem(item) }
+        viewModelScope.launch { repo.removeItem(item); com.moonlight.android.data.PlaylistSync.took(getApplication(), item) }
     }
 
     fun putBack(item: PlaylistItemEntity) {
-        viewModelScope.launch { repo.putBack(item) }
+        viewModelScope.launch {
+            repo.putBack(com.moonlight.android.data.PlaylistSync.back(getApplication(), item))
+            com.moonlight.android.data.PlaylistSync.push(getApplication(), item.playlistId)
+        }
+    }
+
+    /** Cria no YouTube uma playlist que só existe aqui. */
+    fun export(playlistId: Long) {
+        _lastMessage.value = "Criando no YouTube..."
+        viewModelScope.launch { com.moonlight.android.data.PlaylistSync.export(getApplication(), playlistId)?.let { _lastMessage.value = it } }
     }
 
     /** Confere a playlist no YouTube ao abrir. Sem internet, fica como está. */

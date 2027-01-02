@@ -357,6 +357,23 @@ fun YouTubeScreen(navController: NavController) {
                 }
             }
         }
+        if (link is GoogleLinkState.Connected) {
+            val ctx = LocalContext.current
+            var writes by remember { mutableStateOf(com.moonlight.android.data.GoogleAuth.writes(ctx)) }
+            val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+                vm.handleSignInResult(it.data)
+                writes = com.moonlight.android.data.GoogleAuth.mayWrite(ctx); com.moonlight.android.data.GoogleAuth.setWrites(ctx, writes)
+            }
+            Panel("Mudar também no YouTube", "O que você adicionar ou tirar de uma playlist sua aqui muda lá também.") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (writes) "Ligado" else "Desligado", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Switch(writes, { on ->
+                        if (on && !com.moonlight.android.data.GoogleAuth.mayWrite(ctx)) allow.launch(com.moonlight.android.data.GoogleAuth.writeIntent(ctx))
+                        else { writes = on; com.moonlight.android.data.GoogleAuth.setWrites(ctx, on) }
+                    })
+                }
+            }
+        }
         if (link is GoogleLinkState.Connected) Panel("Suas playlists") {
             when (val p = playlists) {
                 PlaylistsState.Idle, PlaylistsState.Loading -> CircularProgressIndicator()

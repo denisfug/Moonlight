@@ -16,8 +16,8 @@ import kotlinx.coroutines.withContext
  * "Conectar com Google" — OAuth 2.0 oficial via Google Sign-In.
  *
  * Escopo solicitado: https://www.googleapis.com/auth/youtube.readonly
- * (somente leitura das playlists do próprio usuário — NUNCA escrita,
- * NUNCA acesso à YouTube Music, NUNCA reprodução de conteúdo).
+ * (somente leitura). O de escrita (.../auth/youtube) só é pedido se a pessoa
+ * ligar "Mudar também no YouTube".
  *
  * Isto é LOGIN + LEITURA DE METADADOS, diferente de reprodução de
  * conteúdo do YouTube (que este projeto não implementa) e diferente de
@@ -39,6 +39,21 @@ import kotlinx.coroutines.withContext
  */
 object GoogleAuth {
     private const val SCOPE_YOUTUBE_READONLY = "https://www.googleapis.com/auth/youtube.readonly"
+
+    private const val SCOPE_YOUTUBE_WRITE = "https://www.googleapis.com/auth/youtube"
+
+    /** Login pedindo também permissão para mudar as playlists. */
+    fun writeIntent(context: Context): Intent = GoogleSignIn.getClient(context, GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+        .requestEmail().requestScopes(Scope(SCOPE_YOUTUBE_READONLY), Scope(SCOPE_YOUTUBE_WRITE)).build()).signInIntent
+
+    fun mayWrite(context: Context): Boolean = lastSignedInAccount(context)?.let { GoogleSignIn.hasPermissions(it, Scope(SCOPE_YOUTUBE_WRITE)) } == true
+
+    /** Permissão dada e chave ligada. */
+    fun writes(context: Context): Boolean = context.getSharedPreferences("youtube", 0).getBoolean("escrever", false) && mayWrite(context)
+    fun setWrites(context: Context, on: Boolean) { context.getSharedPreferences("youtube", 0).edit().putBoolean("escrever", on).apply() }
+
+    suspend fun writeToken(context: Context): String = withContext(Dispatchers.IO) { GoogleAuthUtil.getToken(context, lastSignedInAccount(context)?.account ?: error("sem conta"), "oauth2:$SCOPE_YOUTUBE_WRITE") }
+    suspend fun forget(context: Context, token: String) = withContext(Dispatchers.IO) { runCatching { GoogleAuthUtil.clearToken(context, token) }; Unit }
 
     fun client(context: Context): GoogleSignInClient {
         val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
