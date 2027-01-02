@@ -194,6 +194,7 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
         val now = kotlinx.coroutines.withTimeoutOrNull(700) { snapshotFlow { items }.first { it.isNotEmpty() } } ?: emptyList()
         recs = try { com.moonlight.android.data.Recommend.forPlaylist(context, now, round) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
     }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     var find by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var asked by remember { mutableStateOf("") }
     var found by remember { mutableStateOf<List<com.moonlight.android.data.online.OnlineTrack>?>(null) }
@@ -203,8 +204,11 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
         if (asked != find) kotlinx.coroutines.delay(600)
         found = try { com.moonlight.android.data.online.OnlineMusic.search(find.trim()).distinctBy { it.uri }.take(12) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
     }
+    // Buscando, o campo sobe para o topo: os resultados ficariam atrás do teclado.
+    val rows = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(find.isNotBlank(), found) { if (find.isNotBlank()) rows.animateScrollToItem(1 + items.size.coerceAtLeast(1), -with(density) { 40.dp.roundToPx() }) }
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(bottom = LocalChromeHeight.current)) {
+    LazyColumn(Modifier.fillMaxSize().imePadding(), rows, contentPadding = PaddingValues(bottom = LocalChromeHeight.current)) {
         item {
             CollectionHeader(
                 pl?.name ?: "Playlist", (if (items.size == 1) "1 música" else "${items.size} músicas") + if (pl?.source.isNullOrBlank()) "" else if (writes && pl?.source?.startsWith("ytme:") == true) ", igual no YouTube" else ", acompanha o YouTube", coverList(pl?.covers), items.isNotEmpty(),

@@ -468,14 +468,15 @@ if "[menu]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
     tap("Trocar", tries=1); time.sleep(6); note("trocou:", texts(40))
     if tap("Buscar para esta playlist", tries=2): sh("input", "text", "neemias%sos%smeireles"); time.sleep(6); shot("6_busca"); note("busca:", texts(30)); back()
     launch(); tap("Buscar", last=True); time.sleep(2); tap("Música, artista ou link de playlist"); sh("input", "text", "oceano%sdjavan"); sh("input", "keyevent", 66); time.sleep(8); back(); time.sleep(1)
-    launch(); time.sleep(1)
+    def launch2(): launch(); tap("Buscar", last=True); time.sleep(2)
+    launch2()
     if hold("Oceano"):
         shot("7_menu"); note("menu:", texts(14)); tap("Pôr na fila"); time.sleep(2); dead("fila"); hold("Oceano"); tap("Adicionar à playlist"); time.sleep(3); shot("8_escolher"); note("playlist:", texts(8)); back(); time.sleep(1)
-        hold("Oceano"); tap("Ouvir no Spotify"); time.sleep(3); note("spotify:", texts(6)); dead("spotify"); launch(); hold("Oceano"); tap("Compartilhar"); time.sleep(5); shot("9_compartilhar"); note("compartilhar:", texts(8)); back()
-        launch(); hold("Oceano"); tap("Ir para o artista"); time.sleep(8); note("artista:", texts(8)); swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("10_artista")
+        hold("Oceano"); tap("Ouvir no Spotify"); time.sleep(3); note("spotify:", texts(6)); dead("spotify"); launch2(); hold("Oceano"); tap("Compartilhar"); time.sleep(5); shot("9_compartilhar"); note("compartilhar:", texts(8)); back()
+        launch2(); hold("Oceano"); tap("Ir para o artista"); time.sleep(8); note("artista:", texts(8)); swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("10_artista")
         d = [n for n in nodes() if (n.get("text") or "") not in ("", "Álbuns", "Singles e EPs")]
         x = sh("input", "swipe", 220, 1400, 220, 1400, 900); time.sleep(2); shot("11_menu_album"); note("menu album:", texts(10)); dead("album"); back()
-        launch(); hold("Oceano"); tap("Tocar parecidas"); time.sleep(8); shot("12_player"); note("player:", texts(12)); dead("parecidas"); tap("Mais opções"); time.sleep(2); shot("13_menu_player"); note(texts(10)); back()
+        launch2(); hold("Oceano"); tap("Tocar parecidas"); time.sleep(8); shot("12_player"); note("player:", texts(12)); dead("parecidas"); tap("Mais opções"); time.sleep(2); shot("13_menu_player"); note(texts(10)); back()
     sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=1' " + PKG); time.sleep(10); shot("14_recebido"); note("compartilhou playlist:", texts(10)); dead("playlist")
     sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://open.spotify.com/track/3AJwUDP919kvQ9QcozQPxg' " + PKG); time.sleep(12); shot("15_musica"); note("compartilhou musica:", texts(14)); dead("fim"); raise SystemExit
 
