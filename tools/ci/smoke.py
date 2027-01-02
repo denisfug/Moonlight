@@ -506,7 +506,8 @@ if "[fundo]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
     sh("input", "keyevent", 3); time.sleep(2); fila("antes de morrer"); sh("kill", "-9", sh("pidof", PKG).strip()); time.sleep(3); est("morto pelo sistema"); abrir(); shot("4_depois_de_morto"); note(texts(20)); est("reaberto"); media("play"); time.sleep(5); est("tocar depois de reabrir"); fila("fila"); dead("reabrir")
     sh("input", "keyevent", 3); time.sleep(3); est("tocando fora")
     t = re.findall(r"Task\{\w+ #(\d+)[^\n]*" + PKG, sh("dumpsys", "activity", "recents")); note("tarefa", t[:1]); sh("am", "stack", "remove", t[0] if t else 0); time.sleep(4); est("fechado nos recentes"); sh("cmd", "statusbar", "expand-notifications"); time.sleep(3); shot("5_fechado"); sh("cmd", "statusbar", "collapse")
-    abrir(); shot("6_reaberto"); note(texts(20)); tap("Conta", last=True); time.sleep(2); shot("7_conta"); tap("Música", last=True); time.sleep(3); shot("8_musica"); est("reaberto depois de fechar"); fila("fila"); dead("fim")
+    sh("am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); time.sleep(3); shot("6a_reaberto_3s"); time.sleep(5); shot("6_reaberto"); note(texts(20)); tap("Conta", last=True); time.sleep(2); shot("7_conta"); tap("Música", last=True); time.sleep(3); shot("8_musica"); est("reaberto depois de fechar"); fila("fila"); dead("fim")
+    sh("input", "keyevent", 3); sh("am", "force-stop", PKG); time.sleep(2); abrir(); shot("9_do_zero"); note(texts(20)); dead("do zero")
     subprocess.run(["cp", "/tmp/limpo.apk", OUT + "/app-release.apk"]); raise SystemExit
 
 if "[travar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:

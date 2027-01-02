@@ -182,13 +182,17 @@ fun MoonlightApp(ready: Boolean = true) {
     // Só existe desfoque em tempo real do Android 12 em diante; em aparelho com pouca memória fica desligado.
     val lowRam = (LocalContext.current.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
     val sdk = android.os.Build.VERSION.SDK_INT
+    // Ligado antes de a tela assentar, com a música pausada e nada se mexendo, o desfoque ficava sem
+    // desenhar e a barra aparecia transparente. Até assentar, ela é lisa.
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(ready) { if (ready) { kotlinx.coroutines.delay(600); settled = true } }
     val glass = when {
-        lowRam || !showChrome || tv -> BarGlass.SOLID
+        !settled || lowRam || !showChrome || tv -> BarGlass.SOLID
         wantsGlass == BarGlass.LIQUID && sdk < 33 -> if (sdk >= 31) BarGlass.BLUR else BarGlass.SOLID
         sdk < wantsGlass.minSdk -> BarGlass.SOLID
         else -> wantsGlass
     }
-    val haze = remember { HazeState() }
+    val haze = remember(settled) { HazeState() }
     val liquid = remember { if (sdk >= 33) GlassSource() else null }
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val chrome = if (tv) 36.dp else if (showChrome) navInset + 66.dp + 22.dp + (if (playback.hasTrack) 62.dp else 0.dp) else navInset + 16.dp
