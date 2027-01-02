@@ -1,9 +1,9 @@
 package com.moonlight.android.ui.screens
 
+import com.moonlight.android.ui.components.Spinner
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -134,7 +134,7 @@ fun VideoPlayerScreen(
     LaunchedEffect(itemId, videoId) { resumeMs = vm.resumePositionMs() }
 
     if (resumeMs == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner() }
         return
     }
 

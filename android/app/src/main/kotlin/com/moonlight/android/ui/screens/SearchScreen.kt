@@ -57,7 +57,7 @@ fun SearchScreen(navController: NavController) {
             }
         }
         if (s.loading) item {
-            Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { Spinner() }
         }
         s.error?.let { e -> item { EmptyCard("A busca falhou", e, "Tentar de novo", Icons.Filled.Refresh) { vm.search(s.searched) } } }
         if (!s.loading && s.error == null && s.searched.isNotBlank() && s.results.isEmpty() && s.others.isEmpty()) item {
@@ -112,7 +112,7 @@ fun MessageCard(modifier: Modifier = Modifier) {
     RetroCard(modifier.fillMaxWidth().padding(vertical = 8.dp), fill = Yellow, lift = 3.dp) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
             val ink = com.moonlight.android.ui.theme.OnColor
-            if (busy) { CircularProgressIndicator(Modifier.size(20.dp), color = ink, strokeWidth = 3.dp); Spacer(Modifier.width(12.dp)) }
+            if (busy) { Spinner(Modifier.size(20.dp), color = ink, strokeWidth = 3.dp); Spacer(Modifier.width(12.dp)) }
             Text(m, Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.bodyMedium, color = ink)
             if (!busy) IconButton(onClick = vm::consumeMessage) { Icon(Icons.Filled.Close, "Fechar aviso", tint = ink) }
         }

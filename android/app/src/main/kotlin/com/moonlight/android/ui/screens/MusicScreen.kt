@@ -147,7 +147,7 @@ fun MusicScreen(navController: NavController) {
         }
         when {
             loading && tracks.isEmpty() -> item {
-                Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { Spinner() }
             }
             !allowed -> item {
                 EmptyCard("O app ainda não pode ver suas músicas", "Libere o acesso ao áudio para listar o que está no aparelho.",

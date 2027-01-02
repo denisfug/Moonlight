@@ -153,7 +153,7 @@ private fun MiniPlayer(s: PlaybackState, position: StateFlow<Long>, onOpen: () -
                 Text(s.error ?: s.artist, style = MaterialTheme.typography.bodySmall, color = r.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = onToggle) {
-                if (s.isLoading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp, color = r.ink)
+                if (s.isLoading) Spinner(Modifier.size(22.dp), strokeWidth = 3.dp, color = r.ink)
                 else Icon(if (s.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (s.isPlaying) "Pausar" else "Tocar", tint = r.ink)
             }
             IconButton(onClick = onNext) { Icon(Icons.Filled.SkipNext, "Próxima", tint = r.ink) }

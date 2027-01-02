@@ -1,5 +1,6 @@
 package com.moonlight.android.ui.screens
 
+import com.moonlight.android.ui.components.Spinner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -119,7 +120,7 @@ fun ScrobbleScreen(navController: NavController) {
                         enabled = !ui.busy,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (ui.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        if (ui.busy) Spinner(Modifier.size(18.dp), strokeWidth = 2.dp)
                         else Text("Conectar ao Last.fm")
                     }
                     HorizontalDivider(Modifier.padding(vertical = 16.dp))
@@ -167,7 +168,7 @@ fun ScrobbleScreen(navController: NavController) {
                         enabled = !ui.busy,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (ui.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        if (ui.busy) Spinner(Modifier.size(18.dp), strokeWidth = 2.dp)
                         else Text("Conectar ao ListenBrainz")
                     }
                 }

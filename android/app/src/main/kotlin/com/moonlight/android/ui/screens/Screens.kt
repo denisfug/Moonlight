@@ -96,7 +96,7 @@ fun CatalogScreen(navController: NavController, type: String) {
                     SpaceHeader(title, if (movies) "O que vamos ver hoje?" else "Continue de onde parou", Modifier.padding(horizontal = 16.dp))
                 }
                 if (state.loading) item {
-                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { Spinner() }
                 }
                 if (!state.loading && nothing) item {
                     RetroCard(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -149,7 +149,7 @@ fun CatalogScreen(navController: NavController, type: String) {
                     )
                 }
                 if (searching && state.searching) item {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Spinner() }
                 }
                 if (!state.loading && !nothing && !searching && shelves.isEmpty()) item {
                     Text("Suas fontes não responderam. Toque em Atualizar para tentar de novo.",

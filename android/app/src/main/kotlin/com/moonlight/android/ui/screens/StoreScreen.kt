@@ -133,7 +133,7 @@ private fun StoreCard(
             Badge(gives.label, color = gives.color)
             Spacer(Modifier.weight(1f))
             when {
-                busy -> CircularProgressIndicator(Modifier.size(28.dp))
+                busy -> Spinner(Modifier.size(28.dp))
                 have -> {
                     Icon(Icons.Filled.Check, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
                     Text("No app", style = MaterialTheme.typography.labelLarge)

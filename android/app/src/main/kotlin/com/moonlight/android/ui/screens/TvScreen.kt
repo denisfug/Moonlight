@@ -71,7 +71,7 @@ fun TvScreen(navController: NavController) {
         val on = live
         when {
             on == null -> Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(24.dp)); Spacer(Modifier.width(14.dp)); Text("Vendo quais canais estão no ar...")
+                Spinner(Modifier.size(24.dp)); Spacer(Modifier.width(14.dp)); Text("Vendo quais canais estão no ar...")
             }
             on.isEmpty() -> {
                 Text("Nenhum canal respondeu agora. Confira a internet.", style = MaterialTheme.typography.bodyLarge)

@@ -77,7 +77,7 @@ fun ForYouScreen(nav: NavController) {
 
 @Composable
 private fun Waiting(text: String, modifier: Modifier) = Row(modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp)
+    Spinner(Modifier.size(22.dp), strokeWidth = 3.dp)
     Spacer(Modifier.width(12.dp))
     Text(text, style = MaterialTheme.typography.bodyLarge)
 }

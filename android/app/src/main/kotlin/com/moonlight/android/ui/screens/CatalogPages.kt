@@ -86,7 +86,7 @@ private fun Waiting(load: Load<*>, onBack: () -> Unit, retry: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
         BackHeader("", onBack)
         if (load is Load.Failed) EmptyCard("Não carregou", load.message, "Tentar de novo", Icons.Filled.Refresh, retry)
-        else Box(Modifier.fillMaxWidth().padding(64.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        else Box(Modifier.fillMaxWidth().padding(64.dp), contentAlignment = Alignment.Center) { Spinner() }
     }
 }
 

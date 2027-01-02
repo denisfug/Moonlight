@@ -341,7 +341,7 @@ fun YouTubeScreen(navController: NavController) {
                     Text(l.email, style = MaterialTheme.typography.titleMedium)
                     RetroButton("Desconectar", { vm.disconnectGoogle() }, Modifier.fillMaxWidth(), Icons.Filled.Logout, Pink)
                 }
-                GoogleLinkState.Connecting -> CircularProgressIndicator()
+                GoogleLinkState.Connecting -> Spinner()
                 else -> {
                     if (l is GoogleLinkState.Error) Text(l.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                     RetroButton("Entrar com Google", { signIn.launch(vm.signInIntent()) }, Modifier.fillMaxWidth(), Icons.Filled.Login)
@@ -377,7 +377,7 @@ fun YouTubeScreen(navController: NavController) {
         }
         if (link is GoogleLinkState.Connected) Panel("Suas playlists") {
             when (val p = playlists) {
-                PlaylistsState.Idle, PlaylistsState.Loading -> CircularProgressIndicator()
+                PlaylistsState.Idle, PlaylistsState.Loading -> Spinner()
                 is PlaylistsState.NeedsConsent -> {
                     Text("Falta liberar a leitura das suas playlists.", style = MaterialTheme.typography.bodyMedium)
                     RetroButton("Liberar", { consent.launch(p.intent) }, Modifier.fillMaxWidth())
@@ -430,7 +430,7 @@ fun SpotifyScreen(navController: NavController) {
                 RetroButton("Desconectar", { vm.disconnectSpotify() }, Modifier.fillMaxWidth(), Icons.Filled.Logout, Pink)
             }
             Panel("Suas playlists", "Toque para trazer para o app.") {
-                if (busy && lists.isEmpty()) CircularProgressIndicator()
+                if (busy && lists.isEmpty()) Spinner()
                 lists.forEach { pl ->
                     TrackRow(pl.name, "${pl.count} músicas", pl.coverUrl, false, onClick = { if (!busy) vm.importSpotify(pl) }) {
                         Icon(Icons.Filled.Download, "Importar", Modifier.padding(12.dp))

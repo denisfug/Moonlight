@@ -218,7 +218,7 @@ private fun Controls(s: PlaybackState, style: PlayerStyle, p: PlayerPalette, vm:
     val icon = if (s.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow
     val label = if (s.isPlaying) "Pausar" else "Tocar"
     @Composable fun play(tint: Color, size: Dp) {
-        if (s.isLoading) CircularProgressIndicator(Modifier.size(size * 0.75f), color = tint, strokeWidth = 4.dp) else Icon(icon, label, Modifier.size(size), tint = tint)
+        if (s.isLoading) Spinner(Modifier.size(size * 0.75f), color = tint, strokeWidth = 4.dp) else Icon(icon, label, Modifier.size(size), tint = tint)
     }
     if (style == PlayerStyle.TONAL) Row(Modifier.fillMaxWidth().height(84.dp).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         // Botão central largo, que fica mais quadrado quando está tocando.
@@ -269,7 +269,7 @@ internal fun Lyrics(s: PlaybackState, position: StateFlow<Long>, p: PlayerPalett
     LaunchedEffect(s.title, s.artist, s.durationMs > 0) { if (s.durationMs > 0) vm.loadFor(s.title, s.artist, s.durationMs) }
     Box(Modifier.fillMaxWidth().then(if (big) Modifier.height(height) else Modifier)) {
         when (val l = state) {
-            LyricsState.Idle, LyricsState.Loading -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp, color = p.ink)
+            LyricsState.Idle, LyricsState.Loading -> Spinner(Modifier.size(22.dp), strokeWidth = 3.dp, color = p.ink)
             LyricsState.NotFound -> Text("Não achei a letra desta música.", style = MaterialTheme.typography.bodyLarge, color = p.soft)
             is LyricsState.PlainOnly -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = height)) { item { Text(l.text, style = MaterialTheme.typography.bodyLarge, color = p.ink) } }
             is LyricsState.Synced -> {
@@ -313,7 +313,7 @@ private fun UpNext(vm: PlaybackViewModel, look: PlayerLook, p: PlayerPalette) {
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(p.ink.copy(alpha = 0.12f)).clickable(enabled = !finding, onClick = vm::playSimilar).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (finding) CircularProgressIndicator(Modifier.size(20.dp), color = p.ink, strokeWidth = 3.dp) else Icon(Icons.Filled.AutoAwesome, null, Modifier.size(20.dp), tint = p.ink)
+            if (finding) Spinner(Modifier.size(20.dp), color = p.ink, strokeWidth = 3.dp) else Icon(Icons.Filled.AutoAwesome, null, Modifier.size(20.dp), tint = p.ink)
             Spacer(Modifier.width(12.dp))
             Text(if (finding) "Procurando..." else "Seguir na vibe desta música", style = MaterialTheme.typography.titleSmall, color = p.ink)
         }

@@ -85,7 +85,7 @@ fun TvPlayerScreen(navController: NavController) {
 @Composable
 private fun Key(icon: ImageVector, label: String, on: Boolean = false, onClick: () -> Unit, size: Dp = 46.dp, modifier: Modifier = Modifier, busy: Boolean = false) =
     RetroCard(modifier.size(size), CircleShape, if (on) Yellow else Color(0xFF22375F), 0.dp, line = false, onClick = onClick) {
-        if (busy) CircularProgressIndicator(Modifier.size(size * 0.5f).align(Alignment.Center), color = OnColor, strokeWidth = 3.dp)
+        if (busy) Spinner(Modifier.size(size * 0.5f).align(Alignment.Center), color = OnColor, strokeWidth = 3.dp)
         else Icon(icon, if (on && label != "Pausar" && label != "Tocar") "$label, ligado" else label, Modifier.size(size * 0.5f).align(Alignment.Center), tint = if (on) OnColor else Cream)
     }
 

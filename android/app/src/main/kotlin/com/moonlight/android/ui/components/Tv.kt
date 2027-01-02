@@ -85,7 +85,7 @@ fun TvSheet(castReady: Boolean, blocked: String?, casting: Boolean, onStop: () -
                     )
                 }
                 if (tvs.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (castReady) { CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp); Spacer(Modifier.width(12.dp)) }
+                    if (castReady) { Spinner(Modifier.size(22.dp), strokeWidth = 3.dp); Spacer(Modifier.width(12.dp)) }
                     Text(if (castReady) "Procurando Chromecast e Google TV no seu Wi-Fi..." else "Este celular não tem o serviço de transmissão do Google.", style = MaterialTheme.typography.bodyMedium)
                 }
             }

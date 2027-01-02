@@ -1,5 +1,6 @@
 package com.moonlight.android.ui.screens
 
+import com.moonlight.android.ui.components.Spinner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -100,7 +101,8 @@ fun MetaDetailScreen(
                     if (!com.moonlight.android.ui.components.LocalTv.current) IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.Filled.ArrowBack, "Voltar") }
                 },
                 actions = {
-                    IconButton(onClick = { vm.toggleFavorite() }) {
+                    // Na TV o coração no alto prendia o controle; lá ele é um botão junto dos outros.
+                    if (!com.moonlight.android.ui.components.LocalTv.current) IconButton(onClick = { vm.toggleFavorite() }) {
                         Icon(
                             if (state.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                             "Favoritar",
@@ -113,7 +115,7 @@ fun MetaDetailScreen(
     ) { padding ->
         when {
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                Spinner()
             }
             state.meta == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -153,6 +155,11 @@ fun MetaDetailScreen(
                                         when (f?.state) { null -> "Baixar"; Film.State.READY -> "Baixado"; Film.State.DOWNLOADING -> "Baixando ${f.percent}%"; else -> "Na fila" },
                                         { open(p.copy(save = true)) }, icon = if (f?.state == Film.State.READY) Icons.Filled.DownloadDone else Icons.Filled.Download, fill = Periwinkle
                                     )
+                                }
+                                if (com.moonlight.android.ui.components.LocalTv.current) {
+                                    Spacer(Modifier.height(10.dp))
+                                    RetroButton(if (state.isFavorite) "Nos favoritos" else "Favoritar", { vm.toggleFavorite() },
+                                        icon = if (state.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, fill = Periwinkle)
                                 }
                             }
                         }
@@ -204,7 +211,7 @@ private fun StreamPicker(p: Picking, onClose: () -> Unit, onPlay: (Stremio.Strea
         Spacer(Modifier.height(8.dp))
         val r = p.result
         if (r?.done != true) Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(24.dp)); Spacer(Modifier.width(14.dp))
+            Spinner(Modifier.size(24.dp)); Spacer(Modifier.width(14.dp))
             Text(if ((r?.testing ?: 0) > 0) "Testando os links..." else "Procurando nas suas fontes...")
         }
         if (r != null) {

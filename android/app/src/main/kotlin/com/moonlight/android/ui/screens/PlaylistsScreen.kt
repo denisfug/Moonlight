@@ -247,7 +247,7 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
                 }
             }
             val list = if (find.isNotBlank()) found else recs?.filter { it.uri !in here }?.take(8)
-            if (list == null) item(key = "esperando") { Box(Modifier.fillMaxWidth().padding(28.dp), Alignment.Center) { CircularProgressIndicator() } }
+            if (list == null) item(key = "esperando") { Box(Modifier.fillMaxWidth().padding(28.dp), Alignment.Center) { Spinner() } }
             else if (list.isEmpty()) item(key = "nada") { Text(if (find.isNotBlank()) "Nada com \"$find\"." else "Sem recomendações agora. Confira a internet ou toque em Trocar.", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium) }
             else items(list, key = { "rec:" + it.uri }, contentType = { "track" }) { t ->
                 TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), uri = t.uri, keepTrailing = true, onClick = {
