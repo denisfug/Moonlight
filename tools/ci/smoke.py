@@ -459,7 +459,7 @@ if "[menu]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outpu
     def dead(w): raw = adb("logcat", "-d", "-b", "crash"); note(("CRASH " + w + raw[-2500:]) if "FATAL" in raw else w + " ok")
     install(NEW); adb("logcat", "-b", "all", "-c"); adb("push", "/tmp/dados.zip", "/sdcard/Download/dados.zip"); launch(); tap("Depois", tries=1)
     pass
-    def launch2(): sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://open.spotify.com/track/3AJwUDP919kvQ9QcozQPxg' " + PKG); time.sleep(11)
+    def launch2(): sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://open.spotify.com/track/3AJwUDP919kvQ9QcozQPxg' " + PKG); time.sleep(11); any("Depois" == (n.get("text") or "") for n in nodes()) and tap("Depois", tries=1)
     launch2()
     if hold("Yellow"):
         shot("7_menu"); note("menu:", texts(14)); tap("Pôr na fila"); time.sleep(2); dead("fila"); hold("Yellow"); tap("Adicionar à playlist"); time.sleep(3); shot("8_escolher"); note("playlist:", texts(8)); back(); time.sleep(1)
