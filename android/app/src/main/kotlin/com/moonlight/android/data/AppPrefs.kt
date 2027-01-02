@@ -1,5 +1,6 @@
 package com.moonlight.android.data
 
+import com.moonlight.android.ui.components.isTv
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -30,8 +31,11 @@ class AppPrefs(private val context: Context) {
     private val kClip = booleanPreferencesKey("player_clip")
     private val kBack = stringPreferencesKey("player_back")
 
+    // Na sala, à noite, creme na tela inteira cansa.
+    private val tv = context.isTv()
+
     val theme: Flow<ThemeMode> = context.moonlightSettingsDataStore.data.map { p ->
-        ThemeMode.entries.firstOrNull { it.name == p[kTheme] } ?: ThemeMode.LIGHT
+        ThemeMode.entries.firstOrNull { it.name == p[kTheme] } ?: if (tv) ThemeMode.DARK else ThemeMode.LIGHT
     }
     val autoMix: Flow<Boolean> = context.moonlightSettingsDataStore.data.map { it[kMix] ?: true }
     /** Sem escolha feita: desfocada, ou lisa se o aparelho não deu conta. */

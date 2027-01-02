@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +31,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -81,13 +87,22 @@ fun RetroCard(
     clip: Boolean = false,
     onClick: (() -> Unit)? = null,
     onHold: (() -> Unit)? = null,
+    line: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val r = LocalRetro.current
+    val tv = LocalTv.current
     val source = remember { MutableInteractionSource() }
     val pressed = if (onClick != null) source.collectIsPressedAsState() else null
+    // Na TV, o que o controle escolheu cresce um pouco e ganha um anel amarelo por fora.
+    val chosen = if (tv && onClick != null) source.collectIsFocusedAsState().value else false
     Box(
         modifier
+            .then(if (chosen) Modifier.zIndex(1f).graphicsLayer { scaleX = 1.035f; scaleY = 1.035f }.drawWithCache {
+                val l = lift.toPx(); val out = 3.dp.toPx()
+                val ring = shape.createOutline(Size(size.width - l + out * 2, size.height - l + out * 2), layoutDirection, this)
+                onDrawBehind { translate(-out, -out) { drawOutline(ring, r.ink, style = Stroke(9.dp.toPx())); drawOutline(ring, Yellow, style = Stroke(5.dp.toPx())) } }
+            } else Modifier)
             .drawWithCache {
                 val l = lift.toPx()
                 val outline = shape.createOutline(Size(size.width - l, size.height - l), layoutDirection, this)
@@ -98,15 +113,16 @@ fun RetroCard(
             .drawWithCache {
                 val w = 2.dp.toPx()
                 val face = shape.createOutline(size, layoutDirection, this)
-                val line = shape.createOutline(Size(size.width - w, size.height - w), layoutDirection, this)
+                val edge = shape.createOutline(Size(size.width - w, size.height - w), layoutDirection, this)
                 val stroke = Stroke(w)
                 onDrawWithContent {
                     drawOutline(face, fill)
                     drawContent()
-                    translate(w / 2, w / 2) { drawOutline(line, r.ink, style = stroke) }
+                    if (line) translate(w / 2, w / 2) { drawOutline(edge, r.ink, style = stroke) }
                 }
             }
             .then(if (clip) Modifier.clip(shape) else Modifier)
+            .then(if (tv && onClick != null && onHold != null) Modifier.tvHold(onHold) else Modifier)
             .then(if (onClick != null) Modifier.combinedClickable(source, indication = null, onLongClick = onHold, onClick = onClick) else Modifier),
         content = content
     )
@@ -153,6 +169,21 @@ fun RetroSearch(
     onSubmit: (() -> Unit)? = null
 ) {
     val focus = LocalFocusManager.current
+    // Na TV o campo é um botão: se abrisse o teclado só de passar por ele, tomaria a tela toda hora.
+    val tv = LocalTv.current
+    var typing by remember { mutableStateOf(false) }
+    val field = remember { FocusRequester() }
+    var had by remember { mutableStateOf(false) }
+    if (tv && !typing) {
+        RetroCard(modifier.fillMaxWidth(), PillShape, onClick = { had = false; typing = true }) {
+            Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Search, null)
+                Text(value.ifEmpty { placeholder }, Modifier.padding(start = 14.dp), style = MaterialTheme.typography.bodyLarge, color = if (value.isEmpty()) LocalRetro.current.inkSoft else LocalRetro.current.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        return
+    }
+    if (tv) LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
     RetroCard(modifier.fillMaxWidth(), PillShape) {
         TextField(
             value = value, onValueChange = onValueChange, singleLine = true,
@@ -167,7 +198,7 @@ fun RetroSearch(
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent
             ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.focusRequester(field).onFocusChanged { if (it.isFocused) had = true else if (had) typing = false } else Modifier)
         )
     }
 }
@@ -215,8 +246,8 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, action: String? = 
 @Composable
 fun BackHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundIconButton(Icons.Filled.ArrowBack, "Voltar", onBack)
-        Spacer(Modifier.width(14.dp))
+        // O controle da TV já tem a tecla Voltar.
+        if (!LocalTv.current) { RoundIconButton(Icons.Filled.ArrowBack, "Voltar", onBack); Spacer(Modifier.width(14.dp)) }
         Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

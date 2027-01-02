@@ -262,7 +262,7 @@ private fun PlayerPanel(title: String, look: PlayerLook, p: PlayerPalette, conte
 }
 
 @Composable
-private fun Lyrics(s: PlaybackState, position: StateFlow<Long>, p: PlayerPalette, height: Dp, big: Boolean = false, onSeek: (Long) -> Unit) {
+internal fun Lyrics(s: PlaybackState, position: StateFlow<Long>, p: PlayerPalette, height: Dp, big: Boolean = false, onSeek: (Long) -> Unit) {
     val vm: LyricsViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     // Espera a duração: com ela a LRCLIB acerta a versão certa da música.

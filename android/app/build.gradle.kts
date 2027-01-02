@@ -19,8 +19,8 @@ android {
         applicationId = "com.moonlight.android"
         minSdk = 26          // Android 8.0 — ExoPlayer, MediaSession, Picture-in-Picture
         targetSdk = 34
-        versionCode = 200
-        versionName = "02.00"
+        versionCode = 201
+        versionName = "02.01"
     }
 
     // Assinatura de debug FIXA (versionada). Sem isto cada build da CI gerava uma

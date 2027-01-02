@@ -26,7 +26,7 @@ fun UpdatePrompt() {
     val slow = state is UpdateState.Slow
     val r = (state as? UpdateState.Available)?.release ?: (state as? UpdateState.Slow)?.release ?: return
     val key = if (slow) "slow-${r.version}" else r.version
-    if (!open || store.getString("skipped", "") == key) return
+    if (!open || (slow && LocalTv.current) || store.getString("skipped", "") == key) return
     AlertDialog(
         onDismissRequest = { open = false },
         icon = { Icon(Icons.Filled.SystemUpdate, null) },

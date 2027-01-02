@@ -216,6 +216,7 @@ fun VideoPlayerScreen(
     }
 
     var controls by remember { mutableStateOf(true) }
+    val tv = com.moonlight.android.ui.components.LocalTv.current
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -225,6 +226,8 @@ fun VideoPlayerScreen(
                 else PlayerView(it)
                 view.apply {
                     useController = true
+                    // O controle remoto fala direto com o player: OK mostra os botões, setas andam.
+                    if (tv) { isFocusable = true; isFocusableInTouchMode = true; post { requestFocus() } }
                     setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> controls = v == android.view.View.VISIBLE })
                 }
             },
@@ -239,9 +242,9 @@ fun VideoPlayerScreen(
             Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))).statusBarsPadding().padding(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onBack) { Icon(Icons.Filled.ArrowBack, "Voltar", tint = Color.White) }
+            if (!tv) IconButton(onBack) { Icon(Icons.Filled.ArrowBack, "Voltar", tint = Color.White) }
             Text(name, Modifier.weight(1f).padding(horizontal = 8.dp), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            IconButton({ sheet = true }) { Icon(if (casting) Icons.Filled.CastConnected else Icons.Filled.Cast, "Ver na TV", tint = if (casting) Yellow else Color.White) }
+            if (!tv) IconButton({ sheet = true }) { Icon(if (casting) Icons.Filled.CastConnected else Icons.Filled.Cast, "Ver na TV", tint = if (casting) Yellow else Color.White) }
         }
     }
     if (sheet) TvSheet(

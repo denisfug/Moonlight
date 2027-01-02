@@ -1,3 +1,1 @@
-- Segure o dedo em qualquer música: fila, playlist, parecidas, artista, ouvir no Spotify, compartilhar
-- Músicas recomendadas e busca dentro de cada playlist
-- Spotify sem Premium: compartilhe do app do Spotify para o Moonlight, ou traga o arquivo com todos os seus dados
+- Moonlight na Google TV e em TV Box Android: menu na lateral, tudo pelo controle remoto e player com a capa grande

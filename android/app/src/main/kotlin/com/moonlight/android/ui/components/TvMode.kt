@@ -1,0 +1,123 @@
+package com.moonlight.android.ui.components
+
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.ripple.LocalRippleTheme
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.material.ripple.RippleTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.moonlight.android.ui.theme.LocalRetro
+import com.moonlight.android.ui.theme.OnColor
+import com.moonlight.android.ui.theme.Yellow
+import com.moonlight.android.ui.viewmodel.PlaybackState
+import kotlinx.coroutines.delay
+
+/** App aberto numa televisão, com controle remoto em vez de toque. */
+val LocalTv = staticCompositionLocalOf { false }
+
+fun Context.isTv(): Boolean =
+    (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+        packageManager.hasSystemFeature("android.software.leanback")
+
+/** O que está escolhido pelo controle precisa aparecer do sofá: os botões comuns ganham um brilho forte. */
+private object TvRipple : RippleTheme {
+    @Composable override fun defaultColor() = Yellow
+    @Composable override fun rippleAlpha() = RippleAlpha(draggedAlpha = 0.3f, focusedAlpha = 0.55f, hoveredAlpha = 0.2f, pressedAlpha = 0.7f)
+}
+
+@Composable
+fun TvMode(content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalTv provides true, LocalRippleTheme provides TvRipple, LocalDensity provides Density(d.density * 1.1f, d.fontScale), content = content)
+}
+
+/** Segurar o OK do controle, ou a tecla de menu, faz o mesmo que segurar o dedo. */
+fun Modifier.tvHold(onHold: () -> Unit): Modifier = composed {
+    var held by remember { mutableStateOf(false) }
+    onPreviewKeyEvent { e ->
+        val n = e.nativeKeyEvent
+        val ok = n.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || n.keyCode == android.view.KeyEvent.KEYCODE_ENTER
+        when {
+            n.keyCode == android.view.KeyEvent.KEYCODE_MENU && n.action == android.view.KeyEvent.ACTION_UP -> { onHold(); true }
+            ok && n.action == android.view.KeyEvent.ACTION_DOWN && n.repeatCount > 0 -> { if (!held && n.isLongPress) { held = true; onHold() }; true }
+            ok && n.action == android.view.KeyEvent.ACTION_UP && held -> { held = false; true }
+            else -> false
+        }
+    }
+}
+
+private class Stop(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val route: String)
+private val stops = listOf(
+    Stop("Música", Icons.Filled.MusicNote, "music"), Stop("Buscar", Icons.Filled.Search, "search"),
+    Stop("Playlists", Icons.Filled.QueueMusic, "playlists"), Stop("Filmes", Icons.Filled.Movie, "movies"),
+    Stop("Séries", Icons.Filled.Tv, "series"), Stop("TV ao vivo", Icons.Filled.LiveTv, "tv"), Stop("Conta", Icons.Filled.Person, "account")
+)
+val tvTabs = stops.map { it.route }.toSet()
+
+/** Menu na lateral, com o que está tocando embaixo. */
+@Composable
+fun TvRail(route: String?, state: PlaybackState, onTab: (String) -> Unit, onOpenPlayer: () -> Unit) {
+    val r = LocalRetro.current
+    Column(Modifier.width(176.dp).fillMaxHeight().background(r.card).focusGroup().padding(start = 18.dp, end = 12.dp, top = 22.dp, bottom = 20.dp)) {
+        Text("Moonlight", Modifier.padding(start = 6.dp, bottom = 10.dp), style = MaterialTheme.typography.titleLarge)
+        stops.forEach { s ->
+            val on = s.route == route
+            RetroCard(Modifier.fillMaxWidth().padding(vertical = 2.dp), RoundedCornerShape(50), if (on) Yellow else r.card, lift = 0.dp, line = on, onClick = { onTab(s.route) }) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(s.icon, null, Modifier.size(20.dp), tint = if (on) OnColor else r.ink)
+                    Text(s.label, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleSmall, color = if (on) OnColor else r.ink, maxLines = 1)
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (state.hasTrack) RetroCard(Modifier.fillMaxWidth(), lift = 3.dp, onClick = onOpenPlayer) {
+            Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Cover(state.albumArtUri, state.title, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)))
+                Column(Modifier.padding(start = 8.dp)) {
+                    Text(state.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (state.isPlaying) "Tocando" else "Pausada", style = MaterialTheme.typography.labelSmall, color = r.inkSoft, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Cada tela nova já abre com algo escolhido: sem isso o controle parece morto até
+ * a pessoa adivinhar para onde apertar. Insiste porque o conteúdo chega da internet.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun TvFocus(key: Any?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val here = remember { FocusRequester() }
+    var inside by remember { mutableStateOf(false) }
+    Box(modifier.onFocusChanged { inside = it.hasFocus }.focusRequester(here).focusGroup()) { content() }
+    LaunchedEffect(key) {
+        delay(160)      // a tela anterior ainda está saindo
+        repeat(60) { if (inside) return@LaunchedEffect; runCatching { here.requestFocus() }; delay(150) }
+    }
+}

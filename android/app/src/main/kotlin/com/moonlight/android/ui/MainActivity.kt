@@ -40,6 +40,11 @@ import com.moonlight.android.ui.components.BottomChrome
 import com.moonlight.android.data.BarGlass
 import com.moonlight.android.ui.components.GlassSource
 import com.moonlight.android.ui.components.Intro
+import com.moonlight.android.ui.components.LocalTv
+import com.moonlight.android.ui.components.TvFocus
+import com.moonlight.android.ui.components.TvRail
+import com.moonlight.android.ui.components.isTv
+import com.moonlight.android.ui.components.tvTabs
 import com.moonlight.android.ui.components.glassSource
 import com.moonlight.android.ui.components.UpdatePrompt
 import com.moonlight.android.ui.components.LocalChromeHeight
@@ -64,6 +69,7 @@ class MainActivity : ComponentActivity() {
         // A abertura toca quando o app é aberto do zero, não ao voltar para ele nem vindo de um link.
         val coldStart = savedInstanceState == null && !opened && intent.data == null && intent.action != Intent.ACTION_SEND
         opened = true
+        val tv = isTv()
         watchFrames()
         setContent {
             val mode by prefs.theme.collectAsStateWithLifecycle()
@@ -83,12 +89,13 @@ class MainActivity : ComponentActivity() {
             val intro by prefs.intro.collectAsStateWithLifecycle()
             var introOver by rememberSaveable { mutableStateOf(!coldStart) }
             if (mode != null && intro != null) MoonlightTheme(dark) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                val app = @Composable { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     MoonlightApp()
                     UpdatePrompt()
                     if (introOver) com.moonlight.android.ui.components.FallNotice()
                     Intro(playing = intro == true && !introOver) { introOver = true }
-                }
+                } }
+                if (tv) com.moonlight.android.ui.components.TvMode(app) else app()
             }
         }
     }
@@ -148,22 +155,33 @@ fun MoonlightApp() {
     val lowRam = (LocalContext.current.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
     val sdk = android.os.Build.VERSION.SDK_INT
     val glass = when {
-        lowRam || !showChrome -> BarGlass.SOLID
+        lowRam || !showChrome || tv -> BarGlass.SOLID
         wantsGlass == BarGlass.LIQUID && sdk < 33 -> if (sdk >= 31) BarGlass.BLUR else BarGlass.SOLID
         sdk < wantsGlass.minSdk -> BarGlass.SOLID
         else -> wantsGlass
     }
     val haze = remember { HazeState() }
     val liquid = remember { if (sdk >= 33) GlassSource() else null }
+    val tv = LocalTv.current
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val chrome = if (showChrome) navInset + 66.dp + 22.dp + (if (playback.hasTrack) 62.dp else 0.dp) else navInset + 16.dp
+    val chrome = if (tv) 36.dp else if (showChrome) navInset + 66.dp + 22.dp + (if (playback.hasTrack) 62.dp else 0.dp) else navInset + 16.dp
 
     val shared by com.moonlight.android.ui.viewmodel.SharedText.link.collectAsStateWithLifecycle()
     LaunchedEffect(shared) { if (shared) { com.moonlight.android.ui.viewmodel.SharedText.link.value = false; navController.navigate("search") { launchSingleTop = true } } }
 
     CompositionLocalProvider(LocalChromeHeight provides chrome) {
     com.moonlight.android.ui.components.SongMenuHost(navController) {
-        Box(Modifier.fillMaxSize()) {
+        val toTab = { r: String ->
+            if (r != route) navController.navigate(r) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+        if (tv) Row(Modifier.fillMaxSize()) {
+            if (showChrome || route in tvTabs) TvRail(route, playback, toTab) { navController.navigate("player") { launchSingleTop = true } }
+            TvFocus(entry?.id, Modifier.weight(1f).fillMaxHeight()) { AppNavHost(navController) }
+        } else Box(Modifier.fillMaxSize()) {
             // O fundo entra no haze junto com o conteúdo, senão o vidro ficaria transparente nas áreas vazias.
             Surface(
                 when {
@@ -175,13 +193,7 @@ fun MoonlightApp() {
             }
             if (showChrome) BottomChrome(
                 if (glass == BarGlass.BLUR) haze else null, if (glass == BarGlass.LIQUID) liquid else null, route, playback, pbVm.position, Modifier.align(Alignment.BottomCenter),
-                onTab = { r ->
-                    if (r != route) navController.navigate(r) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+                onTab = toTab,
                 onOpenPlayer = { navController.navigate("player") { launchSingleTop = true } },
                 onToggle = { if (playback.error != null) pbVm.retry() else pbVm.togglePause() },
                 onNext = { pbVm.skipNext() }
@@ -246,7 +258,7 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
         composable("player",
             enterTransition = { slideInVertically(tween(240)) { it } }, exitTransition = { fadeOut(tween(80)) },
             popEnterTransition = { fadeIn(tween(130)) }, popExitTransition = { slideOutVertically(tween(200)) { it } }
-        ) { PlayerScreen(navController) }
+        ) { if (LocalTv.current) TvPlayerScreen(navController) else PlayerScreen(navController) }
         // Detalhe de filme/série (Fase 1, item 5) — sourceId=0 sinaliza para
         // MetaDetailViewModel/AddonSourceManager tentar todas as fontes
         // habilitadas (usado quando se chega aqui por um item de

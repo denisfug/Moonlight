@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -92,7 +94,7 @@ private fun Pages(r: Recap, year: String, navController: NavController) {
                 Box(Modifier.padding(start = 46.dp, top = 52.dp).size(34.dp).background(Pink, CircleShape)); Box(Modifier.padding(start = 118.dp, top = 92.dp).size(52.dp).background(Pink, CircleShape)); Box(Modifier.padding(start = 64.dp, top = 140.dp).size(24.dp).background(Pink, CircleShape))
             }
             Spacer(Modifier.height(36.dp))
-            Big("Seu $year em música"); Small("Arraste para o lado")
+            Big("Seu $year em música"); Small(if (LocalTv.current) "Aperte para o lado" else "Arraste para o lado")
         })
         add(Page(Yellow) { Small("Você ouviu"); Big(minutes(r.totals.ms)); Small("${count(r.totals.songs, "música")} de ${count(r.totals.artists, "artista")}") })
         r.artists.firstOrNull()?.let { a ->
@@ -112,7 +114,13 @@ private fun Pages(r: Recap, year: String, navController: NavController) {
         })
     }
     val at = rememberPagerState { pages.size }
-    Box(Modifier.fillMaxSize()) {
+    val tv = LocalTv.current
+    fun go(by: Int) = scope.launch { at.animateScrollToPage((at.currentPage + by).coerceIn(0, pages.size - 1)) }
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+        val n = e.nativeKeyEvent
+        val by = when (n.keyCode) { android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1; android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1; else -> 0 }
+        if (!tv || by == 0) false else { if (n.action == android.view.KeyEvent.ACTION_DOWN && n.repeatCount == 0) go(by); true }
+    }.then(if (tv) Modifier.focusable() else Modifier)) {
         HorizontalPager(at, Modifier.fillMaxSize()) { i ->
             val p = pages[i]
             CompositionLocalProvider(LocalContentColor provides p.ink) {
@@ -127,7 +135,7 @@ private fun Pages(r: Recap, year: String, navController: NavController) {
         val ink = pages[at.currentPage].ink
         Column(Modifier.systemBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { pages.indices.forEach { i -> Box(Modifier.weight(1f).height(4.dp).background(ink.copy(alpha = if (i <= at.currentPage) 1f else 0.25f), CircleShape)) } }
-            IconButton({ navController.popBackStack() }, Modifier.align(Alignment.End)) { Icon(Icons.Filled.Close, "Fechar", tint = ink) }
+            if (!tv) IconButton({ navController.popBackStack() }, Modifier.align(Alignment.End)) { Icon(Icons.Filled.Close, "Fechar", tint = ink) }
         }
     }
 }
