@@ -278,6 +278,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
 
     private var hush = 0L
 
+    fun pause() { controller?.pause() }
+
     fun togglePause() {
         val c = controller ?: return
         if (c.playerError != null) { retry(); return }

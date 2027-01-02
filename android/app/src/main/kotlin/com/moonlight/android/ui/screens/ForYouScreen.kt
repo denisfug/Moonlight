@@ -57,7 +57,7 @@ fun ForYouScreen(nav: NavController) {
         if (news != null) {
             item { SectionTitle("Sugestões de hoje", side.padding(top = 10.dp), "Ver todas") { nav.navigate("mix/${news.id}") } }
             itemsIndexed(news.tunes.take(8), contentType = { _, _ -> "track" }) { i, t ->
-                TrackRow(t.title, t.artist, t.cover, playback.uri == t.uri, side.padding(vertical = 4.dp), onClick = {
+                TrackRow(t.title, t.artist, t.cover, playback.uri == t.uri, side.padding(vertical = 4.dp), uri = t.uri, onClick = {
                     vm.setShuffleEnabled(false); vm.playQueue(news.tunes.map { it.track().toMediaItem() }, i); nav.navigate("player")
                 })
             }
@@ -139,7 +139,7 @@ private fun MixBody(mix: Mix, nav: NavController) {
         }
         item { MessageCard(side) }
         itemsIndexed(mix.tunes, contentType = { _, _ -> "track" }) { i, t ->
-            SwipeTrack({ vm.enqueue(t.track().toMediaItem()) }, side.padding(vertical = 4.dp)) { TrackRow(t.title, t.artist, t.cover, playback.uri == t.uri, onClick = { play(i) }) }
+            SwipeTrack({ vm.enqueue(t.track().toMediaItem()) }, side.padding(vertical = 4.dp)) { TrackRow(t.title, t.artist, t.cover, playback.uri == t.uri, uri = t.uri, onClick = { play(i) }) }
         }
     }
 }
@@ -213,7 +213,7 @@ private fun StatsFmTop(nav: NavController, user: String, onUnlink: () -> Unit) {
                 if (tracks.isEmpty()) item { Text("Nada tocado nesse período.", side.padding(vertical = 16.dp), style = MaterialTheme.typography.bodyLarge) }
                 else item { SectionTitle("Músicas", side.padding(top = 6.dp)) }
                 itemsIndexed(tracks) { i, t ->
-                    TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, side.padding(vertical = 4.dp), meta = "${i + 1}º", onClick = {
+                    TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, side.padding(vertical = 4.dp), uri = t.uri, meta = "${i + 1}º", onClick = {
                         vm.setShuffleEnabled(false); vm.playQueue(tracks.map { it.toMediaItem() }, i); nav.navigate("player")
                     })
                 }

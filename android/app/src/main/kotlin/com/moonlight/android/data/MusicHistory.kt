@@ -37,6 +37,9 @@ interface MusicHistoryDao {
     @Insert
     suspend fun insert(entry: MusicHistoryEntry): Long
 
+    @Insert
+    suspend fun insertAll(entries: List<MusicHistoryEntry>)
+
     @Query("UPDATE music_history_entry SET listenedMs = :ms WHERE rowId = :id")
     suspend fun setListened(id: Long, ms: Long)
 

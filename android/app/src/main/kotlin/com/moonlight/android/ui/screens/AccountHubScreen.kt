@@ -410,6 +410,17 @@ fun SpotifyScreen(navController: NavController) {
 
     Page("Spotify", navController) {
         MessageCard()
+        val zip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) vm.importSpotifyData(it) }
+        Panel("Direto do app do Spotify", "Numa playlist, álbum ou música, toque em Compartilhar, depois em Mais, e escolha o Moonlight. A playlist precisa ser pública.") { }
+        Panel("Trazer tudo, sem Premium", "Playlists privadas, curtidas e o que você ouviu no último ano. Conta também no seu gosto e na retrospectiva.") {
+            Steps(
+                "Abra a página do Spotify e peça \"Dados da conta\".",
+                "O Spotify manda um .zip por e-mail em alguns dias. Baixe no celular.",
+                "Volte aqui e escolha o arquivo, sem descompactar."
+            )
+            RetroButton("Abrir a página do Spotify", { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.spotify.com/account/privacy/"))) } }, Modifier.fillMaxWidth(), Icons.Filled.OpenInNew, Periwinkle)
+            RetroButton("Escolher o arquivo", { zip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }, Modifier.fillMaxWidth(), Icons.Filled.FolderOpen, enabled = !busy)
+        }
         Panel("Playlist por link", "Sem login. Cole o link de uma playlist ou álbum público e toque em importar.") { LinkImporter("open.spotify.com/playlist/...") }
         if (acc.connected) {
             Panel("Conectado", acc.userName) {

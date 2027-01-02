@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) handleLink(intent)
         // A abertura toca quando o app é aberto do zero, não ao voltar para ele nem vindo de um link.
-        val coldStart = savedInstanceState == null && !opened && intent.data == null
+        val coldStart = savedInstanceState == null && !opened && intent.data == null && intent.action != Intent.ACTION_SEND
         opened = true
         watchFrames()
         setContent {
@@ -119,6 +119,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleLink(intent: Intent?) {
+        // "Compartilhar" do Spotify ou do YouTube Music com o Moonlight.
+        if (intent?.action == Intent.ACTION_SEND) { intent.getStringExtra(Intent.EXTRA_TEXT)?.let { online.onShared(it) }; return }
         val uri = intent?.data ?: return
         if (uri.scheme == "moonlight" && uri.host == "spotify") online.onSpotifyRedirect(uri)
         // Botão "Install" dos sites de addon. Só preenche o campo; quem confirma é a pessoa.
@@ -156,7 +158,11 @@ fun MoonlightApp() {
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val chrome = if (showChrome) navInset + 66.dp + 22.dp + (if (playback.hasTrack) 62.dp else 0.dp) else navInset + 16.dp
 
+    val shared by com.moonlight.android.ui.viewmodel.SharedText.link.collectAsStateWithLifecycle()
+    LaunchedEffect(shared) { if (shared) { com.moonlight.android.ui.viewmodel.SharedText.link.value = false; navController.navigate("search") { launchSingleTop = true } } }
+
     CompositionLocalProvider(LocalChromeHeight provides chrome) {
+    com.moonlight.android.ui.components.SongMenuHost(navController) {
         Box(Modifier.fillMaxSize()) {
             // O fundo entra no haze junto com o conteúdo, senão o vidro ficaria transparente nas áreas vazias.
             Surface(
@@ -181,6 +187,7 @@ fun MoonlightApp() {
                 onNext = { pbVm.skipNext() }
             )
         }
+    }
     }
 }
 

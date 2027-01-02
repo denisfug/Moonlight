@@ -88,6 +88,20 @@ object SpotifyParser {
         else -> null
     }
 
+    private val TRACK = Regex("""open\.spotify\.com/(?:intl-[a-z-]+/)?(?:embed/)?track/([A-Za-z0-9]+)""")
+    fun parseTrack(text: String): String? = TRACK.find(text)?.groupValues?.get(1)
+
+    /** "Título Artista" da página pública de uma música. */
+    fun trackName(html: String): String? {
+        fun look(e: JsonElement): JsonObject? = when (e) {
+            is JsonObject -> if (e.str("type") == "track" && e["artists"] is JsonArray) e else e.values.firstNotNullOfOrNull { look(it) }
+            is JsonArray -> e.firstNotNullOfOrNull { look(it) }
+            else -> null
+        }
+        val t = look(root(NEXT_DATA.find(html)?.groupValues?.get(1) ?: return null)) ?: return null
+        return listOfNotNull(t.str("name") ?: t.str("title"), t["artists"].arr().firstOrNull().obj()?.str("name")).joinToString(" ").ifBlank { null }
+    }
+
     private val LINK = Regex("""open\.spotify\.com/(?:intl-[a-z-]+/)?(?:embed/)?(playlist|album)/([A-Za-z0-9]+)""")
     fun parseLink(text: String): Pair<String, String>? =
         LINK.find(text)?.let { it.groupValues[1] to it.groupValues[2] }
@@ -194,6 +208,12 @@ class SpotifyRepository(context: Context) {
             if (!r.isSuccessful) throw IOException("O Spotify respondeu HTTP ${r.code}. A playlist é pública?")
             SpotifyParser.embed(r.body?.string().orEmpty())?.takeIf { it.tracks.isNotEmpty() }
                 ?: throw IOException("Não encontrei músicas nesse link. A playlist precisa ser pública.")
+        }
+    }
+
+    suspend fun trackName(id: String): String = withContext(Dispatchers.IO) {
+        http.newCall(Request.Builder().url("https://open.spotify.com/embed/track/$id").header("User-Agent", YtBridge.DESKTOP_UA).build()).execute().use { r ->
+            SpotifyParser.trackName(r.body?.string().orEmpty()) ?: throw IOException("Não consegui ler essa música do Spotify")
         }
     }
 

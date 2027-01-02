@@ -33,6 +33,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Chegou algo de outro app: abre a aba Buscar, onde aparece o andamento. */
+object SharedText { val link = MutableStateFlow(false) }
+
 data class SearchState(
     val loading: Boolean = false,
     val results: List<OnlineTrack> = emptyList(),
@@ -90,6 +93,19 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
             if (_search.value.searched == q) _search.value = _search.value.copy(others = others)
         }
     }
+
+    /** Texto vindo do botão Compartilhar de outro app. */
+    fun onShared(text: String) {
+        SharedText.link.value = true
+        when {
+            isPlaylistLink(text) -> importLink(Regex("https?://\\S+").find(text)?.value ?: text)
+            SpotifyParser.parseTrack(text) != null -> work("Procurando a música...") { search(spotify.trackName(SpotifyParser.parseTrack(text)!!)); _message.value = null; null }
+            else -> _message.value = "Só sei abrir link de música, playlist ou álbum do Spotify e playlist do YouTube"
+        }
+    }
+
+    /** O .zip que o Spotify manda por e-mail. */
+    fun importSpotifyData(file: Uri) = work("Lendo o arquivo do Spotify...") { com.moonlight.android.data.SpotifyData.bring(getApplication(), file) }
 
     fun isPlaylistLink(text: String) = isYouTubePlaylistLink(text) || SpotifyParser.parseLink(text) != null
 

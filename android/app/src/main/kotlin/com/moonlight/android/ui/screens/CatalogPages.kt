@@ -107,12 +107,14 @@ private fun LazyListScope.shelves(list: List<Shelf>, nav: NavController, playVid
 
 @Composable
 private fun CatalogCardView(c: CatalogCard, onClick: () -> Unit) {
+    val hold = LocalHold.current
     if (c.kind == CardKind.ARTIST) Column(Modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         RetroCard(Modifier.size(116.dp), CircleShape, clip = true, onClick = onClick) { Cover(c.cover, c.title, Modifier.fillMaxSize(), CARD) }
         Text(c.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     } else DiscoverCard(
         c.title, c.subtitle.replace(" • ", " · "), c.cover, null,
-        aspect = if (c.kind == CardKind.VIDEO) 16f / 9f else 1f, width = if (c.kind == CardKind.VIDEO) 220.dp else 150.dp, onClick = onClick
+        aspect = if (c.kind == CardKind.VIDEO) 16f / 9f else 1f, width = if (c.kind == CardKind.VIDEO) 220.dp else 150.dp,
+        onHold = { hold(if (c.kind == CardKind.VIDEO) HeldItem(c.title, "", c.cover, "${OnlineMusic.YT}:${c.id}") else HeldItem(c.title, c.subtitle.replace(" • ", " · "), c.cover, card = c)) }, onClick = onClick
     )
 }
 
@@ -165,13 +167,13 @@ fun ArtistScreen(nav: NavController, id: String?, name: String?) {
         if (a.songs.isNotEmpty()) {
             item { SectionTitle("Mais tocadas", side, if (a.songsId != null) "Ver todas" else null) { nav.navigate("collection/${a.songsId}") } }
             itemsIndexed(a.songs, contentType = { _, _ -> "track" }) { i, t ->
-                SwipeTrack({ vm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) { TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, onClick = { play(a.songs, i) }) }
+                SwipeTrack({ vm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) { TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, uri = t.uri, onClick = { play(a.songs, i) }) }
             }
         }
         if (mine.isNotEmpty()) {
             item { SectionTitle("No seu aparelho", side.padding(top = 10.dp)) }
             itemsIndexed(mine.take(10), contentType = { _, _ -> "track" }) { i, t ->
-                TrackRow(t.title, t.artist, t.albumArtUri?.toString(), playback.uri == t.uri.toString(), side.padding(vertical = 4.dp), onClick = {
+                TrackRow(t.title, t.artist, t.albumArtUri?.toString(), playback.uri == t.uri.toString(), side.padding(vertical = 4.dp), uri = t.uri.toString(), onClick = {
                     vm.setShuffleEnabled(false); vm.playQueue(mine.map { it.toMediaItem() }, i); nav.navigate("player")
                 })
             }
@@ -225,7 +227,7 @@ fun CollectionScreen(nav: NavController, id: String, params: String?) {
         item { MessageCard(side) }
         itemsIndexed(c.tracks, contentType = { _, _ -> "track" }) { i, t ->
             SwipeTrack({ vm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) {
-                TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, meta = if (t.durationMs > 0) formatMs(t.durationMs) else null, onClick = { play(i) })
+                TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, uri = t.uri, meta = if (t.durationMs > 0) formatMs(t.durationMs) else null, onClick = { play(i) })
             }
         }
         shelves(c.shelves, nav) { v -> vm.playQueue(listOf(OnlineTrack(v.title, c.artist, "${OnlineMusic.YT}:${v.id}", v.cover).toMediaItem())); nav.navigate("player") }

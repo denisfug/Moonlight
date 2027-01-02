@@ -71,7 +71,7 @@ fun SearchScreen(navController: NavController) {
         itemsIndexed(s.results, contentType = { _, _ -> "track" }) { i, t ->
             SwipeTrack({ pbVm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) {
             TrackRow(
-                t.title, t.artist, t.coverUrl, active = playback.uri == t.uri,
+                t.title, t.artist, t.coverUrl, active = playback.uri == t.uri, uri = t.uri,
                 meta = if (t.durationMs > 0) formatMs(t.durationMs) else null,
                 modifier = Modifier,
                 onClick = {
@@ -88,7 +88,7 @@ fun SearchScreen(navController: NavController) {
             itemsIndexed(shelf.tracks, contentType = { _, _ -> "track" }) { i, t ->
                 SwipeTrack({ pbVm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) {
                 TrackRow(
-                    t.title, t.artist, t.coverUrl, active = playback.uri == t.uri,
+                    t.title, t.artist, t.coverUrl, active = playback.uri == t.uri, uri = t.uri,
                     meta = if (t.durationMs > 0) formatMs(t.durationMs) else null,
                     modifier = Modifier,
                     onClick = {

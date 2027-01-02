@@ -52,7 +52,10 @@ fun MusicScreen(navController: NavController) {
     val forYou by com.moonlight.android.data.ForYou.page.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); com.moonlight.android.data.ForYou.load(ctx) }
     val recap = remember { com.moonlight.android.data.RecapSeason.now() }
-    val recent = remember(played, since) { played.filter { it.playedAt > since } }
+    val hold = LocalHold.current
+    // Tirada daqui, a música só volta se tocar de novo.
+    var gone by remember { mutableStateOf(keep.getStringSet("tiradas", emptySet())!!.toSet()) }
+    val recent = remember(played, since, gone) { played.filter { it.playedAt > since && "${it.rowId}" !in gone } }
 
     var query by remember { mutableStateOf("") }
     val shown = remember(tracks, query) {
@@ -122,7 +125,11 @@ fun MusicScreen(navController: NavController) {
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(recent.take(20), key = { _, e -> e.rowId }) { i, e ->
-                        DiscoverCard(e.title, e.artist, e.albumArtUri, if (i == 0) "Última" else null) {
+                        DiscoverCard(e.title, e.artist, e.albumArtUri, if (i == 0) "Última" else null, onHold = {
+                            hold(HeldItem(e.title, e.artist, e.albumArtUri, e.uri, removeLabel = "Tirar de Tocadas há pouco") {
+                                gone = gone + "${e.rowId}"; keep.edit().putStringSet("tiradas", gone).apply()
+                            })
+                        }) {
                             // Recentes a partir desta e, depois, o resto do aparelho embaralhado:
                             // música sozinha na fila não teria para onde passar no final.
                             val now = recent.drop(i).map { playableItem(it.uri, it.title, it.artist, it.albumArtUri) }
@@ -158,7 +165,7 @@ fun MusicScreen(navController: NavController) {
         itemsIndexed(shown, key = { _, t -> t.id }, contentType = { _, _ -> "track" }) { i, t ->
             SwipeTrack({ pbVm.enqueue(t.toMediaItem()) }, side.padding(vertical = 4.dp)) { TrackRow(
                 t.title, if (TrackMeta.isUnknown(t.artist)) "Artista desconhecido" else t.artist, t.albumArtUri?.toString(),
-                active = playback.uri == t.uri.toString(), meta = formatMs(t.durationMs),
+                active = playback.uri == t.uri.toString(), uri = t.uri.toString(), meta = formatMs(t.durationMs),
                 onClick = { playFrom(i) }
             ) {
                 IconButton(onClick = { adding = t }) { Icon(Icons.Filled.PlaylistAdd, "Adicionar à playlist") }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -70,6 +71,7 @@ val PillShape = RoundedCornerShape(50)
  * Sombra, fundo e contorno saem de um desenho só, com o contorno calculado uma
  * vez. [clip] só é preciso quando o conteúdo encosta na borda (capas).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun RetroCard(
     modifier: Modifier = Modifier,
@@ -78,6 +80,7 @@ fun RetroCard(
     lift: Dp = 4.dp,
     clip: Boolean = false,
     onClick: (() -> Unit)? = null,
+    onHold: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val r = LocalRetro.current
@@ -104,7 +107,7 @@ fun RetroCard(
                 }
             }
             .then(if (clip) Modifier.clip(shape) else Modifier)
-            .then(if (onClick != null) Modifier.clickable(source, indication = null, onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.combinedClickable(source, indication = null, onLongClick = onHold, onClick = onClick) else Modifier),
         content = content
     )
 }
@@ -230,9 +233,9 @@ fun Badge(text: String, modifier: Modifier = Modifier, color: Color = Pink) {
 @Composable
 fun DiscoverCard(
     title: String, subtitle: String, coverUri: String?, badge: String?,
-    aspect: Float = 1f, width: Dp = 158.dp, onClick: () -> Unit
+    aspect: Float = 1f, width: Dp = 158.dp, onHold: (() -> Unit)? = null, onClick: () -> Unit
 ) {
-    RetroCard(Modifier.width(width), clip = true, onClick = onClick) {
+    RetroCard(Modifier.width(width), clip = true, onClick = onClick, onHold = onHold) {
         Column {
             Box {
                 Cover(coverUri, title, Modifier.fillMaxWidth().aspectRatio(aspect), CARD)
@@ -252,11 +255,15 @@ fun DiscoverCard(
 fun TrackRow(
     title: String, artist: String, coverUrl: String?, active: Boolean,
     modifier: Modifier = Modifier, meta: String? = null, onClick: () -> Unit,
+    /** Endereço da música: com ele, segurar o dedo abre o menu. */
+    uri: String? = null, removeLabel: String = "", onRemove: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
     val r = LocalRetro.current
     val ink = if (active) OnColor else r.ink
-    RetroCard(modifier.fillMaxWidth(), fill = if (active) Yellow else r.card, lift = 3.dp, onClick = onClick) {
+    val hold = LocalHold.current
+    RetroCard(modifier.fillMaxWidth(), fill = if (active) Yellow else r.card, lift = 3.dp, onClick = onClick,
+        onHold = if (uri == null) null else { { hold(HeldItem(title, artist, coverUrl, uri, removeLabel = removeLabel, onRemove = onRemove)) } }) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(coverUrl, title, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).border(2.dp, r.ink, RoundedCornerShape(10.dp)))
             Spacer(Modifier.width(12.dp))

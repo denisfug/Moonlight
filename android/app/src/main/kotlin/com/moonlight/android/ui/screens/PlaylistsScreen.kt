@@ -19,7 +19,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.moonlight.android.ui.components.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.moonlight.android.ui.viewmodel.toMediaItem
 import com.moonlight.android.ui.viewmodel.playableItem
 import com.moonlight.android.ui.viewmodel.PlaylistViewModel
 
@@ -182,8 +184,27 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
             if (bar.showSnackbar("Saiu da playlist", "Desfazer", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) vm.putBack(entry)
         }
     }
+    // Recomendações e busca no fim da lista, para encher a playlist sem sair dela.
+    val here = remember(items) { items.map { it.uri }.toSet() }
+    var round by remember { mutableIntStateOf(0) }
+    var recs by remember { mutableStateOf<List<com.moonlight.android.data.online.OnlineTrack>?>(null) }
+    LaunchedEffect(round) {
+        recs = null
+        // A lista leva um instante para sair do banco; vazia depois disso é vazia mesmo.
+        val now = kotlinx.coroutines.withTimeoutOrNull(700) { snapshotFlow { items }.first { it.isNotEmpty() } } ?: emptyList()
+        recs = try { com.moonlight.android.data.Recommend.forPlaylist(context, now, round) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
+    }
+    var find by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var asked by remember { mutableStateOf("") }
+    var found by remember { mutableStateOf<List<com.moonlight.android.data.online.OnlineTrack>?>(null) }
+    LaunchedEffect(find, asked) {
+        found = null
+        if (find.isBlank()) return@LaunchedEffect
+        if (asked != find) kotlinx.coroutines.delay(600)
+        found = try { com.moonlight.android.data.online.OnlineMusic.search(find.trim()).distinctBy { it.uri }.take(12) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
+    }
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalChromeHeight.current)) {
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(bottom = LocalChromeHeight.current)) {
         item {
             CollectionHeader(
                 pl?.name ?: "Playlist", (if (items.size == 1) "1 música" else "${items.size} músicas") + if (pl?.source.isNullOrBlank()) "" else if (writes && pl?.source?.startsWith("ytme:") == true) ", igual no YouTube" else ", acompanha o YouTube", coverList(pl?.covers), items.isNotEmpty(),
@@ -205,13 +226,33 @@ fun PlaylistDetailScreen(navController: NavController, playlistId: Long) {
             SwipeTrack(
                 { pbVm.enqueue(playableItem(entry.uri, entry.title, entry.artist, entry.albumArtUri)) },
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp), { drop(entry) }
-            ) { TrackRow(entry.title, entry.artist, entry.albumArtUri, active = playback.uri == entry.uri, onClick = { play(index) }) {
+            ) { TrackRow(entry.title, entry.artist, entry.albumArtUri, active = playback.uri == entry.uri, uri = entry.uri, removeLabel = "Tirar desta playlist", onRemove = { drop(entry) }, onClick = { play(index) }) {
                 if (arranging) {
                     IconButton({ vm.moveItem(items, index, -1) }, Modifier.size(40.dp), index > 0) { Icon(Icons.Filled.KeyboardArrowUp, "Mover para cima") }
                     IconButton({ vm.moveItem(items, index, 1) }, Modifier.size(40.dp), index < items.size - 1) { Icon(Icons.Filled.KeyboardArrowDown, "Mover para baixo") }
                     IconButton({ drop(entry) }, Modifier.size(40.dp)) { Icon(Icons.Filled.Close, "Remover") }
                 }
             } }
+        }
+        if (!arranging) {
+            item(key = "achar") {
+                Column(Modifier.padding(horizontal = 16.dp).padding(top = 18.dp)) {
+                    SectionTitle("Adicionar músicas")
+                    RetroSearch(find, { find = it }, "Buscar para esta playlist", Modifier.padding(vertical = 6.dp)) { asked = find }
+                    if (find.isBlank()) SectionTitle("Recomendadas", Modifier.padding(top = 6.dp), if (recs == null) null else "Trocar") { round++ }
+                }
+            }
+            val list = if (find.isNotBlank()) found else recs?.filter { it.uri !in here }?.take(8)
+            if (list == null) item(key = "esperando") { Box(Modifier.fillMaxWidth().padding(28.dp), Alignment.Center) { CircularProgressIndicator() } }
+            else if (list.isEmpty()) item(key = "nada") { Text(if (find.isNotBlank()) "Nada com \"$find\"." else "Sem recomendações agora. Confira a internet ou toque em Trocar.", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium) }
+            else items(list, key = { "rec:" + it.uri }, contentType = { "track" }) { t ->
+                TrackRow(t.title, t.artist, t.coverUrl, playback.uri == t.uri, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), uri = t.uri, onClick = {
+                    pbVm.setShuffleEnabled(false); pbVm.playQueue(listOf(t.toMediaItem())); navController.navigate("player")
+                }) {
+                    if (t.uri in here) Icon(Icons.Filled.Check, "Já está na playlist", Modifier.padding(12.dp))
+                    else IconButton({ vm.addTrack(playlistId, pl?.name ?: "Playlist", t.title, t.artist, t.uri, t.coverUrl) }) { Icon(Icons.Filled.AddCircleOutline, "Adicionar a esta playlist") }
+                }
+            }
         }
     }
     SnackbarHost(bar, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalChromeHeight.current))

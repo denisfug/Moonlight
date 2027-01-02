@@ -446,6 +446,39 @@ if "[arrastar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_o
     launch(); tap("Conta", last=True); time.sleep(1); swipe(1500, 900); tap("Som") or tap("Equalizador"); time.sleep(2); shot("09_som"); note("som:", texts(30)); tap("Ajustar para mim"); time.sleep(4); shot("10_auto"); note("auto:", texts(8)); tap("Escolher meu fone na lista"); time.sleep(6); tap("Marca e modelo do fone"); sh("input", "text", "akg%sk371"); time.sleep(2); shot("11_lista"); sh("input", "keyevent", 4); tap("AKG K371"); time.sleep(4); shot("12_fone"); note("fone:", texts(8)); swipe(1800, 500); shot("13_onda"); tap("Barras"); time.sleep(1); shot("14_barras")
     raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); raise SystemExit
 
+if "[menu]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    import zipfile, json as J
+    with zipfile.ZipFile("/tmp/dados.zip", "w") as z:
+        z.writestr("Spotify Account Data/Playlist1.json", J.dumps({"playlists": [{"name": "God is king", "items": [{"track": {"trackName": t, "artistName": a}} for t, a in [("Recomeçar", "Tim Bernardes"), ("Partilhar", "Rubel"), ("Volta e Meia", "O Terno"), ("Ainda Bem", "Marisa Monte")]]}]}))
+        z.writestr("Spotify Account Data/StreamingHistory_music_0.json", J.dumps([{"endTime": f"2026-12-{d:02d} 20:00", "artistName": "Rubel", "trackName": "Partilhar", "msPlayed": 200000} for d in range(1, 20)]))
+    def at(n): x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds"))); return (x1 + x2) // 2, (y1 + y2) // 2
+    def hold(t):
+        h = [n for n in nodes() if (n.get("text") or "") == t and "EditText" not in n.get("class")]
+        if not h: note("SEM", t, texts(25)); return False
+        x, y = at(h[0]); sh("input", "swipe", x, y, x, y, 900); time.sleep(2); return True
+    def dead(w): raw = adb("logcat", "-d", "-b", "crash"); note(("CRASH " + w + raw[-2500:]) if "FATAL" in raw else w + " ok")
+    install(NEW); adb("logcat", "-b", "all", "-c"); adb("push", "/tmp/dados.zip", "/sdcard/Download/dados.zip"); launch(); tap("Depois", tries=1)
+    tap("Buscar", last=True); time.sleep(2); tap("Spotify"); time.sleep(2); shot("1_spotify"); swipe(1900, 900); tap("Escolher o arquivo"); time.sleep(4); note(texts(12))
+    if not tap("dados.zip", tries=2): shot("1x"); tap("Show roots", tries=1); time.sleep(1); tap("Downloads", tries=1); time.sleep(2); tap("dados.zip", tries=2)
+    time.sleep(5); swipe(600, 1900); shot("2_trouxe"); note("zip:", texts(10)); dead("zip"); back(); back()
+    launch(); tap("Retrospectiva", tries=1) or tap("Sua retrospectiva", tries=1); time.sleep(2); tap_xy = sh("input", "tap", 900, 2150); time.sleep(2); note("recap:", texts(6)); back()
+    launch(); tap("Playlists"); time.sleep(2); tap("God is king"); time.sleep(9); shot("3_playlist"); note("playlist:", texts(40)); swipe(1900, 500); time.sleep(2); shot("4_recomendadas"); note("recs:", texts(40))
+    h = [n for n in nodes() if (n.get("content-desc") or "") == "Adicionar a esta playlist"]; note("botoes", len(h))
+    if h: sh("input", "tap", *at(h[0])); time.sleep(3); shot("5_adicionada"); note("depois:", texts(40)); dead("add")
+    tap("Trocar", tries=1); time.sleep(6); note("trocou:", texts(40))
+    if tap("Buscar para esta playlist", tries=2): sh("input", "text", "neemias%sos%smeireles"); time.sleep(6); shot("6_busca"); note("busca:", texts(30)); back()
+    launch(); tap("Buscar", last=True); time.sleep(2); tap("Música, artista ou link de playlist"); sh("input", "text", "oceano%sdjavan"); sh("input", "keyevent", 66); time.sleep(8); back(); time.sleep(1)
+    launch(); time.sleep(1)
+    if hold("Oceano"):
+        shot("7_menu"); note("menu:", texts(14)); tap("Pôr na fila"); time.sleep(2); dead("fila"); hold("Oceano"); tap("Adicionar à playlist"); time.sleep(3); shot("8_escolher"); note("playlist:", texts(8)); back(); time.sleep(1)
+        hold("Oceano"); tap("Ouvir no Spotify"); time.sleep(3); note("spotify:", texts(6)); dead("spotify"); launch(); hold("Oceano"); tap("Compartilhar"); time.sleep(5); shot("9_compartilhar"); note("compartilhar:", texts(8)); back()
+        launch(); hold("Oceano"); tap("Ir para o artista"); time.sleep(8); note("artista:", texts(8)); swipe(1900, 500); swipe(1900, 700); time.sleep(2); shot("10_artista")
+        d = [n for n in nodes() if (n.get("text") or "") not in ("", "Álbuns", "Singles e EPs")]
+        x = sh("input", "swipe", 220, 1400, 220, 1400, 900); time.sleep(2); shot("11_menu_album"); note("menu album:", texts(10)); dead("album"); back()
+        launch(); hold("Oceano"); tap("Tocar parecidas"); time.sleep(8); shot("12_player"); note("player:", texts(12)); dead("parecidas"); tap("Mais opções"); time.sleep(2); shot("13_menu_player"); note(texts(10)); back()
+    sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=1' " + PKG); time.sleep(10); shot("14_recebido"); note("compartilhou playlist:", texts(10)); dead("playlist")
+    sh("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://open.spotify.com/track/3AJwUDP919kvQ9QcozQPxg' " + PKG); time.sleep(12); shot("15_musica"); note("compartilhou musica:", texts(14)); dead("fim"); raise SystemExit
+
 if "[retro]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     import urllib.parse
     adb("root"); time.sleep(4); adb("wait-for-device"); install(NEW); adb("logcat", "-c"); launch(); tap("Depois", tries=1); note("vazia:", tap("Sua retrospectiva", tries=2), texts(6)); shot("0_vazia")

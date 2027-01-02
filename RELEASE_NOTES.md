@@ -1,6 +1,3 @@
-- Música online não para mais quando a conexão oscila ou o link vence: o app resolve enquanto ela toca
-- Mais folga de som para não picotar com outros apps abertos
-- O clipe do player só baixa depois que a música está garantida
-- Retrospectiva só no fim do ano, em páginas para arrastar e com uma imagem para compartilhar
-- Playlists nos dois sentidos: adicionar ou tirar uma música no app muda no YouTube também (ligue em Conta, YouTube Music)
-- Nome do artista nas músicas de playlists do YouTube que apareciam sem ele
+- Segure o dedo em qualquer música: fila, playlist, parecidas, artista, ouvir no Spotify, compartilhar
+- Músicas recomendadas e busca dentro de cada playlist
+- Spotify sem Premium: compartilhe do app do Spotify para o Moonlight, ou traga o arquivo com todos os seus dados

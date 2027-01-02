@@ -73,6 +73,7 @@ fun PlayerScreen(navController: NavController) {
         onDispose { bars.isAppearanceLightStatusBars = !appDark }
     }
     val scroll = rememberScrollState()
+    val hold = com.moonlight.android.ui.components.LocalHold.current
     var adding by remember { mutableStateOf(false) }
     if (adding) AddToPlaylistSheet(s.title, s.artist, s.uri, s.albumArtUri) { adding = false }
 
@@ -84,6 +85,7 @@ fun PlayerScreen(navController: NavController) {
                 Hero(vm, s, look, p, page, scroll, clip,
                     onClose = { navController.popBackStack() }, onAdd = { adding = true },
                     onStyle = { navController.navigate("playerstyle") }, onSound = { navController.navigate("sound") },
+                    onMore = { hold(com.moonlight.android.ui.components.HeldItem(s.title, s.artist, s.albumArtUri, s.uri)) },
                     onArtist = { if (!TrackMeta.isUnknown(s.artist)) navController.openArtist(s.artist) })
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (!s.isRadio && s.title.isNotBlank() && look.style != PlayerStyle.LYRICS) PlayerPanel("Letra", look, p) {
@@ -102,7 +104,7 @@ fun PlayerScreen(navController: NavController) {
 @Composable
 private fun Hero(
     vm: PlaybackViewModel, s: PlaybackState, look: PlayerLook, p: PlayerPalette, page: Dp, scroll: ScrollState, clip: com.moonlight.android.data.online.Clip?,
-    onClose: () -> Unit, onAdd: () -> Unit, onStyle: () -> Unit, onSound: () -> Unit, onArtist: () -> Unit
+    onClose: () -> Unit, onAdd: () -> Unit, onStyle: () -> Unit, onSound: () -> Unit, onMore: () -> Unit, onArtist: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -126,6 +128,7 @@ private fun Hero(
                 TopButton(Icons.Filled.Palette, "Estilo do player", look, p, onStyle)
                 Spacer(Modifier.width(8.dp))
                 TopButton(Icons.Filled.GraphicEq, "Equalizador e transição", look, p, onSound)
+                if (s.uri.isNotBlank() && !s.isRadio) { Spacer(Modifier.width(8.dp)); TopButton(Icons.Filled.MoreVert, "Mais opções", look, p, onMore) }
             }
             val coverMax = page * 0.42f
             if (clip != null) Spacer(Modifier.height(page * 0.42f)) else when (look.style) {
