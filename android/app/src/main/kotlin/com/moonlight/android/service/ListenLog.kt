@@ -49,8 +49,16 @@ class ListenLog(private val context: Context, private val player: Player, privat
         }
     }
 
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (playWhenReady && now == null) begin(player.currentMediaItem) }
+
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         now?.let(::save)
+        now = null
+        // Fila que voltou pausada ao abrir o app ainda não é música ouvida.
+        if (player.playWhenReady) begin(mediaItem)
+    }
+
+    private fun begin(mediaItem: MediaItem?) {
         val m = mediaItem?.mediaMetadata
         val title = m?.title?.toString().orEmpty()
         now = if (mediaItem == null || title.isBlank()) null else {

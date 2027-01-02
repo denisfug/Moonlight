@@ -486,6 +486,29 @@ if "[retro]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
         time.sleep(3)
     tap("Compartilhar"); time.sleep(4); shot("9_compartilhar"); note("compartilhar:", texts(10)); raw = adb("logcat", "-d"); note("CRASH " + raw[raw.find("FATAL EXCEPTION"):][:1800] if "FATAL EXCEPTION" in raw else "sem crash"); raise SystemExit
 
+if "[fundo]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
+    # Pausar, sair e voltar: a notificação fica, e a fila, o aleatório e o ponto voltam até com o app morto.
+    adb("root"); time.sleep(4); adb("wait-for-device")
+    def est(w):
+        d = sh("dumpsys", "media_session"); m = re.search(r"state=PlaybackState \{state=(\w+).*?position=(\d+)", d[d.find(PKG):] if PKG in d else ""); n = re.search(PKG + r"/.*?description=([^\n]*)", d, re.S)
+        svc = sh("dumpsys", "activity", "services", PKG + "/com.moonlight.android.service.MoonlightPlaybackService")
+        note(w, "| sessao:", m.groups() if m else "-", n[1][:60] if n else "-", "| primeiro plano:", re.findall(r"isForeground=(\w+)", svc), "| notificacao:", len(re.findall(r"NotificationRecord\(.*?pkg=" + PKG, sh("dumpsys", "notification", "--noredact"))), "| vivo:", sh("pidof", PKG).strip())
+    def fila(w): j = sh("cat", f"/data/data/{PKG}/files/fila.json"); note(w, re.findall(r'"(?:index|shuffle|repeat)":\w+|"order":\[[^]]*\]', j), sh("cat", f"/data/data/{PKG}/shared_prefs/fila.xml").replace("\n", " ")[60:260])
+    def dead(w): raw = adb("logcat", "-d", "-b", "crash"); note(("CRASH " + w + raw[-3000:]) if "FATAL" in raw else w + " ok")
+    def media(k): sh("cmd", "media_session", "dispatch", k)
+    def abrir(): sh("am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); time.sleep(8)
+    install(NEW); adb("logcat", "-b", "all", "-c"); launch(); tap("Depois", tries=1); tap("Música", last=True)
+    if not tap("Aleatório", tries=2): tap("Embaralhar", tries=2)
+    time.sleep(12); shot("1_tocando"); note(texts(20)); est("tocando"); fila("fila")
+    sh("input", "keyevent", 3); time.sleep(8); est("fora do app, tocando"); media("pause"); time.sleep(5); est("pausada 5 s"); fila("fila")
+    sh("am", "start", "-a", "android.settings.SETTINGS"); time.sleep(100); est("pausada 105 s, outro app"); sh("cmd", "statusbar", "expand-notifications"); time.sleep(3); shot("2_notificacao"); sh("cmd", "statusbar", "collapse"); time.sleep(1)
+    media("play"); time.sleep(5); est("tocar pela barra"); media("pause"); time.sleep(3); abrir(); shot("3_voltou"); note(texts(20)); dead("voltar")
+    sh("input", "keyevent", 3); time.sleep(2); fila("antes de morrer"); sh("kill", "-9", sh("pidof", PKG).strip()); time.sleep(3); est("morto pelo sistema"); abrir(); shot("4_depois_de_morto"); note(texts(20)); est("reaberto"); media("play"); time.sleep(5); est("tocar depois de reabrir"); fila("fila"); dead("reabrir")
+    sh("input", "keyevent", 3); time.sleep(3); est("tocando fora")
+    t = re.findall(r"Task\{\w+ #(\d+)[^\n]*" + PKG, sh("dumpsys", "activity", "recents")); note("tarefa", t[:1]); sh("am", "stack", "remove", t[0] if t else 0); time.sleep(4); est("fechado nos recentes"); sh("cmd", "statusbar", "expand-notifications"); time.sleep(3); shot("5_fechado"); sh("cmd", "statusbar", "collapse")
+    abrir(); shot("6_reaberto"); note(texts(20)); est("reaberto depois de fechar"); fila("fila"); dead("fim")
+    subprocess.run(["cp", "/tmp/limpo.apk", OUT + "/app-release.apk"]); raise SystemExit
+
 if "[travar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
     # Som vindo de uma internet ruim: conexão que cai, link que vence no meio e 12 s sem rede.
     import http.server, threading

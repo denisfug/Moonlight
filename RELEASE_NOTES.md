@@ -1,2 +1,2 @@
-- Moonlight na Google TV e em TV Box Android: menu na lateral, tudo pelo controle remoto e player com a capa grande
-- Celular como controle da TV: aponte a câmera para o QR Code, cole as fontes, busque e mande tudo do Moonlight do celular
+- A música pausada continua na barra do celular e só sai quando você fecha o app
+- Ao voltar, o app abre na mesma música, no mesmo ponto, com a mesma fila e o mesmo aleatório

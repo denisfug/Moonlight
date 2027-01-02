@@ -166,7 +166,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             lastIndex = index
             val item = mediaItem ?: return
             _state.value = _state.value.copy(uri = item.mediaId, durationMs = 0, error = null)
-            _position.value = 0
+            // Não é sempre zero: a fila guardada volta no meio da música.
+            _position.value = controller?.currentPosition?.coerceAtLeast(0) ?: 0
             refreshQueue()
         }
         override fun onPlayerError(error: PlaybackException) {

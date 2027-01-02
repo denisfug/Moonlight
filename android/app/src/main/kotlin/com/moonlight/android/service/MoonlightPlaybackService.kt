@@ -31,6 +31,7 @@ import com.moonlight.android.data.MoonlightDatabase
 import com.moonlight.android.data.online.Vibe
 import com.moonlight.android.data.online.OnlineMusic
 import com.moonlight.android.data.online.SteadySource
+import com.moonlight.android.ui.components.isTv
 import com.moonlight.android.ui.viewmodel.toMediaItem
 import com.moonlight.android.ui.MainActivity
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -51,6 +52,10 @@ class MoonlightPlaybackService : MediaSessionService() {
     private lateinit var mediaSession: MediaSession
     private lateinit var fade: FadeEngine
     private lateinit var log: ListenLog
+    private lateinit var memory: QueueMemory
+    /** Pessoa fechou o app: a partir daqui a notificação pode sair. */
+    private var closing = false
+    private val tv by lazy { isTv() }
     // Um pedido que falha aqui nunca pode derrubar a música nem o app.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.w("Moonlight", "serviço", e) })
     private var retries = 0
@@ -71,6 +76,7 @@ class MoonlightPlaybackService : MediaSessionService() {
         fade = FadeEngine(player, LoudnessReader(applicationContext, dataSource()), scope).also { it.start() }
         player.setShuffleOrder(QueueOrder())
         log = ListenLog(applicationContext, player, scope).also { it.start() }
+        memory = QueueMemory(applicationContext, player, scope).also { it.start(); it.restore() }
         scope.launch { AppPrefs(this@MoonlightPlaybackService).autoMix.collect { fade.enabled = it } }
 
         player.addListener(object : Player.Listener {
@@ -122,7 +128,7 @@ class MoonlightPlaybackService : MediaSessionService() {
         // Os botões do app, da notificação e do fone passam por aqui: pausa e volta suaves.
         val gentle = object : androidx.media3.common.ForwardingPlayer(player) {
             override fun pause() = fade.softPause { super.pause() }
-            override fun play() { fade.softPlay(); super.play() }
+            override fun play() { closing = false; if (playbackState == Player.STATE_IDLE && mediaItemCount > 0) prepare(); fade.softPlay(); super.play() }
             override fun setPlayWhenReady(playWhenReady: Boolean) { if (playWhenReady) play() else pause() }
             override fun getPlayWhenReady() = super.getPlayWhenReady() && !fade.hushing
             override fun isPlaying() = super.isPlaying() && !fade.hushing
@@ -228,14 +234,31 @@ class MoonlightPlaybackService : MediaSessionService() {
             .build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession {
+        // App reaberto antes de este serviço terminar de sair: a fila volta do arquivo.
+        if (closing) { closing = false; memory.restore() }
+        return mediaSession
+    }
 
+    /**
+     * Pausada, a música segue na barra do celular: sem isto o Android tira o serviço do
+     * primeiro plano na hora, encerra o app logo depois e a fila some. Na TV nada fica por trás.
+     */
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) =
+        super.onUpdateNotification(session, startInForegroundRequired || (!tv && !closing && player.mediaItemCount > 0))
+
+    /** Fechou o app nos recentes: guarda onde estava, para e tira a notificação. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+        memory.freeze()
+        closing = true
+        player.pause()
+        player.clearMediaItems()
+        stopSelf()
     }
 
     override fun onDestroy() {
         log.stop()
+        memory.freeze()
         scope.cancel()
         fade.release()
         AudioFx.release()
