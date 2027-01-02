@@ -94,6 +94,7 @@ open class MainActivity : ComponentActivity() {
                 val app = @Composable { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     MoonlightApp(introOver)
                     UpdatePrompt()
+                    SendToTv()
                     if (introOver) com.moonlight.android.ui.components.FallNotice()
                     Intro(playing = intro == true && !introOver) { introOver = true }
                 } }
@@ -109,8 +110,15 @@ open class MainActivity : ComponentActivity() {
 
     /** Na TV, sair da tela para a música e solta o player: nada fica rodando por trás. */
     private val playback: com.moonlight.android.ui.viewmodel.PlaybackViewModel by viewModels()
+    override fun onStart() {
+        super.onStart()
+        if (this is TvActivity) {
+            com.moonlight.android.data.TvRemote.onText = { t -> runOnUiThread { com.moonlight.android.ui.viewmodel.SharedText.link.value = true; online.search(t) } }
+            com.moonlight.android.data.TvRemote.resume(this)
+        }
+    }
     override fun onStop() {
-        if (this is TvActivity) playback.pause()
+        if (this is TvActivity) { playback.pause(); com.moonlight.android.data.TvRemote.pause() }
         super.onStop()
     }
     override fun onDestroy() {
@@ -147,6 +155,7 @@ open class MainActivity : ComponentActivity() {
         // "Compartilhar" do Spotify ou do YouTube Music com o Moonlight.
         if (intent?.action == Intent.ACTION_SEND) { intent.getStringExtra(Intent.EXTRA_TEXT)?.let { online.onShared(it) }; return }
         val uri = intent?.data ?: return
+        if (uri.scheme == "moonlight" && uri.host == "tv" && !isTv()) com.moonlight.android.data.TvSend.target.value = com.moonlight.android.data.TvSend.parse(uri.getQueryParameter("h"), uri.getQueryParameter("k"))
         if (uri.scheme == "moonlight" && uri.host == "spotify") online.onSpotifyRedirect(uri)
         // Botão "Install" dos sites de addon. Só preenche o campo; quem confirma é a pessoa.
         if (uri.scheme == "stremio" && !uri.host.isNullOrBlank()) AddonInbox.link.value = uri.toString()
@@ -255,6 +264,7 @@ private fun AppNavHost(navController: androidx.navigation.NavHostController) {
         composable("statsfm") { StatsFmScreen(navController) }
         composable("tv") { TvScreen(navController) }
         composable("downloads") { DownloadsScreen(navController) }
+        composable("connect") { ConnectScreen() }
         composable("store") { StoreScreen(navController, startWithMusic = false) }
         composable("sources") { StoreScreen(navController, startWithMusic = true) }
         composable("account") { AccountHubScreen(navController) }

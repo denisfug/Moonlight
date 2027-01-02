@@ -33,8 +33,8 @@ def rail(text):
         f = focus()
         if f != "NADA ESCOLHIDO" and int(re.findall(r"\d+", f[1])[0]) < 60 and "Conta" in texts(40): break
         key("left")
-    for _ in range(7): key("up")
-    seek(text, "down", 9)
+    for _ in range(8): key("up")
+    seek(text, "down", 10)
     key("ok"); time.sleep(4)
 note(adb("install", "-r", "-g", "/tmp/limpo.apk")); note(sh("cmd", "package", "query-activities", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LEANBACK_LAUNCHER", "--brief")[-300:])
 sh("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LEANBACK_LAUNCHER", "-n", f"{PKG}/com.moonlight.android.ui.TvActivity"); time.sleep(1.5); shot("00_intro"); time.sleep(3); shot("00_intro2"); time.sleep(8)
@@ -53,5 +53,24 @@ for _ in range(3):
 rail("TV ao vivo"); shot("17_tv"); note("tv:", focus(), texts(16))
 rail("Playlists"); shot("18_playlists"); note("playlists:", focus(), texts(12))
 rail("Conta"); shot("19_conta"); note("conta:", focus(), texts(24)); key("down", "down", "down", "down", "down"); shot("20_conta2"); note(focus()); dead("fim")
+start(); rail("Celular"); shot("21_celular"); note("celular:", focus(), texts(20))
+import urllib.request, json
+u = next((re.search(r"http://\S+", n.get("content-desc"))[0] for n in nodes() if "QR Code de" in (n.get("content-desc") or "")), "")
+if u:
+    host, k = re.match(r"http://([^/]+)/\?k=(\w+)", u).groups(); adb("forward", "tcp:9770", "tcp:" + host.split(":")[1])
+    def ask(p, body=None, key_=k, h=host):
+        try: return urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:9770{p}?k={key_}", data=body.encode() if body is not None else None, headers={"Host": h}), timeout=60).read().decode()
+        except Exception as e: return repr(e)
+    # O servidor só atende no endereço da rede; o adb chega por dentro com nc.
+    def inside(p, body, key_=k):
+        b = body.encode(); raw = f"{'POST' if body else 'GET'} {p}?k={key_} HTTP/1.1\r\nHost: {host}\r\nContent-Length: {len(b)}\r\n\r\n".encode() + b
+        open("/tmp/req", "wb").write(raw); adb("push", "/tmp/req", "/data/local/tmp/req"); ip, po = host.split(":")
+        return sh(f"(cat /data/local/tmp/req; sleep {'12' if p != '/tecla' else '2'}) | nc {ip} {po}")[-700:]
+    note("pagina:", len(inside("/", "")), "chave errada:", inside("/tecla", "cima", "x" * 32)[:40])
+    note("fontes:", inside("/fontes", "https://raw.githubusercontent.com/denisfug/Moonlight/moonlight-v34-entertainment/tools/ci/addon/manifest.json\nhttps://nao-existe.exemplo/manifest.json"))
+    note("tudo:", inside("/tudo", json.dumps({"moonlight": 1, "playlists": [{"name": "God is king", "songs": [{"title": "Neemias", "artist": "Os Meireles", "uri": "ytmatch:Neemias%20Os%20Meireles"}]}], "library": "[]", "addons": [], "music": []})))
+    note("antes:", focus()); inside("/tecla", "esquerda"); note("esquerda:", focus()); inside("/tecla", "cima"); note("cima:", focus())
+    inside("/buscar", "neemias os meireles"); time.sleep(6); shot("22_busca_do_celular"); note("buscou:", texts(18)); dead("celular")
+    start(); rail("Playlists"); shot("23_playlists"); note("playlists:", texts(14)); rail("Filmes"); time.sleep(4); note("filmes:", texts(24))
 note("desenho:", [l.strip() for l in sh("dumpsys", "gfxinfo", PKG).splitlines() if "Pipeline" in l or "Total frames" in l], [l for l in sh("dumpsys", "window", "windows").splitlines() if "HARDWARE_ACCEL" in l and "moonlight" in l][:3])
 key("back"); sh("input", "keyevent", "3"); time.sleep(6); note("servicos depois de sair:", [l.strip()[:160] for l in sh("dumpsys", "activity", "services", PKG).splitlines() if "ServiceRecord" in l or "isForeground" in l])

@@ -51,6 +51,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="moonlight" android:host="spotify" />
             </intent-filter>
+            <!-- Botão "mandar tudo" da página que a TV abre no celular -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="moonlight" android:host="tv" />
+            </intent-filter>
             <!-- Compartilhar uma playlist, álbum ou música de outro app -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

@@ -1,0 +1,42 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Moonlight na TV</title>
+<style>
+:root{color-scheme:dark;--paper:#0f1d36;--card:#1a2d51;--ink:#fdf0d5;--soft:#b6c2dc;--yellow:#f9c04e;--navy:#14284b;--blue:#b4c6f5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:20px max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left));max-width:520px;margin:auto}
+h1{font:800 26px/1.1 Georgia,serif;margin:0 0 18px}h2{font-size:19px;margin:30px 0 4px}p{margin:0 0 10px;color:var(--soft)}
+button,textarea,input,a.b{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:12px 16px;width:100%}
+button,a.b{font-weight:700;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;text-align:center;text-decoration:none;display:block}button:active{transform:scale(.95)}
+button:focus-visible,a.b:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.go{background:var(--yellow);color:var(--navy);border-color:var(--navy);margin-top:10px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.pad button{height:78px;padding:0;display:grid;place-items:center}.pad svg{width:30px;height:30px}
+.ok{background:var(--yellow);color:var(--navy);border-color:var(--navy);font-size:20px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}.row button{padding:12px 4px}
+.say{white-space:pre-line;color:var(--ink);margin:10px 0 0;min-height:1.4em}textarea{min-height:92px;resize:vertical}
+</style></head><body>
+<h1>Moonlight na TV</h1>
+<div class="pad">
+<span></span><button data-k="cima" aria-label="Cima"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg></button><span></span>
+<button data-k="esquerda" aria-label="Esquerda"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg></button><button class="ok" data-k="ok">OK</button><button data-k="direita" aria-label="Direita"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg></button>
+<span></span><button data-k="baixo" aria-label="Baixo"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 9l7 7 7-7"/></svg></button><span></span>
+</div>
+<div class="row"><button data-k="voltar">Voltar</button><button data-k="tocar">Tocar</button><button data-k="opcoes">Opções</button></div>
+<h2>Fontes de filmes e séries</h2><p>Cole os links, um por linha.</p>
+<textarea id="f" aria-label="Links das fontes" autocapitalize="off" spellcheck="false"></textarea><button class="go" id="fb">Adicionar na TV</button><p class="say" id="fs" role="status"></p>
+<h2>Trazer tudo do celular</h2><p>Fontes, playlists, favoritos e histórico do Moonlight deste celular.</p>
+<a class="b go" id="all">Abrir o Moonlight e mandar</a>
+<h2>Buscar música na TV</h2><p>Nome, artista ou link de playlist.</p>
+<form id="s"><input id="q" aria-label="Busca" enterkeyhint="search"><button class="go">Buscar</button></form><p class="say" id="ss" role="status"></p>
+<script>
+const k=new URLSearchParams(location.search).get('k')||'';
+const post=async(p,b)=>{const r=await fetch(p+'?k='+k,{method:'POST',body:b});const t=await r.text();if(!r.ok)throw Error(t);return t};
+const gone='A TV não respondeu. Veja se o Moonlight está aberto nela e se os dois estão no mesmo Wi-Fi.';
+let last=Promise.resolve();
+document.querySelectorAll('[data-k]').forEach(b=>{let t;const hit=()=>{navigator.vibrate&&navigator.vibrate(12);last=last.then(()=>post('/tecla',b.dataset.k)).catch(()=>{document.getElementById('fs').textContent=gone})};
+const arrows=b.closest('.pad')&&!b.classList.contains('ok');const stop=()=>clearInterval(t);
+b.addEventListener('pointerdown',()=>{hit();if(arrows){stop();t=setInterval(hit,260)}});['pointerup','pointercancel','pointerleave'].forEach(e=>b.addEventListener(e,stop));
+b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();hit()}});b.addEventListener('contextmenu',e=>e.preventDefault())});
+const say=(id,t)=>document.getElementById(id).textContent=t;
+fb.onclick=async()=>{if(!f.value.trim())return;fb.disabled=true;say('fs','Adicionando...');try{const t=await post('/fontes',f.value);say('fs',t);if(!t.includes('Não'))f.value=''}catch(e){say('fs',gone)}fb.disabled=false};
+s.onsubmit=async e=>{e.preventDefault();if(!q.value.trim())return;q.blur();try{say('ss',await post('/buscar',q.value))}catch(e){say('ss',gone)}};
+all.href='moonlight://tv?h='+encodeURIComponent(location.host)+'&k='+k;
+</script></body></html>

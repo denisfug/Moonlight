@@ -73,7 +73,8 @@ private class Stop(val label: String, val icon: androidx.compose.ui.graphics.vec
 private val stops = listOf(
     Stop("Música", Icons.Filled.MusicNote, "music"), Stop("Buscar", Icons.Filled.Search, "search"),
     Stop("Playlists", Icons.Filled.QueueMusic, "playlists"), Stop("Filmes", Icons.Filled.Movie, "movies"),
-    Stop("Séries", Icons.Filled.Tv, "series"), Stop("TV ao vivo", Icons.Filled.LiveTv, "tv"), Stop("Conta", Icons.Filled.Person, "account")
+    Stop("Séries", Icons.Filled.Tv, "series"), Stop("TV ao vivo", Icons.Filled.LiveTv, "tv"), Stop("Conta", Icons.Filled.Person, "account"),
+    Stop("Celular", Icons.Filled.PhoneAndroid, "connect")
 )
 val tvTabs = stops.map { it.route }.toSet()
 

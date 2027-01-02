@@ -1,1 +1,2 @@
 - Moonlight na Google TV e em TV Box Android: menu na lateral, tudo pelo controle remoto e player com a capa grande
+- Celular como controle da TV: aponte a câmera para o QR Code, cole as fontes, busque e mande tudo do Moonlight do celular

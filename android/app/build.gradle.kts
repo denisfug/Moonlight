@@ -152,6 +152,9 @@ dependencies {
     // Google Sign-In (OAuth oficial — login + escopo youtube.readonly)
     implementation("com.google.android.gms:play-services-auth:21.0.0")
 
+    // QR Code para conectar o celular na TV, Apache-2.0
+    implementation("com.google.zxing:core:3.5.3")
+
     // Image loading
     implementation("io.coil-kt:coil-compose:2.5.0")
 
