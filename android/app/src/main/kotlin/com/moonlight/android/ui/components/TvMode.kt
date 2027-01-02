@@ -69,6 +69,22 @@ fun Modifier.tvHold(onHold: () -> Unit): Modifier = composed {
     }
 }
 
+/** Num campo de texto, cima e baixo saem dele em vez de ficarem presos no cursor. */
+fun Modifier.tvField(): Modifier = composed {
+    if (!LocalTv.current) return@composed this
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    onPreviewKeyEvent { e ->
+        val n = e.nativeKeyEvent
+        val to = when (n.keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> androidx.compose.ui.focus.FocusDirection.Up
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> androidx.compose.ui.focus.FocusDirection.Down
+            else -> return@onPreviewKeyEvent false
+        }
+        if (n.action == android.view.KeyEvent.ACTION_DOWN) focus.moveFocus(to)
+        true
+    }
+}
+
 private class Stop(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val route: String)
 private val stops = listOf(
     Stop("Música", Icons.Filled.MusicNote, "music"), Stop("Buscar", Icons.Filled.Search, "search"),

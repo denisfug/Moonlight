@@ -197,7 +197,7 @@ fun RetroSearch(
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                 focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent
             ),
-            modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.focusRequester(field).onFocusChanged { if (it.isFocused) had = true else if (had) typing = false } else Modifier)
+            modifier = Modifier.fillMaxWidth().then(if (tv) Modifier.tvField().focusRequester(field).onFocusChanged { if (it.isFocused) had = true else if (had) typing = false } else Modifier)
         )
     }
 }

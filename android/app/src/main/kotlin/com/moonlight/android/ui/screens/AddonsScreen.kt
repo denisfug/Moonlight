@@ -19,6 +19,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.moonlight.android.data.addon.AddResult
 import com.moonlight.android.data.addon.Stremio
+import com.moonlight.android.ui.components.tvField
 import com.moonlight.android.ui.components.RetroButton
 import com.moonlight.android.ui.viewmodel.AddonInbox
 import com.moonlight.android.ui.viewmodel.AddonViewModel
@@ -46,7 +47,7 @@ fun AddonsScreen(navController: NavController) {
                     Text("Cole quantos links quiser, um por linha. Vale o link do addon ou a página dele. No site, o botão Install também abre o Moonlight.",
                         style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(
-                        vm.draft, { vm.draft = it }, Modifier.fillMaxWidth(), enabled = !ui.adding,
+                        vm.draft, { vm.draft = it }, Modifier.fillMaxWidth().tvField(), enabled = !ui.adding,
                         label = { Text("Links dos addons") }, minLines = 3, maxLines = 8
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

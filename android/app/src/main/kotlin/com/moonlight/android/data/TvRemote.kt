@@ -2,6 +2,9 @@ package com.moonlight.android.data
 
 import android.app.Instrumentation
 import android.content.Context
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import com.moonlight.android.R
 import com.moonlight.android.data.addon.AddonSourceManager
@@ -132,7 +135,12 @@ object TvRemote {
     private val keys = mapOf("cima" to KeyEvent.KEYCODE_DPAD_UP, "baixo" to KeyEvent.KEYCODE_DPAD_DOWN, "esquerda" to KeyEvent.KEYCODE_DPAD_LEFT, "direita" to KeyEvent.KEYCODE_DPAD_RIGHT,
         "ok" to KeyEvent.KEYCODE_DPAD_CENTER, "voltar" to KeyEvent.KEYCODE_BACK, "opcoes" to KeyEvent.KEYCODE_MENU, "tocar" to KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
     /** Tecla dentro do próprio app; o Android não deixa mandar para outros, e nem precisa. */
-    private fun press(name: String) { keys[name.trim()]?.let { runCatching { Instrumentation().sendKeyDownUpSync(it) } } }
+    private fun press(name: String) { keys[name.trim()]?.let { code ->
+        runCatching {
+            val i = Instrumentation(); val t = SystemClock.uptimeMillis()
+            for (act in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) i.sendKeySync(KeyEvent(t, SystemClock.uptimeMillis(), act, code, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_DPAD))
+        }
+    } }
 }
 
 /** Do lado do celular: manda a cópia do app para a TV que mostrou o QR Code. */
