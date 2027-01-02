@@ -495,9 +495,10 @@ if "[fundo]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
         note(w, "| sessao:", m.groups() if m else "-", n[1][:60] if n else "-", "| primeiro plano:", re.findall(r"isForeground=(\w+)", svc), "| notificacao:", len(re.findall(r"NotificationRecord\(.*?pkg=" + PKG, sh("dumpsys", "notification", "--noredact"))), "| vivo:", sh("pidof", PKG).strip())
     def fila(w): j = sh("cat", f"/data/data/{PKG}/files/fila.json"); note(w, re.findall(r'"(?:index|shuffle|repeat)":\w+|"order":\[[^]]*\]', j), sh("cat", f"/data/data/{PKG}/shared_prefs/fila.xml").replace("\n", " ")[60:260])
     def dead(w): raw = adb("logcat", "-d", "-b", "crash"); note(("CRASH " + w + raw[-3000:]) if "FATAL" in raw else w + " ok")
+    def vidro(v): launch(); tap("Conta", last=True); find("Tema, barra e abertura"); tap("Tema, barra e abertura"); time.sleep(1); find(v); tap(v); back()
     def media(k): sh("cmd", "media_session", "dispatch", k)
     def abrir(): sh("am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); time.sleep(8)
-    install(NEW); adb("logcat", "-b", "all", "-c"); launch(); tap("Depois", tries=1); tap("Música", last=True)
+    install(NEW); adb("logcat", "-b", "all", "-c"); launch(); tap("Depois", tries=1); vidro("Desfocada"); tap("Música", last=True)
     if not tap("Aleatório", tries=2): tap("Embaralhar", tries=2)
     time.sleep(12); shot("1_tocando"); note(texts(20)); est("tocando"); fila("fila")
     sh("input", "keyevent", 3); time.sleep(8); est("fora do app, tocando"); media("pause"); time.sleep(5); est("pausada 5 s"); fila("fila")
@@ -508,6 +509,7 @@ if "[fundo]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_outp
     t = re.findall(r"Task\{\w+ #(\d+)[^\n]*" + PKG, sh("dumpsys", "activity", "recents")); note("tarefa", t[:1]); sh("am", "stack", "remove", t[0] if t else 0); time.sleep(4); est("fechado nos recentes"); sh("cmd", "statusbar", "expand-notifications"); time.sleep(3); shot("5_fechado"); sh("cmd", "statusbar", "collapse")
     sh("am", "start", "-n", f"{PKG}/com.moonlight.android.ui.MainActivity"); time.sleep(3); shot("6a_reaberto_3s"); time.sleep(5); shot("6_reaberto"); note(texts(20)); tap("Conta", last=True); time.sleep(2); shot("7_conta"); tap("Música", last=True); time.sleep(3); shot("8_musica"); est("reaberto depois de fechar"); fila("fila"); dead("fim")
     sh("input", "keyevent", 3); sh("am", "force-stop", PKG); time.sleep(2); abrir(); shot("9_do_zero"); note(texts(20)); dead("do zero")
+    vidro("Líquida"); sh("input", "keyevent", 3); sh("am", "force-stop", PKG); time.sleep(2); abrir(); shot("9b_liquida"); t = re.findall(r"Task\{\w+ #(\d+)[^\n]*" + PKG, sh("dumpsys", "activity", "recents")); sh("am", "stack", "remove", t[0] if t else 0); time.sleep(3); abrir(); shot("9c_liquida"); dead("liquida")
     subprocess.run(["cp", "/tmp/limpo.apk", OUT + "/app-release.apk"]); raise SystemExit
 
 if "[travar]" in subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True).stdout:
