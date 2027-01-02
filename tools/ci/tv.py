@@ -1,6 +1,6 @@
 """Anda pelo app numa Android TV só com as teclas do controle."""
 import os, re, subprocess, time, xml.etree.ElementTree as ET
-OUT = "/tmp/out"; os.makedirs(OUT, exist_ok=True); PKG = "com.moonlight.android"; log = open(f"{OUT}/steps.txt", "w")
+OUT = "/tmp/out"; os.makedirs(OUT, exist_ok=True); PKG = "com.moonlight.android.debug"; log = open(f"{OUT}/steps.txt", "w")
 def adb(*a, **k): return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=90, **k).stdout
 def sh(*a): return adb("shell", *a)
 def note(*a): print(*a, flush=True); print(*a, file=log, flush=True)
@@ -35,7 +35,7 @@ def rail(text):
     if not seek(text, "down", 8): seek(text, "up", 8)
     key("ok"); time.sleep(4)
 note(adb("install", "-r", "-g", "/tmp/limpo.apk")); note(sh("cmd", "package", "query-activities", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LEANBACK_LAUNCHER", "--brief")[-300:])
-sh("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LEANBACK_LAUNCHER", "-n", f"{PKG}/.ui.MainActivity"); time.sleep(1.5); shot("00_intro"); time.sleep(3); shot("00_intro2"); time.sleep(8)
+sh("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LEANBACK_LAUNCHER", "-n", f"{PKG}/com.moonlight.android.ui.TvActivity"); time.sleep(1.5); shot("00_intro"); time.sleep(3); shot("00_intro2"); time.sleep(8)
 shot("01_musica"); note("abriu em:", focus(), texts()); dead("abrir")
 key("down", "down"); shot("02_desce"); note(focus())
 rail("Buscar"); note("buscar:", focus()); shot("03_buscar"); seek("link de playlist", "down", 4); key("ok"); time.sleep(3); shot("04_teclado"); sh("input", "text", "oceano%sdjavan"); sh("input", "keyevent", "66"); time.sleep(9); shot("05_resultado"); note("resultado:", focus(), texts(16)); dead("busca")
@@ -47,3 +47,5 @@ time.sleep(2); key("back"); time.sleep(2)
 rail("TV ao vivo"); shot("17_tv"); note("tv:", focus(), texts(16))
 rail("Playlists"); shot("18_playlists"); note("playlists:", focus(), texts(12))
 rail("Conta"); shot("19_conta"); note("conta:", focus(), texts(24)); key("down", "down", "down", "down", "down"); shot("20_conta2"); note(focus()); dead("fim")
+note("desenho:", [l.strip() for l in sh("dumpsys", "gfxinfo", PKG).splitlines() if "Pipeline" in l or "Total frames" in l], [l for l in sh("dumpsys", "window", "windows").splitlines() if "HARDWARE_ACCEL" in l and "moonlight" in l][:3])
+key("back"); sh("input", "keyevent", "3"); time.sleep(6); note("servicos depois de sair:", [l.strip()[:160] for l in sh("dumpsys", "activity", "services", PKG).splitlines() if "ServiceRecord" in l or "isForeground" in l])

@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,11 +51,11 @@ fun TvPlayerScreen(navController: NavController) {
     var queue by remember { mutableStateOf(false) }
     val play = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(200); runCatching { play.requestFocus() } }
-    val tone = lerp(mood.color, Night, 0.45f)
+    val tone = lerp(mood.color, Night, 0.62f)
     // Letra e fila usam as cores do player; aqui o fundo é sempre escuro.
     val p = playerPalette(PlayerLook.of(PlayerStyle.GLASS), mood.color, LocalRetro.current).copy(ink = Cream, soft = Cream.copy(alpha = 0.7f), panel = Color.White.copy(alpha = 0.1f))
     CompositionLocalProvider(LocalContentColor provides Cream) {
-        Row(Modifier.fillMaxSize().background(Night).background(Brush.linearGradient(listOf(tone, Night))).padding(horizontal = 44.dp, vertical = 30.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+        Row(Modifier.fillMaxSize().background(tone).padding(horizontal = 44.dp, vertical = 30.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
             Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                 Cover(s.albumArtUri, s.title, Modifier.size(232.dp).clip(RoundedCornerShape(18.dp)), LARGE)
                 Spacer(Modifier.height(16.dp))
@@ -93,7 +92,9 @@ private fun Key(icon: ImageVector, label: String, on: Boolean = false, onClick: 
 /** Com a barra escolhida, esquerda e direita andam 10 segundos. */
 @Composable
 private fun Seek(vm: PlaybackViewModel, s: PlaybackState) {
-    val now by vm.position.collectAsStateWithLifecycle()
+    // Um desenho por segundo basta, e a tela inteira é redesenhada pelo processador.
+    val at = vm.position.collectAsStateWithLifecycle()
+    val now by remember { derivedStateOf { at.value / 1000 * 1000 } }
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     Column(

@@ -1,5 +1,6 @@
 package com.moonlight.android.data
 
+import com.moonlight.android.ui.components.isTv
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
@@ -149,7 +150,7 @@ object FilmFolder {
 
     /** Copia mesmo com a tela apagada, logo que o download termina. */
     fun schedule(c: Context) {
-        if (!works) return
+        if (!works || c.isTv()) return
         val js = c.getSystemService(JobScheduler::class.java) ?: return
         fun job() = JobInfo.Builder(FolderJob.ID, ComponentName(c, FolderJob::class.java))
         if (Build.VERSION.SDK_INT >= 31 && runCatching { js.schedule(job().setExpedited(true).build()) }.getOrNull() == JobScheduler.RESULT_SUCCESS) return

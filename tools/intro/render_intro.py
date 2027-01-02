@@ -2,6 +2,7 @@
 """Desenha a abertura do Moonlight a partir da arte da logo.
    python3 render_intro.py saida.mp4 [audio.wav]      vídeo inteiro
    python3 render_intro.py folha.png --sheet          quadros para conferir
+   --wide                                             deitado, 1280x720, para a TV
 Roteiro (tempo do vídeo-modelo, tocado 1,3x): estrela risca a lua, lua se enche,
 foguete dá a volta, POW, logo cai no lugar, letras e frase."""
 import sys, math, random, subprocess, pathlib
@@ -133,6 +134,11 @@ rnd = random.Random(11)
 SKY = [(rnd.uniform(30, W - 30), rnd.uniform(60, H - 60), rnd.uniform(6, 26), rnd.uniform(0, 1.1), rnd.choice([CREAM, YEL, PINK, PERI])) for _ in range(46)]
 SKY = [s for i, s in enumerate(SKY) if not (60 < s[0] < W - 60 and 430 < s[1] < 1190) and all(math.hypot(s[0] - o[0], s[1] - o[1]) > 75 for o in SKY[:i])]
 CX, CY, S = W / 2, 800, .66
+WIDE = '--wide' in sys.argv; VW, VH, VK, VY = (1280, 720, .6, 965) if WIDE else (W, H, 1, H / 2)
+if WIDE:      # a tela deitada mostra mais céu dos lados
+    for _ in range(60):
+        x, y = rnd.uniform(-600, W + 600), rnd.uniform(390, 1540); r = rnd.uniform(8, 30)
+        if not -40 < x < W + 40 and all(math.hypot(x - o[0], y - o[1]) > 110 for o in SKY): SKY.append((x, y, r, rnd.uniform(0, 1.1), rnd.choice([CREAM, YEL, PINK, PERI])))
 SWIRL = [(90, 330, 120, 2.2, .4), (790, 1480, 150, 2.4, 2), (800, 240, 80, 2, 3.4), (60, 1560, 100, 2.1, 5)]
 def art(c, k=1., kx=1., ky=1., dy=0): c.translate(CX, CY + dy); c.scale(S * k * kx, S * k * ky); c.translate(-627, -627)
 SLAB = skia.Typeface.MakeFromFile(str(FONT / 'alfa_slab_one.ttf')); BOLD = skia.Typeface.MakeFromFile(str(FONT / 'outfit_bold.ttf'))
@@ -167,7 +173,7 @@ def logo(c, t, q):
     c.drawPath(spiky(CX, CY, 760 * spring(t, 3.62, .7), 14, .74, t * .1), P(0xFBE7BF))
     for x, y, r, n, rot in SWIRL: c.drawPath(spiral(x, y, r, n, rot + t * .25, q), P(0xF3D9A4, 13))
     for i, (x, y, r, a, col) in enumerate(SKY):
-        if 1200 < y < 1560: continue
+        if 1200 < y < 1560 and 0 < x < W: continue
         k = spring(t, 3.75 + a * .5, .5) * (1 + .15 * math.sin(t * 5 + x))
         if r > 13: star4(c, x, y, r * k * 1.5, (YEL, PINK, PERI)[i % 3], NAVY, 5)
         else: c.drawCircle(x, y, max(0, r * k * .6), P(NAVY))
@@ -210,14 +216,14 @@ def frame(c, t):
             if u > 0: c.drawPath(spiky(CX, CY, 3000 * u * k, 13, .66, t), P(col))
     else: day(c, t)
 def main():
-    out = sys.argv[1]; surf = skia.Surface(W, H); c = surf.getCanvas(); n = int(END / RATE * FPS)
+    out = sys.argv[1]; surf = skia.Surface(VW, VH); c = surf.getCanvas(); c.translate(VW / 2, VH / 2); c.scale(VK, VK); c.translate(-CX, -VY); n = int(END / RATE * FPS)
     grab = lambda: surf.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)[..., :3]
     if '--sheet' in sys.argv:
         ts = [.3, .8, 1.35, 1.6, 1.8, 2.1, 2.6, 3.05, 3.3, 3.45, 3.55, 3.63, 3.72, 3.9, 4.15, 4.5, 5.8, 6.2]; im = []
-        for t in ts: frame(c, t); im.append(cv2.resize(grab(), (288, 640), interpolation=cv2.INTER_AREA))
+        for t in ts: frame(c, t); im.append(cv2.resize(grab(), (426, 240) if WIDE else (288, 640), interpolation=cv2.INTER_AREA))
         cv2.imwrite(out, np.vstack([np.hstack(im[i:i + 6]) for i in range(0, 18, 6)])[..., ::-1]); return
     aud = [a for a in sys.argv[2:] if not a.startswith('--')]
-    cmd = ['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-']
+    cmd = ['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{VW}x{VH}', '-r', str(FPS), '-i', '-']
     if aud: cmd += ['-i', aud[0], '-map', '0:v', '-map', '1:a', '-c:a', 'aac', '-b:a', '128k']
     cmd += ['-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
             '-c:v', 'libx264', '-profile:v', 'main', '-crf', '20', '-preset', 'slow', '-movflags', '+faststart', '-t', f'{n / FPS}', out]

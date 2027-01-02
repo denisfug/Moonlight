@@ -10,12 +10,16 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -60,12 +64,13 @@ fun Intro(playing: Boolean, onDone: () -> Unit) {
     var firstFrame by remember { mutableStateOf(false) }
     var day by remember { mutableStateOf(false) }
     val done by rememberUpdatedState(onDone)
+    val tv = LocalTv.current
     val player = remember {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context, videoRenderers(context)).build().apply {
             val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             volume = if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL && !audio.isMusicActive) 0.7f else 0f
             videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
-            setMediaItem(MediaItem.fromUri(RawResourceDataSource.buildRawResourceUri(R.raw.intro)))
+            setMediaItem(MediaItem.fromUri(RawResourceDataSource.buildRawResourceUri(if (tv) R.raw.intro_tv else R.raw.intro)))
             prepare()
         }
     }
@@ -82,17 +87,20 @@ fun Intro(playing: Boolean, onDone: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { done() }
     LaunchedEffect(Unit) { delay(9_000); done() }      // nunca prende a pessoa aqui
     LaunchedEffect(firstFrame) { while (firstFrame && !day) { day = player.currentPosition >= DAWN_MS; delay(30) } }
+    val here = remember { FocusRequester() }
+    if (tv) LaunchedEffect(Unit) { repeat(8) { runCatching { here.requestFocus() }; delay(250) } }
     val sides by animateColorAsState(if (day) Cream else Navy, tween(90), label = "fundo")
 
     BoxWithConstraints(
         Modifier.fillMaxSize().clipToBounds().background(sides)
             .semantics { contentDescription = "Pular abertura" }
+            .then(if (tv) Modifier.focusRequester(here).onKeyEvent { if (it.nativeKeyEvent.action == android.view.KeyEvent.ACTION_UP) done(); true }.focusable() else Modifier)
             .clickable(remember { MutableInteractionSource() }, null) { done() },
         contentAlignment = Alignment.Center
     ) {
         // Em pé ocupa a tela toda, cortando o que sobra; deitado ou no tablet mostra inteiro.
         val fill = maxWidth / maxHeight in RATIO..0.65f
-        val size = if (fill) Modifier.requiredSize(maxWidth, maxWidth / RATIO) else Modifier.requiredSize(maxHeight * RATIO, maxHeight)
+        val size = if (tv) Modifier.fillMaxSize() else if (fill) Modifier.requiredSize(maxWidth, maxWidth / RATIO) else Modifier.requiredSize(maxHeight * RATIO, maxHeight)
         AndroidView({ SurfaceView(it).also(player::setVideoSurfaceView) }, size)
         if (!firstFrame) Box(Modifier.fillMaxSize().background(Navy))
     }

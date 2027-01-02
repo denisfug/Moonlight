@@ -334,7 +334,8 @@ fun YouTubeScreen(navController: NavController) {
             RetroButton("Ir para a busca", { navController.navigate("search") }, Modifier.fillMaxWidth(), Icons.Filled.Search)
         }
         Panel("Playlist por link", "Vale para playlists públicas ou não listadas.") { LinkImporter("music.youtube.com/playlist?list=...") }
-        Panel("Conta Google", "Só é necessária para trazer playlists privadas.") {
+        if (LocalTv.current) Panel("Playlists da sua conta", "Aqui na TV não tem login do Google. Deixe a playlist como não listada e cole o link dela acima.") { }
+        else Panel("Conta Google", "Só é necessária para trazer playlists privadas.") {
             when (val l = link) {
                 is GoogleLinkState.Connected -> {
                     Text(l.email, style = MaterialTheme.typography.titleMedium)
@@ -411,6 +412,7 @@ fun SpotifyScreen(navController: NavController) {
     Page("Spotify", navController) {
         MessageCard()
         val zip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) vm.importSpotifyData(it) }
+        if (!LocalTv.current) {
         Panel("Direto do app do Spotify", "Numa playlist, álbum ou música, toque em Compartilhar, depois em Mais, e escolha o Moonlight. A playlist precisa ser pública.") { }
         Panel("Trazer tudo, sem Premium", "Playlists privadas, curtidas e o que você ouviu no último ano. Conta também no seu gosto e na retrospectiva.") {
             Steps(
@@ -420,6 +422,7 @@ fun SpotifyScreen(navController: NavController) {
             )
             RetroButton("Abrir a página do Spotify", { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.spotify.com/account/privacy/"))) } }, Modifier.fillMaxWidth(), Icons.Filled.OpenInNew, Periwinkle)
             RetroButton("Escolher o arquivo", { zip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }, Modifier.fillMaxWidth(), Icons.Filled.FolderOpen, enabled = !busy)
+        }
         }
         Panel("Playlist por link", "Sem login. Cole o link de uma playlist ou álbum público e toque em importar.") { LinkImporter("open.spotify.com/playlist/...") }
         if (acc.connected) {

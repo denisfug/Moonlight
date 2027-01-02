@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -58,20 +59,21 @@ import com.moonlight.android.ui.viewmodel.PrefsViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     private val online: OnlineViewModel by viewModels()
     private val prefs: PrefsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val tv = isTv()
+        if (tv && this !is TvActivity) { startActivity(Intent(intent).setClass(this, TvActivity::class.java)); finish(); return }
         enableEdgeToEdge()
         if (savedInstanceState == null) handleLink(intent)
         // A abertura toca quando o app é aberto do zero, não ao voltar para ele nem vindo de um link.
         val coldStart = savedInstanceState == null && !opened && intent.data == null && intent.action != Intent.ACTION_SEND
         opened = true
-        val tv = isTv()
-        watchFrames()
-        setContent {
+        if (!tv) watchFrames()
+        setContent(if (tv) stillComposition() else null) {
             val mode by prefs.theme.collectAsStateWithLifecycle()
             val dark = when (mode) {
                 ThemeMode.DARK -> true
@@ -98,6 +100,22 @@ class MainActivity : ComponentActivity() {
                 if (tv) com.moonlight.android.ui.components.TvMode(app) else app()
             }
         }
+    }
+
+    /** Na TV nada se anima: cada quadro é desenhado pelo processador. */
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    private fun stillComposition() = window.decorView.createLifecycleAwareWindowRecomposer(
+        object : androidx.compose.ui.MotionDurationScale { override val scaleFactor = 0f }, lifecycle)
+
+    /** Na TV, sair da tela para a música e solta o player: nada fica rodando por trás. */
+    private val playback: com.moonlight.android.ui.viewmodel.PlaybackViewModel by viewModels()
+    override fun onStop() {
+        if (this is TvActivity) playback.pause()
+        super.onStop()
+    }
+    override fun onDestroy() {
+        if (this is TvActivity && isFinishing) stopService(Intent(this, com.moonlight.android.service.MoonlightPlaybackService::class.java))
+        super.onDestroy()
     }
 
     private companion object { var opened = false }

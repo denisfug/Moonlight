@@ -120,6 +120,9 @@ fun VideoPlayerScreen(
 ) {
     val context = LocalContext.current
     val application = context.applicationContext as Application
+    val tv = com.moonlight.android.ui.components.LocalTv.current
+    // Saiu para outro app da TV: solta o decodificador e a superfície na hora.
+    if (tv) androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { onBack() }
     // videoId: identifica o progresso de forma única por episódio/filme (vazio = filme).
     val videoId = if (episode > 0) "s${season}e$episode" else ""
     val vm: VideoPlayerStateViewModel = viewModel(
@@ -151,7 +154,7 @@ fun VideoPlayerScreen(
             .setDataSourceFactory(
                 if (saved != null) com.moonlight.android.data.Films.reader(context, target?.requestHeaders.orEmpty())
                 else androidx.media3.datasource.DefaultDataSource.Factory(context, http))
-        ExoPlayer.Builder(context).setMediaSourceFactory(sources).build().apply {
+        ExoPlayer.Builder(context, com.moonlight.android.ui.components.videoRenderers(context)).setMediaSourceFactory(sources).build().apply {
             setMediaItem(saved?.toMediaItem() ?: MediaItem.fromUri(file ?: target?.url ?: streamUrl))
             addListener(object : androidx.media3.common.Player.Listener {
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) { failed = true }
@@ -167,7 +170,7 @@ fun VideoPlayerScreen(
     var sheet by remember { mutableStateOf(false) }
     var casting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val cast = remember { runCatching { CastPlayer(CastContext.getSharedInstance(context.applicationContext)) }.getOrNull() }
+    val cast = remember { if (tv) null else runCatching { CastPlayer(CastContext.getSharedInstance(context.applicationContext)) }.getOrNull() }
     val now: Player = if (casting && cast != null) cast else exoPlayer
     DisposableEffect(cast) {
         cast?.setSessionAvailabilityListener(object : SessionAvailabilityListener {
@@ -216,7 +219,6 @@ fun VideoPlayerScreen(
     }
 
     var controls by remember { mutableStateOf(true) }
-    val tv = com.moonlight.android.ui.components.LocalTv.current
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -227,7 +229,7 @@ fun VideoPlayerScreen(
                 view.apply {
                     useController = true
                     // O controle remoto fala direto com o player: OK mostra os botões, setas andam.
-                    if (tv) { isFocusable = true; isFocusableInTouchMode = true; post { requestFocus() } }
+                    if (tv) { setControllerAnimationEnabled(false); isFocusable = true; isFocusableInTouchMode = true; post { requestFocus() } }
                     setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> controls = v == android.view.View.VISIBLE })
                 }
             },
