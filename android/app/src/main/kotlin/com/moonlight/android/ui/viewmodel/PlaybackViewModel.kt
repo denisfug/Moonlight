@@ -88,6 +88,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Música que voltou pausada ainda não foi carregada: a duração vem da anotada. */
+    private fun length(c: MediaController): Long =
+        if (c.playbackState != Player.STATE_IDLE) c.duration.coerceAtLeast(0)
+        else com.moonlight.android.service.QueueMemory.length(getApplication(), c.currentMediaItem?.mediaId.orEmpty())
+
     private var cleared = false
     private var tries = 0
     private fun connectController() {
@@ -112,7 +117,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
                     albumArtUri = m.artworkUri?.toString(),
                     uri = c.currentMediaItem?.mediaId ?: "",
                     isPlaying = c.isPlaying,
-                    durationMs = c.duration.coerceAtLeast(0)
+                    durationMs = length(c)
                 )
                 _position.value = c.currentPosition
                 refreshQueue()
@@ -165,7 +170,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             queued = if (index == lastIndex + 1) (queued - 1).coerceAtLeast(0) else 0
             lastIndex = index
             val item = mediaItem ?: return
-            _state.value = _state.value.copy(uri = item.mediaId, durationMs = 0, error = null)
+            _state.value = _state.value.copy(uri = item.mediaId, durationMs = controller?.let(::length) ?: 0, error = null)
             // Não é sempre zero: a fila guardada volta no meio da música.
             _position.value = controller?.currentPosition?.coerceAtLeast(0) ?: 0
             refreshQueue()

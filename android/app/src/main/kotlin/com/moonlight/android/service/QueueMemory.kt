@@ -47,7 +47,10 @@ class QueueMemory(context: Context, private val player: ExoPlayer, private val s
 
     private fun saveSpot() {
         val id = player.currentMediaItem?.mediaId ?: return
-        if (!frozen && ready) spot.edit().putString("id", id).putLong("pos", if (player.isCurrentMediaItemLive) 0 else player.currentPosition).apply()
+        if (frozen || !ready) return
+        // Ainda sem carregar, a duração é desconhecida: vale a que já estava anotada.
+        val length = player.duration.takeIf { it > 0 && !player.isCurrentMediaItemLive } ?: if (spot.getString("id", "") == id) spot.getLong("dur", 0) else 0
+        spot.edit().putLong("dur", length).putString("id", id).putLong("pos", if (player.isCurrentMediaItemLive) 0 else player.currentPosition).apply()
     }
 
     private fun later() {
@@ -115,6 +118,10 @@ class QueueMemory(context: Context, private val player: ExoPlayer, private val s
 
     companion object {
         private const val MAX = 800
+
+        /** Duração anotada da música que voltou pausada, para a barra já aparecer no lugar certo. */
+        fun length(context: Context, id: String): Long =
+            context.getSharedPreferences("fila", Context.MODE_PRIVATE).let { if (it.getString("id", "") == id) it.getLong("dur", 0) else 0 }
 
         /**
          * Parte da fila que vale guardar, a partir da [order] em que ela toca: um pouco do que já
