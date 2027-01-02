@@ -1,0 +1,33 @@
+tela Physical size: 1080x2400
+midia: 0 Row: 0 title=Cometa - Rastro, duration=40046, is_music=1
+Row: 1 title=Coldplay - Primeira Volta (Lyrics), duration=60029, is_music=1
+Row: 2 title=Coldplay - Segunda Volta, duration=62041, is_music=1 ['Coldplay - Primeira Volta (Lyrics).mp3', 'Coldplay - Segunda Volta.mp3', 'Cometa - Rastro.mp3', '']
+android/app/build/outputs/apk/release/app-release.apk ['Success']
+['Primeira Volta', 'Coldplay', '0:17', '1:00', 'Letra, fila e artista']
+tocando | sessao: ('PLAYING', '17779') Primeira Volta, null, null | primeiro plano: ['true'] | notificacao: 1 | vivo: 5526
+fila ['"index":0', '"order":[0,2,1]', '"shuffle":true', '"repeat":0'] p>     <long name="dur" value="60029" />     <long name="pos" value="15231" />     <string name="id">content://media/external/audio/media/1000000017</string> </map> 
+fora do app, tocando | sessao: ('PLAYING', '26542') Primeira Volta, null, null | primeiro plano: ['true'] | notificacao: 1 | vivo: 5526
+pausada 5 s | sessao: ('PAUSED', '29825') Primeira Volta, null, null | primeiro plano: ['true'] | notificacao: 1 | vivo: 5526
+fila ['"index":0', '"order":[0,2,1]', '"shuffle":true', '"repeat":0'] p>     <long name="dur" value="60029" />     <long name="pos" value="29825" />     <string name="id">content://media/external/audio/media/1000000017</string> </map> 
+pausada 105 s, outro app | sessao: ('PAUSED', '29825') Primeira Volta, null, null | primeiro plano: ['true'] | notificacao: 1 | vivo: 5526
+tocar pela barra | sessao: ('PLAYING', '32934') Primeira Volta, null, null | primeiro plano: ['true'] | notificacao: 1 | vivo: 5526
+['Primeira Volta', 'Coldplay', '0:35', '1:00', 'Letra, fila e artista']
+voltar ok
+antes de morrer ['"index":0', '"order":[0,2,1]', '"shuffle":true', '"repeat":0'] p>     <long name="dur" value="60029" />     <long name="pos" value="35478" />     <string name="id">content://media/external/audio/media/1000000017</string> </map> 
+morto pelo sistema | sessao: ('ERROR', '0') null, null, null | primeiro plano: ['true'] | notificacao: 1 | vivo: 6961
+['Primeira Volta', 'Coldplay', '0:35', '1:00', 'Letra, fila e artista']
+reaberto | sessao: ('ERROR', '0') null, null, null | primeiro plano: ['true'] | notificacao: 1 | vivo: 6961
+tocar depois de reabrir | sessao: ('PLAYING', '38722') Primeira Volta, null, null | primeiro plano: ['true'] | notificacao: 1 | vivo: 6961
+fila ['"index":0', '"order":[0,2,1]', '"shuffle":true', '"repeat":0'] p>     <long name="dur" value="60029" />     <long name="pos" value="35478" />     <string name="id">content://media/external/audio/media/1000000017</string> </map> 
+reabrir ok
+tocando fora | sessao: ('PLAYING', '41723') Primeira Volta, null, null | primeiro plano: ['true'] | notificacao: 1 | vivo: 6961
+tarefa ['9']
+fechado nos recentes | sessao: - - | primeiro plano: [] | notificacao: 0 | vivo: 6961
+['Música', '3 músicas no aparelho', 'Título, artista ou álbum', 'Tocar tudo', 'Aleatório', 'Playlists', 'Para você', 'Sua retrospectiva de 2026', 'Veja o que você mais ouviu', 'Tocadas há pouco', 'Limpar', 'Última', 'Primeira Volta', 'Coldplay', 'Primeira Volta', 'Coldplay', 'Música', 'Buscar', 'Filmes', 'Séries']
+reaberto depois de fechar | sessao: ('ERROR', '0') null, null, null | primeiro plano: [] | notificacao: 0 | vivo: 6961
+fila ['"index":0', '"order":[0,2,1]', '"shuffle":true', '"repeat":0'] p>     <long name="dur" value="60029" />     <long name="pos" value="43848" />     <string name="id">content://media/external/audio/media/1000000017</string> </map> 
+fim ok
+['Música', '3 músicas no aparelho', 'Título, artista ou álbum', 'Tocar tudo', 'Aleatório', 'Playlists', 'Para você', 'Sua retrospectiva de 2026', 'Veja o que você mais ouviu', 'Tocadas há pouco', 'Limpar', 'Última', 'Primeira Volta', 'Coldplay', 'Primeira Volta', 'Coldplay', 'Música', 'Buscar', 'Filmes', 'Séries']
+do zero ok
+['Conta', 'Do seu jeito', 'Aparência', 'Tema, barra e abertura', 'Claro · barra líquida', 'Estilo do player']
+liquida ok
