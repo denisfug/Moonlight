@@ -108,15 +108,17 @@ fun TvRail(route: String?, state: PlaybackState, onTab: (String) -> Unit, onOpen
 /**
  * Sempre há algo escolhido: sem isso o controle parece morto. Vale ao abrir uma tela,
  * quando o conteúdo chega da internet e quando o que estava escolhido some.
- * [watch] falso = outra coisa cuida das teclas (abertura, vídeo).
+ * Trocou de tela ([screen]), a escolha vai para dentro dela. [watch] falso = outra coisa cuida das teclas (abertura, vídeo).
  */
 @Composable
-fun TvFocus(watch: Boolean, modifier: Modifier, rail: @Composable RowScope.() -> Unit, content: @Composable () -> Unit) {
+fun TvFocus(screen: Any?, watch: Boolean, modifier: Modifier, rail: @Composable RowScope.() -> Unit, content: @Composable () -> Unit) {
     val here = remember { FocusRequester() }
     var any by remember { mutableStateOf(false) }
+    var inside by remember { mutableStateOf(false) }
     Row(modifier.onFocusChanged { any = it.hasFocus }) {
         rail()
-        Box(Modifier.weight(1f).fillMaxHeight().focusRequester(here).focusGroup()) { content() }
+        Box(Modifier.weight(1f).fillMaxHeight().onFocusChanged { inside = it.hasFocus }.focusRequester(here).focusGroup()) { content() }
     }
+    LaunchedEffect(screen, watch) { if (watch) { delay(200); repeat(25) { if (inside) return@LaunchedEffect; runCatching { here.requestFocus() }; delay(200) } } }
     LaunchedEffect(watch) { while (watch) { delay(220); if (!any) runCatching { here.requestFocus() } } }
 }

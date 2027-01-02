@@ -31,9 +31,10 @@ def dead(w):
 def rail(text):
     for _ in range(12):
         f = focus()
-        if f != "NADA ESCOLHIDO" and int(re.findall(r"\d+", f[1])[0]) < 60: break
+        if f != "NADA ESCOLHIDO" and int(re.findall(r"\d+", f[1])[0]) < 60 and "Conta" in texts(40): break
         key("left")
-    if not seek(text, "down", 8): seek(text, "up", 8)
+    for _ in range(7): key("up")
+    seek(text, "down", 9)
     key("ok"); time.sleep(4)
 note(adb("install", "-r", "-g", "/tmp/limpo.apk")); note(sh("cmd", "package", "query-activities", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LEANBACK_LAUNCHER", "--brief")[-300:])
 sh("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LEANBACK_LAUNCHER", "-n", f"{PKG}/com.moonlight.android.ui.TvActivity"); time.sleep(1.5); shot("00_intro"); time.sleep(3); shot("00_intro2"); time.sleep(8)

@@ -197,7 +197,7 @@ fun MoonlightApp(ready: Boolean = true) {
             }
         }
         // O menu sai da tela no player; ao abrir outra aba, a escolha passa para o conteúdo.
-        if (tv) TvFocus(ready && route?.startsWith("videoplayer") != true, Modifier.fillMaxSize(), rail = {
+        if (tv) TvFocus(entry?.id, ready && route?.startsWith("videoplayer") != true, Modifier.fillMaxSize(), rail = {
             if (showChrome || route in tvTabs) TvRail(route, playback, toTab) { navController.navigate("player") { launchSingleTop = true } }
         }) { AppNavHost(navController) }
         else Box(Modifier.fillMaxSize()) {
