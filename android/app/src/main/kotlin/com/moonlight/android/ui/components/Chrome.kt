@@ -69,12 +69,16 @@ fun BottomChrome(
     val corner = if (liquid != null) 32.dp else 26.dp
     val shape = RoundedCornerShape(corner)
     val line = if (liquid != null) Color.White.copy(alpha = if (r.dark) 0.22f else 0.65f) else r.ink
+    // O desfoque só se refaz quando algo atrás muda. Com a música pausada e a tela parada ele
+    // ficava sem desenhar na abertura: uma mudança mínima no raio pede o desenho de novo.
+    var nudge by remember { mutableIntStateOf(0) }
+    if (haze != null) LaunchedEffect(state.hasTrack) { for (wait in longArrayOf(300, 700, 1500, 2500)) { kotlinx.coroutines.delay(wait); nudge++ } }
     Column(
         modifier.padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 10.dp).fillMaxWidth()
             .clip(shape)
             .then(
                 if (liquid != null && android.os.Build.VERSION.SDK_INT >= 33) Modifier.liquidGlass(liquid, corner, r.card.copy(alpha = if (r.dark) 0.46f else 0.54f))
-                else if (haze != null) Modifier.hazeChild(haze, shape, HazeStyle(tint = r.glass, blurRadius = 18.dp, noiseFactor = 0f))
+                else if (haze != null) Modifier.hazeChild(haze, shape, HazeStyle(tint = r.glass, blurRadius = if (nudge % 2 == 0) 18.dp else 18.2.dp, noiseFactor = 0f))
                 else Modifier.background(r.card)
             )
             .border(if (liquid != null) 1.dp else 2.dp, line, shape)
