@@ -1,0 +1,70 @@
+Performing Streamed Install
+Success
+
+tch=0x108000 specificIndex=-1 isDefault=true
+    com.google.android.youtube.tv/com.google.android.apps.youtube.tv.activity.ShellActivity
+  Activity #3:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.moonlight.android.debug/com.moonlight.android.ui.TvActivity
+
+abriu em: (['Título, artista ou álbum'], '[422,369][1876,483]') ['Moonlight', 'Música', 'Buscar', 'Playlists', 'Filmes', 'Séries', 'TV ao vivo', 'Conta', 'Celular', 'Música', 'Sua nave sonora', 'Tocar tudo', 'Aleatório', 'Playlists', 'Para você', 'Sua retrospectiva de 2026', 'Veja o que você mais ouviu', 'Suas músicas', 'Atualizar', 'Título, artista ou álbum']
+abrir ok
+(['Playlists'], '[422,659][1135,770]')
+escolhido ao abrir: (['Playlists'], '[422,659][1135,770]')
+buscar: (['Música, artista ou link de playlist'], '[422,369][1876,483]')
+resultado: (['oceano djavan'], '[422,369][1876,483]') ['Moonlight', 'Música', 'Buscar', 'Playlists', 'Filmes', 'Séries', 'TV ao vivo', 'Conta', 'Celular', 'Buscar', 'YouTube Music e suas fontes', 'Ana Carolina', 'Ver artista', 'Djavan', 'Ver artista', 'Oceano']
+busca ok
+menu: (['Pôr na fila'], '[320,420][1600,544]') ['Oceano', 'Djavan', 'Pôr na fila', 'Adicionar à playlist', 'Tocar parecidas', 'Ir para o artista', 'Ouvir no Spotify', 'Abre o app do Spotify. Lá aparece que você está ouvindo']
+(['Tocar parecidas'], '[320,668][1600,792]')
+fechou: (['Oceano', 'Djavan · 4:57'], '[429,655][1885,805]')
+menu ok
+player: (['Carregando'], '[343,870][475,1002]') ['Oceano', 'Djavan', '0:00']
+(['Ver fila'], '[741,884][846,989]')
+fila: ['Oceano', 'Djavan', '0:00', 'A seguir', 'Linha do Equador', 'Djavan', 'Palavras Ao Vento', 'Cássia Eller', 'Como Eu Quero (Ao Vivo No Rio De Janeiro / 2002)', 'Kid Abelha e Edgard Scandurra', 'Monalisa', 'Jorge Vercillo', 'Se...', 'Djavan', 'Onde Anda Você', 'Toquinho e Vinícius de Moraes']
+barra: (['0:00'], '[97,768][978,852]')
+voltou: (['oceano djavan'], '[422,369][1876,483]')
+player ok
+filmes: (['Buscar em Filmes'], '[422,374][1876,488]') ['Moonlight', 'Música', 'Buscar', 'Playlists', 'Filmes', 'Séries', 'TV ao vivo', 'Conta', 'Celular', 'Filmes', 'O que vamos ver hoje?', 'Loja', 'TV ao vivo', 'Baixados', 'Atualizar', 'Clássicos para ver agora', 'Buscar em Filmes']
+(['The Fast And The Furious', 'Cinema livre'], '[734,538][1015,1080]')
+detalhe: (['Assistir'], '[378,312][636,418]') ['The Fast And The Furious', '1955', 'Baixar', 'Favoritar', 'Assistir', "http://imdb.com/title/tt0046969/\nA man wrongly imprisoned for murder (John Ireland) breaks out of jail. He wants to clear his name, but with the police pursuing him, he's forced to take a beautiful young woman, driving a fast sports car, hostage and slip into a cross-border sports car race to try to make it to Mexico before the police get him", 'Direção: John Ireland', 'The Fast And The Furious']
+filmes ok
+opcoes: NADA ESCOLHIDO ['The Fast And The Furious', 'Cinema livre · 480p', 'h.264, 453 MB', 'Cinema livre · 240p', '512Kb MPEG4, 315 MB']
+video: (['Show player controls'], '[0,0][1920,1080]') ['The Fast And The Furious']
+NADA ESCOLHIDO
+video ok
+tv: (['TV Brasil', 'Filmes, jornal e infantil'], '[422,275][1878,424]') ['Moonlight', 'Música', 'Buscar', 'Playlists', 'Filmes', 'Séries', 'TV ao vivo', 'Conta', 'Celular', 'TV ao vivo', 'Passa aqui', 'TV Cultura', 'Desenhos, música e entrevistas', 'Canal Educação', 'Aulas e documentários', 'Canal Gov']
+playlists: (['Nova playlist'], '[1762,843][1885,966]') ['Moonlight', 'Música', 'Buscar', 'Playlists', 'Filmes', 'Séries', 'TV ao vivo', 'Conta', 'Celular', 'Nenhuma playlist ainda', 'Toque em + para criar a primeira', 'Playlists']
+conta: (['Tema, barra e abertura', 'Escuro · barra desfocada'], '[422,488][1876,625]') ['Moonlight', 'Música', 'Buscar', 'Playlists', 'Filmes', 'Séries', 'TV ao vivo', 'Conta', 'Celular', 'Conta', 'Do seu jeito', 'Aparência', 'Tema, barra e abertura', 'Escuro · barra desfocada', 'Estilo do player', 'Moonlight', 'Música', 'YouTube Music', 'Funciona sem login', 'Spotify']
+(['Retrospectiva de 2026', 'O que você mais ouviu'], '[422,943][1876,1080]')
+fim ok
+celular: (['Desconectar e trocar o código'], '[1052,602][1621,708]') ['Moonlight', 'Música', 'Buscar', 'Playlists', 'Filmes', 'Séries', 'TV ao vivo', 'Conta', 'Celular', 'Usar o celular', 'Para colar links de fontes, mandar suas playlists e controlar a TV.', 'Aponte a câmera do celular', 'Os dois precisam estar no mesmo Wi-Fi. Funciona enquanto o Moonlight estiver aberto na TV.', 'Desconectar e trocar o código']
+pagina: 700 chave errada: HTTP/1.1 403 Forbidden
+Content-Type: tex
+fontes: HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Content-Length: 122
+Cache-Control: no-store
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+Connection: close
+
+Teste CI entrou.
+Não entrou: https://nao-existe.exemplo/manifest.json. esse site não existe ou você está sem internet.
+tudo: HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Content-Length: 33
+Cache-Control: no-store
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+Connection: close
+
+Voltaram: playlists 1, músicas 1
+antes: (['Desconectar e trocar o código'], '[1052,602][1621,708]')
+esquerda: (['TV ao vivo'], '[40,589][361,695]')
+cima: (['Séries'], '[40,497][361,603]')
+buscou: ['Moonlight', 'Música', 'Buscar', 'Playlists', 'Filmes', 'Séries', 'TV ao vivo', 'Conta', 'Celular', 'Buscar', 'YouTube Music e suas fontes', 'Os Meireles', 'Ver artista', 'Margem Norte', 'Ver artista', 'Estúdio NT', 'Ver artista', 'Neemias']
+celular ok
+playlists: ['Moonlight', 'Música', 'Buscar', 'Playlists', 'Filmes', 'Séries', 'TV ao vivo', 'Conta', 'Celular', 'God is king', '1 música', 'Playlists']
+filmes: ['Moonlight', 'Música', 'Buscar', 'Playlists', 'Filmes', 'Séries', 'TV ao vivo', 'Conta', 'Celular', 'Filmes', 'O que vamos ver hoje?', 'Continuar', 'Loja', 'TV ao vivo', 'Baixados', 'Atualizar', 'Continuar assistindo', 'Buscar em Filmes']
+desenho: [] []
+servicos depois de sair: ['* ServiceRecord{a66913e u0 com.moonlight.android.debug/com.moonlight.android.service.MoonlightPlaybackService}']
