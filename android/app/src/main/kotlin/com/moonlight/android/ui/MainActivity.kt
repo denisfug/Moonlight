@@ -56,8 +56,6 @@ import com.moonlight.android.ui.theme.MoonlightTheme
 import com.moonlight.android.ui.viewmodel.AddonInbox
 import com.moonlight.android.ui.viewmodel.OnlineViewModel
 import com.moonlight.android.ui.viewmodel.PrefsViewModel
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
 
 open class MainActivity : ComponentActivity() {
     private val online: OnlineViewModel by viewModels()
@@ -182,18 +180,13 @@ fun MoonlightApp(ready: Boolean = true) {
     // Só existe desfoque em tempo real do Android 12 em diante; em aparelho com pouca memória fica desligado.
     val lowRam = (LocalContext.current.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
     val sdk = android.os.Build.VERSION.SDK_INT
-    // Ligado antes de a tela assentar, com a música pausada e nada se mexendo, o desfoque ficava sem
-    // desenhar e a barra aparecia transparente. Até assentar, ela é lisa.
-    var settled by remember { mutableStateOf(false) }
-    LaunchedEffect(ready) { if (ready) { kotlinx.coroutines.delay(600); settled = true } }
     val glass = when {
-        !settled || lowRam || !showChrome || tv -> BarGlass.SOLID
+        lowRam || !showChrome || tv -> BarGlass.SOLID
         wantsGlass == BarGlass.LIQUID && sdk < 33 -> if (sdk >= 31) BarGlass.BLUR else BarGlass.SOLID
         sdk < wantsGlass.minSdk -> BarGlass.SOLID
         else -> wantsGlass
     }
-    val haze = remember(settled) { HazeState() }
-    val liquid = remember { if (sdk >= 33) GlassSource() else null }
+    val behind = remember { if (sdk >= 31) GlassSource() else null }
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val chrome = if (tv) 36.dp else if (showChrome) navInset + 66.dp + 22.dp + (if (playback.hasTrack) 62.dp else 0.dp) else navInset + 16.dp
 
@@ -214,17 +207,13 @@ fun MoonlightApp(ready: Boolean = true) {
             if (showChrome || route in tvTabs) TvRail(route, playback, toTab) { navController.navigate("player") { launchSingleTop = true } }
         }) { AppNavHost(navController) }
         else Box(Modifier.fillMaxSize()) {
-            // O fundo entra no haze junto com o conteúdo, senão o vidro ficaria transparente nas áreas vazias.
+            // O fundo é gravado junto com o conteúdo, senão o vidro ficaria transparente nas áreas vazias.
             Surface(
-                when {
-                    glass == BarGlass.BLUR -> Modifier.fillMaxSize().haze(haze)
-                    glass == BarGlass.LIQUID && sdk >= 33 && liquid != null -> Modifier.fillMaxSize().glassSource(liquid)
-                    else -> Modifier.fillMaxSize()
-                }, color = MaterialTheme.colorScheme.background) {
+                if (glass != BarGlass.SOLID && sdk >= 31 && behind != null) Modifier.fillMaxSize().glassSource(behind) else Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 AppNavHost(navController)
             }
             if (showChrome) BottomChrome(
-                if (glass == BarGlass.BLUR) haze else null, if (glass == BarGlass.LIQUID) liquid else null, route, playback, pbVm.position, Modifier.align(Alignment.BottomCenter),
+                behind.takeIf { glass != BarGlass.SOLID }, glass == BarGlass.LIQUID, route, playback, pbVm.position, Modifier.align(Alignment.BottomCenter),
                 onTab = toTab,
                 onOpenPlayer = { navController.navigate("player") { launchSingleTop = true } },
                 onToggle = { if (playback.error != null) pbVm.retry() else pbVm.togglePause() },

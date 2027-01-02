@@ -38,9 +38,6 @@ import com.moonlight.android.ui.theme.LocalRetro
 import com.moonlight.android.ui.theme.OnColor
 import com.moonlight.android.ui.theme.Yellow
 import com.moonlight.android.ui.viewmodel.PlaybackState
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.hazeChild
 import kotlinx.coroutines.flow.StateFlow
 
 private data class Tab(val label: String, val icon: ImageVector, val route: String)
@@ -59,32 +56,31 @@ val LocalChromeHeight = compositionLocalOf { 0.dp }
 @Composable
 fun ChromeSpacer(extra: Dp = 0.dp) = Spacer(Modifier.height(LocalChromeHeight.current + extra))
 
-/** Barra e mini-player num painel só. [haze] = desfocado, [liquid] = líquido, nenhum dos dois = liso. */
+/** Barra e mini-player num painel só. Com [glass], o que está atrás aparece borrado, ou pela lente se for [liquid]; sem ele, a barra é lisa. */
 @Composable
 fun BottomChrome(
-    haze: HazeState?, liquid: GlassSource?, route: String?, state: PlaybackState, position: StateFlow<Long>, modifier: Modifier = Modifier,
+    glass: GlassSource?, liquid: Boolean, route: String?, state: PlaybackState, position: StateFlow<Long>, modifier: Modifier = Modifier,
     onTab: (String) -> Unit, onOpenPlayer: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit
 ) {
     val r = LocalRetro.current
-    val corner = if (liquid != null) 32.dp else 26.dp
+    val corner = if (liquid) 32.dp else 26.dp
     val shape = RoundedCornerShape(corner)
-    val line = if (liquid != null) Color.White.copy(alpha = if (r.dark) 0.22f else 0.65f) else r.ink
+    val line = if (liquid) Color.White.copy(alpha = if (r.dark) 0.22f else 0.65f) else r.ink
     Column(
         modifier.padding(horizontal = 14.dp).navigationBarsPadding().padding(bottom = 10.dp).fillMaxWidth()
             .clip(shape)
             .then(
-                if (liquid != null && android.os.Build.VERSION.SDK_INT >= 33) Modifier.liquidGlass(liquid, corner, r.card.copy(alpha = if (r.dark) 0.46f else 0.54f))
-                else if (haze != null) Modifier.hazeChild(haze, shape, HazeStyle(tint = r.glass, blurRadius = 18.dp, noiseFactor = 0f))
+                if (glass != null && android.os.Build.VERSION.SDK_INT >= 31) Modifier.glass(glass, corner, if (liquid) r.card.copy(alpha = if (r.dark) 0.46f else 0.54f) else r.glass, liquid)
                 else Modifier.background(r.card)
             )
-            .border(if (liquid != null) 1.dp else 2.dp, line, shape)
+            .border(if (liquid) 1.dp else 2.dp, line, shape)
     ) {
         // Cada parte tem a sua camada: mexer nela não refaz o vidro que está atrás.
         if (state.hasTrack) {
             MiniPlayer(state, position, onOpenPlayer, onToggle, onNext)
-            HorizontalDivider(thickness = if (liquid != null) 1.dp else 2.dp, color = if (liquid != null) r.ink.copy(alpha = 0.16f) else r.ink)
+            HorizontalDivider(thickness = if (liquid) 1.dp else 2.dp, color = if (liquid) r.ink.copy(alpha = 0.16f) else r.ink)
         }
-        TabRow(route, liquid != null || haze != null, onTab)
+        TabRow(route, glass != null, onTab)
     }
 }
 

@@ -28,16 +28,17 @@ import androidx.compose.ui.unit.Dp
  * Vidro líquido. A tela é gravada uma vez num RenderNode; a barra redesenha só o
  * pedaço atrás dela por um shader que funciona como lente: no meio quase não
  * mexe, perto da borda puxa a imagem para dentro, com um fio de cor e um brilho.
+ * Sem a lente (Android 12 ou barra "Desfocada"), o mesmo pedaço só é borrado.
  */
 @Stable
-@RequiresApi(33)
+@RequiresApi(31)
 class GlassSource {
     internal val node = RenderNode("tela")
     internal var origin by mutableStateOf(Offset.Zero)
 }
 
 /** Grava o conteúdo e o desenha normalmente. */
-@RequiresApi(33)
+@RequiresApi(31)
 fun Modifier.glassSource(s: GlassSource): Modifier = this
     .onGloballyPositioned { s.origin = it.positionInRoot() }
     .drawWithContent {
@@ -51,14 +52,14 @@ fun Modifier.glassSource(s: GlassSource): Modifier = this
         drawIntoCanvas { it.nativeCanvas.drawRenderNode(s.node) }
     }
 
-@RequiresApi(33)
-fun Modifier.liquidGlass(s: GlassSource, corner: Dp, tint: Color): Modifier = composed {
-    val lens = remember { RuntimeShader(LENS) }
-    val node = remember { RenderNode("vidro") }
+@RequiresApi(31)
+fun Modifier.glass(s: GlassSource, corner: Dp, tint: Color, liquid: Boolean): Modifier = composed {
+    val lens = remember(liquid) { if (liquid && android.os.Build.VERSION.SDK_INT >= 33) RuntimeShader(LENS) else null }
+    val node = remember(liquid) { RenderNode("vidro") }
     val at = remember { mutableStateOf(Offset.Zero) }
     val outline = remember { Outline() }
     // Montar o efeito custa memória da placa de vídeo: um por tamanho, nunca um por quadro.
-    val made = remember { floatArrayOf(0f, 0f) }
+    val made = remember(liquid) { floatArrayOf(0f, 0f) }
     onGloballyPositioned { at.value = it.positionInRoot() }.drawWithContent {
         val w = size.width.toInt(); val h = size.height.toInt()
         if (w > 0 && h > 0) {
@@ -66,18 +67,19 @@ fun Modifier.liquidGlass(s: GlassSource, corner: Dp, tint: Color): Modifier = co
             val d = at.value - s.origin
             if (made[0] != size.width || made[1] != size.height) {
                 made[0] = size.width; made[1] = size.height
-                lens.setFloatUniform("size", size.width, size.height)
-                lens.setFloatUniform("corner", r)
-                lens.setFloatUniform("rim", r * 0.95f)
-                lens.setFloatUniform("pull", r * 1.15f)
                 node.setPosition(0, 0, w, h)
                 outline.setRoundRect(0, 0, w, h, r)
                 node.setOutline(outline)
                 node.clipToOutline = true
-                node.setRenderEffect(RenderEffect.createChainEffect(
-                    RenderEffect.createRuntimeShaderEffect(lens, "content"),
-                    RenderEffect.createBlurEffect(density * 2.5f, density * 2.5f, Shader.TileMode.CLAMP)
-                ))
+                val soft = density * if (lens != null) 2.5f else 18f
+                val blur = RenderEffect.createBlurEffect(soft, soft, Shader.TileMode.CLAMP)
+                node.setRenderEffect(if (lens != null && android.os.Build.VERSION.SDK_INT >= 33) {
+                    lens.setFloatUniform("size", size.width, size.height)
+                    lens.setFloatUniform("corner", r)
+                    lens.setFloatUniform("rim", r * 0.95f)
+                    lens.setFloatUniform("pull", r * 1.15f)
+                    RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lens, "content"), blur)
+                } else blur)
             }
             val rec = node.beginRecording(w, h)
             try { rec.translate(-d.x, -d.y); rec.drawRenderNode(s.node) } finally { node.endRecording() }
