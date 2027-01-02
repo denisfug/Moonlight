@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
@@ -107,17 +106,17 @@ fun TvRail(route: String?, state: PlaybackState, onTab: (String) -> Unit, onOpen
 }
 
 /**
- * Cada tela nova já abre com algo escolhido: sem isso o controle parece morto até
- * a pessoa adivinhar para onde apertar. Insiste porque o conteúdo chega da internet.
+ * Sempre há algo escolhido: sem isso o controle parece morto. Vale ao abrir uma tela,
+ * quando o conteúdo chega da internet e quando o que estava escolhido some.
+ * [watch] falso = outra coisa cuida das teclas (abertura, vídeo).
  */
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun TvFocus(key: Any?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun TvFocus(watch: Boolean, modifier: Modifier, rail: @Composable RowScope.() -> Unit, content: @Composable () -> Unit) {
     val here = remember { FocusRequester() }
-    var inside by remember { mutableStateOf(false) }
-    Box(modifier.onFocusChanged { inside = it.hasFocus }.focusRequester(here).focusGroup()) { content() }
-    LaunchedEffect(key) {
-        delay(160)      // a tela anterior ainda está saindo
-        repeat(60) { if (inside) return@LaunchedEffect; runCatching { here.requestFocus() }; delay(150) }
+    var any by remember { mutableStateOf(false) }
+    Row(modifier.onFocusChanged { any = it.hasFocus }) {
+        rail()
+        Box(Modifier.weight(1f).fillMaxHeight().focusRequester(here).focusGroup()) { content() }
     }
+    LaunchedEffect(watch) { while (watch) { delay(220); if (!any) runCatching { here.requestFocus() } } }
 }

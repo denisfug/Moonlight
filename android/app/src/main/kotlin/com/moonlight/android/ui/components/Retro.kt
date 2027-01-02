@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -94,11 +93,11 @@ fun RetroCard(
     val tv = LocalTv.current
     val source = remember { MutableInteractionSource() }
     val pressed = if (onClick != null) source.collectIsPressedAsState() else null
-    // Na TV, o que o controle escolheu cresce um pouco e ganha um anel amarelo por fora.
+    // Na TV, o que o controle escolheu ganha um anel amarelo por fora.
     val chosen = if (tv && onClick != null) source.collectIsFocusedAsState().value else false
     Box(
         modifier
-            .then(if (chosen) Modifier.zIndex(1f).graphicsLayer { scaleX = 1.035f; scaleY = 1.035f }.drawWithCache {
+            .then(if (chosen) Modifier.zIndex(1f).drawWithCache {
                 val l = lift.toPx(); val out = 3.dp.toPx()
                 val ring = shape.createOutline(Size(size.width - l + out * 2, size.height - l + out * 2), layoutDirection, this)
                 onDrawBehind { translate(-out, -out) { drawOutline(ring, r.ink, style = Stroke(9.dp.toPx())); drawOutline(ring, Yellow, style = Stroke(5.dp.toPx())) } }

@@ -25,6 +25,7 @@ def seek(text, move, n=14):
         if f != "NADA ESCOLHIDO" and any(text.lower() in w.lower() for w in f[0]): return True
         key(move)
     note("NAO CHEGOU EM", text, focus()); return False
+def start(): sh("am", "start", "-W", "-n", f"{PKG}/com.moonlight.android.ui.TvActivity"); time.sleep(4)
 def dead(w):
     raw = adb("logcat", "-d", "-b", "crash"); note(("QUEDA " + w + "\n" + raw[:3500]) if PKG in raw and "FATAL" in raw else w + " ok")
 def rail(text):
@@ -38,12 +39,16 @@ note(adb("install", "-r", "-g", "/tmp/limpo.apk")); note(sh("cmd", "package", "q
 sh("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LEANBACK_LAUNCHER", "-n", f"{PKG}/com.moonlight.android.ui.TvActivity"); time.sleep(1.5); shot("00_intro"); time.sleep(3); shot("00_intro2"); time.sleep(8)
 shot("01_musica"); note("abriu em:", focus(), texts()); dead("abrir")
 key("down", "down"); shot("02_desce"); note(focus())
+note("escolhido ao abrir:", focus())
 rail("Buscar"); note("buscar:", focus()); shot("03_buscar"); seek("link de playlist", "down", 4); key("ok"); time.sleep(3); shot("04_teclado"); sh("input", "text", "oceano%sdjavan"); sh("input", "keyevent", "66"); time.sleep(9); shot("05_resultado"); note("resultado:", focus(), texts(16)); dead("busca")
 seek("Oceano", "down", 6); sh("input", "keyevent", "--longpress", "23"); time.sleep(3); shot("06_menu"); note("menu:", focus(), texts(12)); key("down", "down"); note(focus()); key("back"); time.sleep(2); note("fechou:", focus()); dead("menu")
 seek("Oceano", "down", 4); key("ok"); time.sleep(9); shot("07_player"); note("player:", focus(), texts(14)); key("right", "right", "right"); note(focus()); key("ok"); time.sleep(2); shot("08_fila"); note("fila:", texts(16)); key("up"); note("barra:", focus()); shot("09_barra"); key("back"); time.sleep(3); shot("10_voltou"); note("voltou:", focus()); dead("player")
-rail("Filmes"); time.sleep(5); shot("11_filmes"); note("filmes:", focus(), texts(24)); key("down", "down", "down", "down"); time.sleep(2); shot("12_filmes2"); note(focus()); key("ok"); time.sleep(8); shot("13_detalhe"); note("detalhe:", focus(), texts(12)); dead("filmes")
+start(); rail("Filmes"); time.sleep(5); shot("11_filmes"); note("filmes:", focus(), texts(24)); key("down", "down", "down", "down"); time.sleep(2); shot("12_filmes2"); note(focus()); key("ok"); time.sleep(8); shot("13_detalhe"); note("detalhe:", focus(), texts(12)); dead("filmes")
 if seek("Assistir", "down", 5): key("ok"); time.sleep(10); shot("14_opcoes"); note("opcoes:", focus(), texts(16)); key("down", "ok"); time.sleep(16); shot("15_video"); note("video:", focus(), texts(8)); key("ok"); time.sleep(1); shot("16_controles"); key("right", "right"); note(focus()); dead("video"); key("back"); time.sleep(2); key("back")
-time.sleep(2); key("back"); time.sleep(2)
+start()
+for _ in range(3):
+    if "Conta" in texts(): break
+    key("back"); time.sleep(1)
 rail("TV ao vivo"); shot("17_tv"); note("tv:", focus(), texts(16))
 rail("Playlists"); shot("18_playlists"); note("playlists:", focus(), texts(12))
 rail("Conta"); shot("19_conta"); note("conta:", focus(), texts(24)); key("down", "down", "down", "down", "down"); shot("20_conta2"); note(focus()); dead("fim")

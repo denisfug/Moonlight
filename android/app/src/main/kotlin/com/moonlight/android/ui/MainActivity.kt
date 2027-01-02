@@ -92,7 +92,7 @@ open class MainActivity : ComponentActivity() {
             var introOver by rememberSaveable { mutableStateOf(!coldStart) }
             if (mode != null && intro != null) MoonlightTheme(dark) {
                 val app = @Composable { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    MoonlightApp()
+                    MoonlightApp(introOver)
                     UpdatePrompt()
                     if (introOver) com.moonlight.android.ui.components.FallNotice()
                     Intro(playing = intro == true && !introOver) { introOver = true }
@@ -159,7 +159,7 @@ private val chromeRoutes = setOf("music", "search", "movies", "series", "account
     "artist/{id}?name={name}", "collection/{id}?p={p}", "discography/{id}?p={p}&t={t}")
 
 @Composable
-fun MoonlightApp() {
+fun MoonlightApp(ready: Boolean = true) {
     val navController = rememberNavController()
     val pbVm = playbackViewModel()
     val playback by pbVm.state.collectAsStateWithLifecycle()
@@ -196,10 +196,11 @@ fun MoonlightApp() {
                 restoreState = true
             }
         }
-        if (tv) Row(Modifier.fillMaxSize()) {
+        // O menu sai da tela no player; ao abrir outra aba, a escolha passa para o conteúdo.
+        if (tv) TvFocus(ready && route?.startsWith("videoplayer") != true, Modifier.fillMaxSize(), rail = {
             if (showChrome || route in tvTabs) TvRail(route, playback, toTab) { navController.navigate("player") { launchSingleTop = true } }
-            TvFocus(entry?.id, Modifier.weight(1f).fillMaxHeight()) { AppNavHost(navController) }
-        } else Box(Modifier.fillMaxSize()) {
+        }) { AppNavHost(navController) }
+        else Box(Modifier.fillMaxSize()) {
             // O fundo entra no haze junto com o conteúdo, senão o vidro ficaria transparente nas áreas vazias.
             Surface(
                 when {
