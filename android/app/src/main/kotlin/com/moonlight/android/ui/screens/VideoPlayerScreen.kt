@@ -229,7 +229,7 @@ fun VideoPlayerScreen(
                 view.apply {
                     useController = true
                     // O controle remoto fala direto com o player: OK mostra os botões, setas andam.
-                    if (tv) { setControllerAnimationEnabled(false); isFocusable = true; isFocusableInTouchMode = true; post { requestFocus() } }
+                    if (tv) { findViewById<androidx.media3.ui.PlayerControlView>(androidx.media3.ui.R.id.exo_controller)?.setAnimationEnabled(false); isFocusable = true; isFocusableInTouchMode = true; post { requestFocus() } }
                     setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> controls = v == android.view.View.VISIBLE })
                 }
             },
