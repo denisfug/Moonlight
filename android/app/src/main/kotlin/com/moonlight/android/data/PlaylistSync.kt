@@ -86,7 +86,7 @@ object PlaylistSync {
             }
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             Log.w("YouTube", "mudança não foi", e)
-            if (e is YouTubeApiException && e.httpCode == 401) GoogleAuth.forget(context, token)
+            if (e is YouTubeApiException && e.httpCode == 401) token?.let { GoogleAuth.forget(context, it) }
             problem = words(e)
         }
         val (fresh, hidden) = settle(context, id, p.hidden.lines().filter { it.isNotBlank() }.toSet())

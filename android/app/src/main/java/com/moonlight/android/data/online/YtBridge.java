@@ -297,7 +297,7 @@ public final class YtBridge {
                 thumb = img.getUrl();
             }
         }
-        final String artist = s.getUploaderName() == null ? "" : s.getUploaderName().replace(" - Topic", "");
+        final String artist = s.getUploaderName() == null ? "" : s.getUploaderName();
         out.add(new Track(id, s.getName(), artist, thumb.replaceAll("=w\\d+-h\\d+", "=w544-h544"), s.getDuration()));
     }
 

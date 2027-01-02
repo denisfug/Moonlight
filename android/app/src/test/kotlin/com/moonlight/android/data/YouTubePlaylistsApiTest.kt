@@ -166,7 +166,7 @@ class YouTubePlaylistsApiTest {
 
     @Test
     fun `artista aparece mesmo quando o canal nao e dele`() {
-        assertEquals("Recomeçar" to "Tim Bernardes", named("Recomeçar", "Tim Bernardes - Topic")); assertEquals("Yellow" to "Coldplay", named("Coldplay - Yellow (Official Video)", "Gravadora")); assertEquals("Yellow" to "Coldplay", named("Yellow", "ColdplayVEVO"))
+        assertEquals("Recomeçar" to "Tim Bernardes", named("Recomeçar", "Tim Bernardes - Topic")); assertEquals("Yellow" to "Coldplay", named("Coldplay - Yellow (Official Video)", "Gravadora")); assertEquals("Yellow" to "Coldplay", named("Yellow", "ColdplayVEVO")); assertEquals("Fix You - Ao Vivo" to "Coldplay", named("Fix You - Ao Vivo", "Coldplay"))
         fun i(t: String, a: String, s: Boolean = true) = PlaylistItemEntity(id = 1, playlistId = 1, title = t, artist = a, uri = "youtube:x", synced = s)
         val r = listOf(PlaylistSync.Track("youtube:x", "Yellow", "Coldplay", null))
         assertEquals("Coldplay", PlaylistSync.named(listOf(i("Yellow", "")), r).single().artist); assertEquals("Yellow", PlaylistSync.named(listOf(i("Coldplay - Yellow", "Gravadora")), r).single().title)

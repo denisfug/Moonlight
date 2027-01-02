@@ -211,9 +211,13 @@ class YouTubePlaylistsApi(
     }
 }
 
+/** "Fix You - Ao Vivo": o que vem depois do traço é a versão, não a música. */
+private val VERSION = Regex("""^[^-]+ - (live|ao vivo|acoustic|ac[uú]stico|remix|remaster(ed)?|radio edit|instrumental)\b[^-]*$""", RegexOption.IGNORE_CASE)
+
 /** Título e artista de verdade: "Artista - Título (Clipe)" se separa; canal "X - Topic" é o próprio artista. */
 internal fun named(title: String, channel: String): Pair<String, String> =
     if (channel.endsWith(" - Topic")) title to channel.removeSuffix(" - Topic")
+    else if (VERSION.containsMatchIn(title)) title to channel.removeSuffix("VEVO")
     else TrackMeta.clean(title, null).let { (t, a) -> if (TrackMeta.isUnknown(a)) t to channel.removeSuffix("VEVO") else t to a }
 
 /** Só o que é música. "Artista - Título (Clipe)" vira título e artista; canal "X - Topic" é o próprio artista. */

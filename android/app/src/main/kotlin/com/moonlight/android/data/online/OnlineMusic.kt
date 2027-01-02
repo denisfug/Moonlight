@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
+import com.moonlight.android.data.named
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -40,11 +41,11 @@ object OnlineMusic {
     suspend fun playlist(url: String): OnlinePlaylist = withContext(Dispatchers.IO) {
         val p = YtBridge.playlist(normalizePlaylistUrl(url))
         val id = Regex("[?&]list=([\\w-]+)").find(url)?.groupValues?.get(1)
-        OnlinePlaylist(p.name, p.tracks.map { it.toOnline() }, id?.let { "yt:$it" }.orEmpty(), p.complete)
+        OnlinePlaylist(p.name, p.tracks.map { t -> t.toOnline().let { o -> named(t.title, t.artist).let { (n, a) -> o.copy(title = n, artist = a) } } }, id?.let { "yt:$it" }.orEmpty(), p.complete)
     }
 
     private fun YtBridge.Track.toOnline() = OnlineTrack(
-        title = title, artist = artist, uri = "$YT:$id",
+        title = title, artist = artist.replace(" - Topic", ""), uri = "$YT:$id",
         coverUrl = thumb.ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" },
         durationMs = durationSec.coerceAtLeast(0) * 1000
     )
