@@ -150,6 +150,7 @@ fun MoonlightApp() {
     val showChrome = route in chromeRoutes
     val inbox by AddonInbox.link.collectAsStateWithLifecycle()
     LaunchedEffect(inbox) { if (inbox != null) navController.navigate("addons") { launchSingleTop = true } }
+    val tv = LocalTv.current
     val wantsGlass by prefsViewModel().glass.collectAsStateWithLifecycle()
     // Só existe desfoque em tempo real do Android 12 em diante; em aparelho com pouca memória fica desligado.
     val lowRam = (LocalContext.current.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
@@ -162,7 +163,6 @@ fun MoonlightApp() {
     }
     val haze = remember { HazeState() }
     val liquid = remember { if (sdk >= 33) GlassSource() else null }
-    val tv = LocalTv.current
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val chrome = if (tv) 36.dp else if (showChrome) navInset + 66.dp + 22.dp + (if (playback.hasTrack) 62.dp else 0.dp) else navInset + 16.dp
 
